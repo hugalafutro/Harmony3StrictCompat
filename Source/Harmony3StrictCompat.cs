@@ -4750,6 +4750,7 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0x8AD816C302A0AD78,
 			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
 			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0AB146DF85EF718D,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
+			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xCB79021A395F14BB,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0xC2441200ED47772A, // VGE 1.7, DLL of 2026-10-20 17:20 (BAS gravship flag)
 			["BetterAbandonedSettlements.Patches:AbandonMapPrefix"] = 0xE694E2BEC4B5959B,                   // BAS 1.1.1, DLL of 2026-10-31 12:43
 			["BetterAbandonedSettlements.Patches:AbandonMapFinalizer"] = 0x80BD445544A465A2,
@@ -5933,16 +5934,29 @@ namespace Harmony3StrictCompat
 	// mental state or a lord (crew and pilots are in the ritual lord), not roped and not already told to board, goes
 	// into pawnsToLeave like a visitor, if it can reach a spot off the ship. The ritual then waits for them to step
 	// off, Gravship Fleet's hold already lets LeaveShip through (FleetHoldLetsLeaversGo), and they stand off the ship
-	// until the launch, so they cannot walk back aboard.
+	// until the launch, so they cannot walk back aboard. A pawn that walks aboard after the start (seen the same day: a
+	// turbocleaner gliding in to clean filth, then held "standing" by Gravship Fleet) is caught by the same sweep every
+	// 60 ticks from the ritual's only stage-end check (StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure), which
+	// runs every tick until the launch.
 	static class GravshipNonCrewLeave
 	{
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn") is { } execute)
-				harmony.Patch(execute, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(SendNonCrewOff)) { priority = Priority.Last });
+				harmony.Patch(execute, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(AtStart)) { priority = Priority.Last });
+			if (Harmony3StrictCompatMod.Target("RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck") is { } arrived)
+				harmony.Patch(arrived, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(WhileWaiting)));
 		}
 
-		static void SendNonCrewOff(TargetInfo target, RitualRoleAssignments assignments)
+		static void AtStart(TargetInfo target, RitualRoleAssignments assignments) => SendNonCrewOff(target, assignments, "");
+
+		static void WhileWaiting(LordJob_Ritual ritual)
+		{
+			if (ritual != null && Find.TickManager.TicksGame % 60 == 0)
+				SendNonCrewOff(ritual.selectedTarget, ritual.assignments, " after walking aboard during the launch ritual");
+		}
+
+		static void SendNonCrewOff(TargetInfo target, RitualRoleAssignments assignments, string when)
 		{
 			var engine = target.Thing?.TryGetComp<CompPilotConsole>()?.engine;
 			if (engine?.Map == null || engine.pawnsToLeave == null) return;
@@ -5960,7 +5974,7 @@ namespace Harmony3StrictCompat
 				sent.Add(pawn.LabelShort);
 			}
 			if (sent.Count > 0)
-				Log.Message($"[Harmony3StrictCompat] Gravship launch: {sent.Count} pawns on the ship that are not crew sent off it ({string.Join(", ", sent)})");
+				Log.Message($"[Harmony3StrictCompat] Gravship launch: {sent.Count} pawns on the ship that are not crew sent off it{when} ({string.Join(", ", sent)})");
 		}
 	}
 

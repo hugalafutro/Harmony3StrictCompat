@@ -404,6 +404,7 @@ namespace Harmony3StrictCompat
 			RechargeBarInside.Init(harmony);
 			GravshipLaunchKeptMapNoWarning.Init(harmony);
 			FleetHoldLetsLeaversGo.Init(harmony);
+			GravshipNonCrewLeave.Init(harmony);
 			BasGravshipFlagForVge.Init(harmony);
 			VqeArcComponentFindsComponent.Init(harmony);
 			VqeArcCalibrationTimerReset.Init(harmony);
@@ -4748,6 +4749,7 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:CanEverKeepThisMap"] = 0x479CE351B185A114,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0x8AD816C302A0AD78,
 			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
+			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0AB146DF85EF718D,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0xC2441200ED47772A, // VGE 1.7, DLL of 2026-10-20 17:20 (BAS gravship flag)
 			["BetterAbandonedSettlements.Patches:AbandonMapPrefix"] = 0xE694E2BEC4B5959B,                   // BAS 1.1.1, DLL of 2026-10-31 12:43
 			["BetterAbandonedSettlements.Patches:AbandonMapFinalizer"] = 0x80BD445544A465A2,
@@ -5919,6 +5921,47 @@ namespace Harmony3StrictCompat
 		}
 
 		static bool SkipLeaving(Pawn pawn) => pawn?.CurJobDef != JobDefOf.LeaveShip;
+	}
+
+	// ---- Vanilla (Odyssey, + Gravship Fleet): player pawns on the ship that are not crew leave at launch -----------
+	// The launch ritual only moves visitors off the ship (pawnsToLeave) and, with their boxes ticked, colony animals
+	// and mechs on (pawnsToBoard). A colonist, slave, animal or mech standing on the hull that is not crew is left
+	// alone and flies off with the ship; with Gravship Fleet its FleetLaunchHold even stops such a pawn every 15 ticks
+	// when it walks to a cell off the hull and puts it on "standing" (seen 2026-11-28: Dragon, woozy after surgery,
+	// tried to reach a hospital bed off the ship and stood until launch). Personal tweak on the user's request: once
+	// the ritual has started, every spawned player pawn on this engine's substructure that is not drafted, downed, in a
+	// mental state or a lord (crew and pilots are in the ritual lord), not roped and not already told to board, goes
+	// into pawnsToLeave like a visitor, if it can reach a spot off the ship. The ritual then waits for them to step
+	// off, Gravship Fleet's hold already lets LeaveShip through (FleetHoldLetsLeaversGo), and they stand off the ship
+	// until the launch, so they cannot walk back aboard.
+	static class GravshipNonCrewLeave
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn") is { } execute)
+				harmony.Patch(execute, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(SendNonCrewOff)) { priority = Priority.Last });
+		}
+
+		static void SendNonCrewOff(TargetInfo target, RitualRoleAssignments assignments)
+		{
+			var engine = target.Thing?.TryGetComp<CompPilotConsole>()?.engine;
+			if (engine?.Map == null || engine.pawnsToLeave == null) return;
+			var hull = engine.ValidSubstructure;
+			var sent = new List<string>();
+			foreach (var pawn in engine.Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList())
+			{
+				if (pawn.Downed || pawn.Drafted || pawn.InMentalState || pawn.GetLord() != null || !hull.Contains(pawn.Position)) continue;
+				if (assignments != null && assignments.PawnParticipating(pawn)) continue;
+				if (engine.pawnsToBoard?.Contains(pawn) == true || engine.pawnsToLeave.Contains(pawn)) continue;
+				if (pawn.roping?.IsRopedByPawn == true) continue;
+				if (!GravshipUtility.TryFindSpotOffGravship(pawn, engine, out _)) continue;
+				engine.pawnsToLeave.Add(pawn);
+				pawn.jobs?.EndCurrentJob(JobCondition.InterruptForced);
+				sent.Add(pawn.LabelShort);
+			}
+			if (sent.Count > 0)
+				Log.Message($"[Harmony3StrictCompat] Gravship launch: {sent.Count} pawns on the ship that are not crew sent off it ({string.Join(", ", sent)})");
+		}
 	}
 
 	// ---- Better Abandoned Settlements + Vanilla Gravship Expanded: "Keep the maps a gravship leaves behind" ignored --

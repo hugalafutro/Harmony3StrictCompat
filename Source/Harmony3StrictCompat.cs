@@ -927,6 +927,8 @@ namespace Harmony3StrictCompat
 				harmony.Patch(umInspect, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UmInspectButtonsPawnOnly)));
 			if (Target("AlteredCarbon.JobGiver_Reload_TryGiveJob_Patch:Postfix") is { } acReload)
 				harmony.Patch(acReload, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(AcBeltReloadOnlyWithVefShield)));
+			if (Target("AlteredCarbon.FloatMenuOptionProvider_ChargeCuirassierBelt:GetSingleOptionFor") is { } acChargeOption)
+				harmony.Patch(acChargeOption, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(AcBeltReloadOnlyWithVefShield)));
 			if (ModsConfig.IsActive("wowgag.RimPacts"))
 				harmony.Patch(AccessTools.Method(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), [typeof(Letter), typeof(string), typeof(int), typeof(bool)]),
 					prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RptTitleCaseLetter)));
@@ -1035,6 +1037,8 @@ namespace Harmony3StrictCompat
 		// CompShield. AC's JobGiver_Reload postfix still reads the VEF comp, gets null and throws on every job search of a
 		// pawn wearing the belt. That postfix only adds "charge the belt at a station", which the self-recharging vanilla
 		// shield never needs, so skip it while the belt def has no VEF shield (decided once, defs are loaded by then).
+		// Same for the "Charge cuirassier belt" right-click option: the job it starts reads the VEF comp too and throws
+		// when it starts; skipping the provider leaves its result null, so no option is offered.
 		static bool? acBeltVefShield;
 		static bool AcBeltReloadOnlyWithVefShield()
 		{
@@ -5016,6 +5020,7 @@ namespace Harmony3StrictCompat
 			["UsefulMarks.Dialog_NamePawn_DoWindowContents_Patch:Postfix"] = 0xF33AD5F31EB56B3B,        // Useful Marks 1.7, DLL of 2026-10-22
 			["UsefulMarks.Patch_MainTabWindow_Inspect_DoInspectPaneButtons:Prefix"] = 0xD2A3A440ED802D16,
 			["AlteredCarbon.JobGiver_Reload_TryGiveJob_Patch:Postfix"] = 0xAA1E07B7E7346A11,             // Altered Carbon 2 1.6 DLL, 2026-10-29
+			["AlteredCarbon.FloatMenuOptionProvider_ChargeCuirassierBelt:GetSingleOptionFor"] = 0x5D80BB0A8B440A5E,
 			["IdeologyPatch.LookChangeDesiredFix.LookChangeDesiredUtility:CanUseStyle"] = 0x59A806A930DD6F06, // 1trickPwnyta's Ideology Patch 1.6 DLL, 2026-11-21
 			["UIRethemed.ColonistCard.Card:get_ThemingHeader"] = 0xE0BB7E0F75774563,                     // UI Rethemed - Colonist Card 1.7, 2026-11-15 03:21
 			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0x140F60EC9F696E2F,

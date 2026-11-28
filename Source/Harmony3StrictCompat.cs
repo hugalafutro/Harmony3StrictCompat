@@ -314,8 +314,21 @@ namespace Harmony3StrictCompat
 			if (Target("QuickFast.Source.H_ApparelPatches:ShouldHideApparel") is { } datHideHeld)
 				harmony.Patch(datHideHeld, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatHideHeldPawns)));
 			if (Target("VEF.Buildings.DoorTeleporter:RecacheBackground") is { } doorRecache)
+			{
 				harmony.Patch(doorRecache, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorKeepActiveTexture)),
 					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorRestoreActiveTexture)));
+				if (AccessTools.Field(doorRecache.DeclaringType, "backgroundOffset")?.FieldType == typeof(Vector2)
+					&& Target("VEF.Buildings.DoorTeleporter:Tick") is { } doorTick
+					&& Target("VEF.Buildings.DoorTeleporter:DrawAt") is { } doorDraw)
+				{
+					doorOffset = AccessTools.FieldRefAccess<Vector2>(doorRecache.DeclaringType, "backgroundOffset");
+					doorRecacheMethod = doorRecache;
+					harmony.Patch(doorTick, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorTickBegin)),
+						postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorTickEnd)));
+					harmony.Patch(doorDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorRedrawBeforeDraw)));
+					doorPerFrame = true;
+				}
+			}
 			if (Target("VEF.Apparels.CompShieldField:Draw") is { } fieldDraw)
 				harmony.Patch(fieldDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShieldFieldSkipUnspawned)));
 			// Target, not AccessTools: BillCountCache fingerprints SpawnSetup later and would read back the patched IL
@@ -4597,8 +4610,56 @@ namespace Harmony3StrictCompat
 		// RenderTexture.active each time it changes during a GUI pass. Any GUI code that saved and restored the active texture
 		// handed the rest of that frame's interface to the skipdoor's texture:
 		// the whole UI flickered while unpaused and the portal showed a copy of it (2026-11-28). Restored afterwards.
-		static void DoorKeepActiveTexture(out RenderTexture __state) => __state = RenderTexture.active;
 		static void DoorRestoreActiveTexture(RenderTexture __state) => RenderTexture.active = __state;
+
+		// The same method is also a tick cost. DoorTeleporter.Tick moves the background offset by 0.001 and redraws
+		// the texture on every tick, for every door, in view or not. On 1.7 each of the two blits is a blocking GPU
+		// call (GpuTextureService.ExecuteImageCommands): one skipdoor cost 5.29 s of a 28.16 s tick sample, about
+		// 1 ms per tick (2026-11-28). Only the redraw made last before a frame is ever seen. The tick still moves
+		// the offset; the redraw now runs from DrawAt, i.e. once per frame for a door that is drawn, and only when
+		// the offset differs from the one last drawn. The picture in every frame is the same as before.
+		static bool doorPerFrame, doorInTick, doorRedrawReported;
+		static int doorTickSkips, doorFrameRedraws;
+		static AccessTools.FieldRef<object, Vector2> doorOffset;
+		static MethodInfo doorRecacheMethod;
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Thing, System.Runtime.CompilerServices.StrongBox<Vector2>> doorDrawnOffset = new();
+
+		static void DoorTickBegin() => doorInTick = doorPerFrame;
+		static void DoorTickEnd() => doorInTick = false;
+
+		static bool DoorKeepActiveTexture(out RenderTexture __state)
+		{
+			__state = RenderTexture.active;
+			if (!doorInTick) return true;
+			if (++doorTickSkips == 18000 && !doorRedrawReported)
+			{
+				doorRedrawReported = true;
+				Log.Message($"[Harmony3StrictCompat] Skipdoor background: {doorTickSkips} door ticks left the GPU redraw to the frame; {doorFrameRedraws} frames with a door in view redrew it");
+			}
+			return false;
+		}
+
+		static void DoorRedrawBeforeDraw(Thing __instance)
+		{
+			if (!doorPerFrame) return;
+			if (!UnityData.IsInMainThread)
+			{
+				// A GPU call from a draw worker is not safe: go back to the redraw per tick.
+				doorPerFrame = false;
+				Log.Error("[Harmony3StrictCompat] VEF DoorTeleporter.DrawAt ran off the main thread: the skipdoor background is redrawn every tick again");
+				return;
+			}
+			var offset = doorOffset(__instance);
+			// NaN never equals anything: a door seen for the first time is always redrawn.
+			var drawn = doorDrawnOffset.GetValue(__instance, _ => new System.Runtime.CompilerServices.StrongBox<Vector2>(new Vector2(float.NaN, 0f)));
+			if (offset.x == drawn.Value.x && offset.y == drawn.Value.y) return;
+			drawn.Value = offset;
+			doorInTick = false;
+			var active = RenderTexture.active;
+			doorRecacheMethod.Invoke(__instance, null);
+			RenderTexture.active = active;
+			doorFrameRedraws++;
+		}
 
 		// ---- VEF shield field on apparel: bubble drawn where a held wearer last stood -----------------------------
 		// CompShieldField.Draw puts the bubble at the wearer's TrueCenter, which reads Position. A wearer inside a gene
@@ -5020,6 +5081,8 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
 			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0xDF24C7D643DD9A27,                  // VEF 1.7, 2026-11-16
 			["VEF.Buildings.DoorTeleporter:RecacheBackground"] = 0xC91A15ED26AC9C8D,                    // VEF 1.7, 2026-11-28 (skipdoor UI flicker)
+			["VEF.Buildings.DoorTeleporter:Tick"] = 0x182973761AA7F879,                                 // VEF 1.7, 2026-11-28 (skipdoor redraw per frame)
+			["VEF.Buildings.DoorTeleporter:DrawAt"] = 0xE2BD442FE69441F2,                               // VEF 1.7, 2026-11-28 (skipdoor redraw per frame)
 			["VEF.Weapons.TeslaProjectile:Impact"] = 0x83997EC72461477B,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)

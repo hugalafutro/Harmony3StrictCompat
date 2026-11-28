@@ -313,6 +313,9 @@ namespace Harmony3StrictCompat
 				harmony.Patch(datHide, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatShowCasketPieces)));
 			if (Target("QuickFast.Source.H_ApparelPatches:ShouldHideApparel") is { } datHideHeld)
 				harmony.Patch(datHideHeld, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatHideHeldPawns)));
+			if (Target("VEF.Buildings.DoorTeleporter:RecacheBackground") is { } doorRecache)
+				harmony.Patch(doorRecache, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorKeepActiveTexture)),
+					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorRestoreActiveTexture)));
 			if (Target("VEF.Apparels.CompShieldField:Draw") is { } fieldDraw)
 				harmony.Patch(fieldDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShieldFieldSkipUnspawned)));
 			// Target, not AccessTools: BillCountCache fingerprints SpawnSetup later and would read back the patched IL
@@ -4587,6 +4590,16 @@ namespace Harmony3StrictCompat
 				Log.Error($"[Harmony3StrictCompat] Dubs Apparel Tweaks ShouldHideApparel: expected {swaps.Count} Spawned/Map/Position reads, swapped {swapped}");
 		}
 
+		// ---- VEF door teleporter (VPE skipdoor): UI drawn into the portal texture -----------------------------------
+		// DoorTeleporter.RecacheBackground runs every tick and blits the scrolling background into its own render
+		// textures. Graphics.Blit leaves RenderTexture.active on the last target (Unity does the same; the 1.7 stub keeps
+		// it). FrameStart clears it, but the tick comes after that, and the 1.7 ImGui backend redirects GUI drawing to
+		// RenderTexture.active each time it changes during a GUI pass. Any GUI code that saved and restored the active texture
+		// handed the rest of that frame's interface to the skipdoor's texture:
+		// the whole UI flickered while unpaused and the portal showed a copy of it (2026-11-28). Restored afterwards.
+		static void DoorKeepActiveTexture(out RenderTexture __state) => __state = RenderTexture.active;
+		static void DoorRestoreActiveTexture(RenderTexture __state) => RenderTexture.active = __state;
+
 		// ---- VEF shield field on apparel: bubble drawn where a held wearer last stood -----------------------------
 		// CompShieldField.Draw puts the bubble at the wearer's TrueCenter, which reads Position. A wearer inside a gene
 		// extractor is not spawned and keeps the Position of the cell it entered from (the interaction spot). Zoomed
@@ -5006,6 +5019,7 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_2"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
 			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0xDF24C7D643DD9A27,                  // VEF 1.7, 2026-11-16
+			["VEF.Buildings.DoorTeleporter:RecacheBackground"] = 0xC91A15ED26AC9C8D,                    // VEF 1.7, 2026-11-28 (skipdoor UI flicker)
 			["VEF.Weapons.TeslaProjectile:Impact"] = 0x83997EC72461477B,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)

@@ -994,6 +994,17 @@ namespace Harmony3StrictCompat
 			BillCountCache.Init(harmony);
 			VgeWarcomputerOnlyForGaussGuns.Init(harmony);
 			QuietWondersSleepDimRooms.Init(harmony);
+			// IsRoofedReplacement is fingerprinted only: it is what reads countVacBarrierAsRoofed.
+			if (Target("QuietWonders.QWEffects:Moths") is { } qwMoths
+				&& Target("VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement") != null)
+			{
+				vgeCountVacRoofed = AccessTools.Field(AccessTools.TypeByName("VanillaGravshipExpanded.RoofGrid_Roofed_Patch"), "countVacBarrierAsRoofed");
+				if (vgeCountVacRoofed?.FieldType != typeof(bool))
+					Log.Error("[Harmony3StrictCompat] Vanilla Gravship Expanded RoofGrid_Roofed_Patch.countVacBarrierAsRoofed is gone, Quiet Wonders moths still gather at lights under vac barrier roofs");
+				else
+					harmony.Patch(qwMoths, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(QwMothsVacRoofStart)),
+						finalizer: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(QwMothsVacRoofEnd)));
+			}
 			VfeFactoryNoInsertHopperNotBetterStorage.Init(harmony);
 			WppFightTargetCheapValidatorMethod.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -1045,6 +1056,22 @@ namespace Harmony3StrictCompat
 			acBeltVefShield ??= DefDatabase<ThingDef>.GetNamedSilentFail("AC_CuirassierBelt")?.comps?
 				.Any(c => c.compClass?.FullName == "VEF.Apparels.CompShieldBubble") ?? false;
 			return acBeltVefShield.Value;
+		}
+
+		// ---- Quiet Wonders + Vanilla Gravship Expanded: no moths under vac barrier roofs ----
+		// VGE makes Roofed() false under its vac barrier roof everywhere except the vacuum and collapse checks, so Quiet
+		// Wonders takes every lamp and console of a ship under that roof for an outdoor light and swarms it with moths.
+		// Turn on VGE's own "count vac barrier as roofed" switch while Quiet Wonders picks its moth lights.
+		static FieldInfo vgeCountVacRoofed;
+		static void QwMothsVacRoofStart(out bool __state)
+		{
+			__state = !(bool)vgeCountVacRoofed.GetValue(null);
+			if (__state) vgeCountVacRoofed.SetValue(null, true);
+		}
+
+		static void QwMothsVacRoofEnd(bool __state)
+		{
+			if (__state) vgeCountVacRoofed.SetValue(null, false);
 		}
 
 		// ---- UI Rethemed - Colonist Card: name the inspiration (visual tweak) ----
@@ -5052,6 +5079,8 @@ namespace Harmony3StrictCompat
 			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x5048F945B3DE2802,         // (int, bool) overload, VPE 1.7 DLL of 2026-11-26 15:51 (no psylink letter for BGI's throwaway pawn)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xA4AB64F59EBA1DA8,                                      // Quiet Wonders, DLL of 2026-11-26 19:16 (room checks for awake pawns)
+			["QuietWonders.QWEffects:Moths"] = 0x18244016474684CB,                                             // Quiet Wonders, DLL of 2026-11-26 19:16 (no moths under vac barrier roofs)
+			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xBB695E46A0A8EA02,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-27 12:57 (still one validator.Method read each; now also compares closure captures)

@@ -188,6 +188,7 @@
 - Alpha Books: colonists pick ruined and burned books at random together with novels, instead of only when no novel or useful textbook is left.
 - Vanilla (personal tweak): player pawns standing on the gravship that are not crew leave it when the launch ritual starts.
 - Vanilla: a fight inside a room no longer recomputes the room's stats on every hit for the Wounded tale.
+- QualityBuilder Unofficial + Smarter Construction: the check for worse builders on a frame reads the spawned colony pawn list instead of walking every thing holder on the map for each frame.
 - (tooling): the previous run's Player.log and Hauler's Dream debug log are copied to Logs/Archive at startup (newest 30 kept).
 - (tooling, temporary): a job that restarts ten times a tick logs what it points at (job-loop probe).
 - (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).</description>

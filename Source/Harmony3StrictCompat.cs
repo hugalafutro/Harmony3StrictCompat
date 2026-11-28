@@ -462,6 +462,9 @@ namespace Harmony3StrictCompat
 			if (Target("RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob") is { } hopperFill)
 				harmony.Patch(hopperFill, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HopperFillCheapTestsFirst)),
 					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HopperFillNeedsGoodCell)));
+			if (Target("QualityBuilder._WorkGiver_ConstructFinishFrames:kickUnqualifiedBuilders") is { } qbKick)
+				harmony.Patch(qbKick, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(QbKickScanCount)),
+					transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(QbKickScanSpawnedOnly)));
 			if (Target("RimWorld.TaleRecorder:RecordTale") is { } recordTale && Target("RimWorld.TaleData_Surroundings:GenerateFrom") is { } taleSurroundings)
 			{
 				harmony.Patch(recordTale, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(WoundedTaleBegin)),
@@ -3505,6 +3508,45 @@ namespace Harmony3StrictCompat
 			return false;
 		}
 
+		// QualityBuilder: every time a good-enough builder gets a FinishFrame job on a designated frame, the postfix
+		// on WorkGiver_ConstructFinishFrames.JobOnThing looks for worse builders already on that frame. It copies
+		// MapPawns.PawnsInFaction, which builds AllPawns, which walks every thing holder on the map for unspawned
+		// pawns (ThingOwnerUtility.GetAllThingsRecursively). Its 600 tick cooldown per frame starts only when a
+		// pawn is really kicked. Smarter Construction's closest-frame search runs JobOnThing on every frame of the
+		// map before sorting, so with many frames this walk ran once per frame per search: 1.06 s of a 17.45 s tick
+		// sample (2026-11-28). The loop only acts on pawns whose current job is FinishFrame on that frame;
+		// Pawn.DeSpawn stops the current job, so an unspawned pawn never matches and the game's ready-made list of
+		// spawned colony pawns gives the same kicks. The kick ends jobs without starting new ones, so list order
+		// does not matter.
+		static bool qbKickSwapped, qbKickReported;
+		static int qbKickScans;
+
+		static IEnumerable<CodeInstruction> QbKickScanSpawnedOnly(IEnumerable<CodeInstruction> instructions)
+		{
+			var all = AccessTools.Method(typeof(MapPawns), nameof(MapPawns.PawnsInFaction));
+			var spawned = AccessTools.Method(typeof(MapPawns), nameof(MapPawns.SpawnedPawnsInFaction));
+			int swapped = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.operand is MethodInfo m && m == all)
+				{
+					ins.operand = spawned;
+					swapped++;
+				}
+				yield return ins;
+			}
+			qbKickSwapped = swapped == 1;
+			if (!qbKickSwapped)
+				Log.Error($"[Harmony3StrictCompat] QualityBuilder kickUnqualifiedBuilders: expected 1 PawnsInFaction call, swapped {swapped}");
+		}
+
+		static void QbKickScanCount(Thing frame)
+		{
+			if (qbKickReported || !qbKickSwapped || ++qbKickScans < 300) return;
+			qbKickReported = true;
+			Log.Message($"[Harmony3StrictCompat] Quality Builder kick scan: {qbKickScans} scans read the list of spawned colony pawns ({frame.Map?.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Count} now) instead of walking every thing holder on the map");
+		}
+
 		static void HdNoBillOnForeignInventory(ref Job __result, Pawn pawn)
 		{
 			if (__result?.def != JobDefOf.DoBill || __result.targetQueueB == null) return;
@@ -4800,6 +4842,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0xD3E9C68143DDD442,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
 			["RimWorld.TaleRecorder:RecordTale"] = 0xCEA0EF6933BCA51B,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
 			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0x324F8CC7EEB2B66C,
+			["QualityBuilder._WorkGiver_ConstructFinishFrames:kickUnqualifiedBuilders"] = 0x75F01218DAC0B98D, // QualityBuilder Unofficial 1.7, DLL of 2026-11-05 (kick scan reads spawned pawns)
 			["DressForTheWeather.PawnsArriveUtilities:DressPawnAppropriately"] = 0xF6A3084C72CDCFB6,   // Dress for the Weather 1.7, DLL of 2026-10-27
 			["DressForTheWeather.PawnsArriveUtilities:InitializeApparelPairs"] = 0x642A784DF0292B51,
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,

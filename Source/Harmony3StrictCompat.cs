@@ -430,6 +430,8 @@ namespace Harmony3StrictCompat
 				harmony.Patch(hdDelivering, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HdInventoryIsDelivering)));
 			if (Target("HaulersDream.Alert_CannotUnloadInventory:Evaluate") is { } hdUnloadAlert)
 				harmony.Patch(hdUnloadAlert, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HdNoUnloadAlertWhileImmobile)));
+			if (Target("HaulersDream.SharedInventoryApproach:MaybeApproach") is { } hdApproach)
+				harmony.Patch(hdApproach, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HdApproachEndsWithNeed)));
 			if (AccessTools.TypeByName("UniqueMeleeWeapons.QuestPart_SpawnWarband") is { } umwWarband
 				&& AccessTools.Field(umwWarband, "pawns") is { } umwPawns && umwPawns.FieldType == typeof(List<Pawn>))
 			{
@@ -3350,6 +3352,38 @@ namespace Harmony3StrictCompat
 		// turns out infeasible: a vanilla DoBill that still targets another pawn's inventory is not handed out.
 		static MethodInfo hdIsBatchBill, hdCanPawnBatch, hdInstance;
 
+		// ---- Hauler's Dream: "meet in the middle" walk outlives the job it was for -------------------------------------
+		// With "meet in the middle" on, HD's bill, food, drug and construction-delivery routes call
+		// SharedInventoryApproach.MaybeApproach when a job would use a stack from an idle pawn's inventory: the carrier
+		// gets an ordered (playerForced) Goto with the worker as target, no expiry and nothing that ends it. When the
+		// worker never starts that job, the carrier follows the worker until it reaches it, shown as a forced job.
+		// The bill case always ends that way here: HD's approach postfix on WorkGiver_DoBill.JobOnThing runs before
+		// HdNoBillOnForeignInventory (Priority.Last) drops the same job. Seen 2026-11-28: Sinav (9 vacstone chunks in
+		// her inventory) on a forced Goto after Leah, who was mining, then idle; Sarmiento earlier after another pawn.
+		// The walk now lasts only while the worker's current job targets something in the carrier's inventory.
+		static void HdApproachEndsWithNeed(Thing carriedStack, Pawn worker)
+		{
+			if (worker == null || !(carriedStack?.ParentHolder is Pawn_InventoryTracker { pawn: { } carrier })) return;
+			var job = carrier.CurJob;
+			// Only the job MaybeApproach just started; it does not re-issue while the carrier walks, but the postfix
+			// still runs then and would stack a second condition.
+			if (job?.def != JobDefOf.Goto || !job.playerForced || job.targetA.Thing != worker || job.startTick != Find.TickManager.TicksGame) return;
+			carrier.jobs.curDriver.AddEndCondition(() => JobUsesInventoryOf(worker.CurJob, carrier) ? JobCondition.Ongoing : JobCondition.Incompletable);
+		}
+
+		static bool JobUsesInventoryOf(Job job, Pawn carrier)
+		{
+			if (job == null) return false;
+			if (InInventoryOf(job.targetA.Thing, carrier) || InInventoryOf(job.targetB.Thing, carrier) || InInventoryOf(job.targetC.Thing, carrier)) return true;
+			if (job.targetQueueA != null)
+				foreach (var t in job.targetQueueA) if (InInventoryOf(t.Thing, carrier)) return true;
+			if (job.targetQueueB != null)
+				foreach (var t in job.targetQueueB) if (InInventoryOf(t.Thing, carrier)) return true;
+			return false;
+		}
+
+		static bool InInventoryOf(Thing thing, Pawn carrier) => thing?.ParentHolder is Pawn_InventoryTracker inv && inv.pawn == carrier;
+
 		static bool HeldByOtherPawn(Thing thing, Pawn worker) =>
 			thing is { Spawned: false } && thing.ParentHolder is Pawn_InventoryTracker inv && inv.pawn != worker;
 
@@ -4934,6 +4968,7 @@ namespace Harmony3StrictCompat
 			["HaulersDream.CraftBatchPlanner:CanPawnBatch"] = 0xDAC66B7918CEFF27,
 			["HaulersDream.StorageCommitments:IsDelivering"] = 0xB2A8CC7128220022,                           // Hauler's Dream 1.24.0 (1.6 build), 2026-08-10
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
+			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
 			["UIRethemed.Core.Theme:LabelTruncated"] = 0x5F3F7A27C11D74B7,                             // UI Rethemed - Core 1.7, DLL of 2026-11-28 09:59 (quest reward quality colours)
 			["UIRethemed.Core.HoverCard:Register"] = 0x14D07DA87FF4FC75,

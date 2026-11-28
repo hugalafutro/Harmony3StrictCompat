@@ -952,6 +952,20 @@ namespace Harmony3StrictCompat
 				if (uirccEffects != null && uirccEffectDef != null && uirccEffectLabel != null)
 					harmony.Patch(uirccTake, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccNameInspiration)));
 			}
+			// Rows is fingerprinted only: the height worked out below mirrors its 174 px column / 28 px row grid.
+			if (Target("UIRethemed.ColonistCard.Card:LaidOutHeight") is { } uirccLaidOut && Target("UIRethemed.ColonistCard.Card:Several") is { } uirccSeveral
+				&& Target("UIRethemed.ColonistCard.SelectionCard:Rows") != null)
+			{
+				uirCardSettings ??= AccessTools.Field(AccessTools.TypeByName("UIRethemed.ColonistCard.UIRethemedColonistCardMod"), "Settings");
+				uirccDynamicHeight = AccessTools.Field(AccessTools.TypeByName("UIRethemed.ColonistCard.UIRethemedColonistCardSettings"), "dynamicHeight");
+				if (uirCardSettings == null || uirccDynamicHeight?.FieldType != typeof(bool))
+					Log.Error("[Harmony3StrictCompat] UI Rethemed - Colonist Card: Settings.dynamicHeight is gone, the card for several selected things keeps its full height");
+				else
+				{
+					harmony.Patch(uirccSeveral, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccSeveralMeasure)));
+					harmony.Patch(uirccLaidOut, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccSeveralHeight)));
+				}
+			}
 			if (Target("UIRethemed.Architect.ArchitectData:ShownApart") is { } uirShownApart)
 			{
 				var entryType = AccessTools.TypeByName("UIRethemed.Architect.Entry");
@@ -1033,6 +1047,30 @@ namespace Harmony3StrictCompat
 		// The status pill shows the status def's label, so every inspiration reads just "Inspired". Its Effect struct has
 		// a label override (UIR fills it for bleeding); fill it with the pawn's inspiration ("Inspired creativity",
 		// "Frenzy: shoot") right after Take adds the effect. The hover card still lists the full line with time left.
+		static FieldInfo uirccDynamicHeight;
+		static float uirccRowsTop;
+		static int uirccRowsColumns;
+
+		// Several things selected: UI Rethemed keeps the card at its full 308 px and lists the things down one column.
+		// SelectionCard.Rows already starts a new column when the height runs out, so a card only as tall as the rows
+		// need spreads them over the width. Where the rows start and how many columns fit is taken from the last
+		// draw (as UIR's own dynamic height does), so the very first such card is full height for one frame.
+		static void UirccSeveralMeasure(Rect inRect, Rect panel, Rect slot)
+		{
+			uirccRowsTop = (slot.width > 0f ? slot.yMax : panel.y + 32f) + 4f - inRect.y;
+			uirccRowsColumns = Mathf.Max(1, Mathf.FloorToInt((inRect.width - 20f) / 174f));
+		}
+
+		static void UirccSeveralHeight(IInspectPane pane, ref float __result)
+		{
+			if (uirccRowsColumns == 0 || pane is not MainTabWindow_Inspect || Find.Selector.NumSelected < 2) return;
+			if (uirCardSettings.GetValue(null) is not { } settings || !(bool)uirccDynamicHeight.GetValue(settings)) return;
+			int rows = (Find.Selector.NumSelected + uirccRowsColumns - 1) / uirccRowsColumns;
+			// 12 = the margins under the rows; 1 spare so rounding at a card scale other than 1 never costs the last row.
+			// More rows than the full height holds: unchanged, UIR scrolls.
+			__result = Mathf.Min(__result, uirccRowsTop + rows * 28f - 4f + 12f + 1f);
+		}
+
 		static IList uirccEffects;
 		static FieldInfo uirccEffectDef, uirccEffectLabel;
 
@@ -4987,7 +5025,10 @@ namespace Harmony3StrictCompat
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x5F5F9D5CAFCF963F,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
 			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0xD26943316A2109F1,
 			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x57D442485564A584,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-19 17:22
-			["UIRethemed.Architect.ArchitectData:ShownApart"] = 0x5ACDBDDD5FF8FB5A,                  // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28
+			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x064D6B8B9C6D0C24,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-19 17:22 (short card for several selected things)
+			["UIRethemed.ColonistCard.Card:Several"] = 0x12B657905CB0256A,
+			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0x4F3642D07E18A32D,
+			["UIRethemed.Architect.ArchitectData:ShownApart"] =0x5ACDBDDD5FF8FB5A,                  // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28
 			["UIRethemed.Architect.DetailsPanel:Header"] = 0xE960A861D26E369E,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (names on two lines)
 			["UIRethemed.Architect.DesignatorGrid:get_CardHeight"] = 0xB8237D3366CA6C97,
 			["UIRethemed.Architect.DesignatorGrid:LabelRect"] = 0xEA794A59EE25933A,

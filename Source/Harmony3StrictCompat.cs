@@ -5238,8 +5238,8 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xBB695E46A0A8EA02,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-27 12:57 (still one validator.Method read each; now also compares closure captures)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x261655609FF302AB,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xC75E49C2D0A82B29,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-28 22:53 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x7361B226D8D95C71,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x0AE52A32FAF5BA8D,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0xAA67D4BF0BC72D97,
 			["Verse.Reachability:CanReach"] = 0x22585B275FCEF578,

@@ -9273,15 +9273,17 @@ namespace Harmony3StrictCompat
 	// runs for another pawn object. Every row is rebuilt for the new pawn there anyway.
 	static class UirSocialRowsPerPawn
 	{
-		static FieldInfo cachedFor;                     // SocialTab.cachedForPawn
-		static System.Collections.IList entries;        // SocialTab.entries
+		static FieldInfo cachedFor, entries;            // SocialTab.cachedForPawn, SocialTab.entries
 
+		// Only looks the fields up. Reading a static field of SocialTab here would run its static constructor in
+		// the mod constructor, i.e. on the loading thread, where its icons cannot load (27 "Tried to get a
+		// resource ... from a different thread" errors on 2026-11-29). The values are read in the prefix.
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("UIRethemed.InspectorTabs.SocialTab:Recache") is not { } recache) return;
 			cachedFor = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:cachedForPawn");
-			entries = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:entries")?.GetValue(null) as System.Collections.IList;
-			if (cachedFor == null || entries == null)
+			entries = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:entries");
+			if (cachedFor == null || entries == null || !typeof(System.Collections.IList).IsAssignableFrom(entries.FieldType))
 			{
 				Log.Error("[Harmony3StrictCompat] UIR Inspector Tabs SocialTab.cachedForPawn or entries not found, Social tab rows can outlive a save load");
 				return;
@@ -9291,7 +9293,7 @@ namespace Harmony3StrictCompat
 
 		static void DropOtherPawnsRows(Pawn pawn)
 		{
-			if (!ReferenceEquals(cachedFor.GetValue(null), pawn)) entries.Clear();
+			if (!ReferenceEquals(cachedFor.GetValue(null), pawn)) ((System.Collections.IList)entries.GetValue(null)).Clear();
 		}
 	}
 

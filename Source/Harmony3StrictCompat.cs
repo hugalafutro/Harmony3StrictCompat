@@ -1014,6 +1014,7 @@ namespace Harmony3StrictCompat
 				harmony.Patch(thingIcon, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(FloorGraphicIconScale)));
 			BillCountCache.Init(harmony);
 			VgeWarcomputerOnlyForGaussGuns.Init(harmony);
+			AncientComplexMissionHalfColony.Init(harmony);
 			QuietWondersSleepDimRooms.Init(harmony);
 			// IsRoofedReplacement is fingerprinted only: it is what reads countVacBarrierAsRoofed.
 			if (Target("QuietWonders.QWEffects:Moths") is { } qwMoths
@@ -4972,6 +4973,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.RestUtility:FindBedFor"] = 0x33B8EEAD5C3A2F78,                                     // game 1.7.5014, 2026-11-25 (medical bed search for a carried baby)
 			["RimWorld.RaidStrategyWorker:CanUseWith"] = 0x8BFCCD9056E05028,                              // game 1.7.5014, 2026-11-25 (VRE Archon raid strategy for Archons only)
 			["RimWorld.RestUtility+<>c__DisplayClass14_1:<FindBedFor>b__0"] = 0xD9F9C15FBA69EEC0,
+			["RimWorld.QuestGen.QuestNode_Root_Mission_AncientComplex:TryGetRequiredColonistCount"] = 0x4474185845E1EA89,  // game 1.7.5014, 2026-11-29 (ancient complex mission asks for at most half the fighters)
 			["RimWorld.GravshipUtility:PreLaunchConfirmation"] = 0x5BCE4E3819181DF8,                          // game 1.7.5014, 2026-11-24 (launch warning when VGE keeps the map)
 			["RimWorld.RitualOutcomeEffectWorker_GravshipLaunch:Apply"] = 0x0EF46C19BD6D545A,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:Prefix"] = 0x26BB4AA240F19EA4,              // VGE 1.7, DLL of 2026-10-20 17:20 (keeps the map when a colonist stays)
@@ -6993,6 +6995,41 @@ namespace Harmony3StrictCompat
 			if (!IsPerTag(bill)) return;
 			probeLast.Remove(bill);
 			Log.Message($"[Harmony3StrictCompat] per-tag bill probe: {bill.recipe.defName} at {bill.billStack?.billGiver} finished one: {ProbeState(bill)}");
+		}
+	}
+
+	// ---- Ideology ancient complex mission: colonist count up to the whole colony -----------------------------
+	// The relic hunt's "supply exactly N colonists" mission rolls N = Rand.Range(min, population): min is 3..8 by
+	// threat points, population counts the home map's adult, healthy, non-slave free colonists (pawns away in
+	// outposts or caravans are already left out). So it can ask for every fighter but one: 23 of 24 on 2026-11-29.
+	// Royalty's bandit camp mission, the other "send N colonists" mission, stops at half the population.
+	// Prefix: TryGetRequiredColonistCount gets a smaller population, so the roll becomes min..max(min, population/2),
+	// the bandit camp rule. A population at or below min is left alone, so the "too few colonists" refusal is
+	// unchanged. The site's threat points scale with N, so a smaller team also meets a smaller defence.
+	static class AncientComplexMissionHalfColony
+	{
+		static FieldInfo minCurveField;
+		static SimpleCurve minCurve;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.QuestGen.QuestNode_Root_Mission_AncientComplex:TryGetRequiredColonistCount") is not { } count) return;
+			// FieldInfo only: GetValue here would run the quest node's static constructor at startup.
+			minCurveField = AccessTools.Field(count.DeclaringType, "MinFreeColonistsOverPointsCurve");
+			if (minCurveField?.FieldType != typeof(SimpleCurve))
+			{
+				Log.Error("[Harmony3StrictCompat] QuestNode_Root_Mission_AncientComplex.MinFreeColonistsOverPointsCurve is gone: the game updated, remove or redo the ancient complex mission colonist cap");
+				return;
+			}
+			harmony.Patch(count, prefix: new HarmonyMethod(typeof(AncientComplexMissionHalfColony), nameof(HalfPopulation)));
+		}
+
+		static void HalfPopulation(float points, ref int population)
+		{
+			minCurve ??= (SimpleCurve)minCurveField.GetValue(null);
+			int min = (int)minCurve.Evaluate(points);
+			if (population > min)
+				population = Math.Max(min + 1, population / 2 + 1);  // Rand.Range's upper bound is exclusive
 		}
 	}
 

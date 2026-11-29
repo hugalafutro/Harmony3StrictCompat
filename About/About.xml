@@ -128,6 +128,7 @@
 - Vanilla: visitors and trade caravans no longer leave on arrival "because of dangerous temperature" from hypothermia or heatstroke frozen on them while they were stored as world pawns (it now recovers there at the vanilla off-map rate).
 - ReplaceLib + Fortifications - Industrial: the lathe's "make component" recipe is no longer removed as a duplicate of the fabrication bench one, so its bills survive reloading.
 - Vanilla gatherings: the host of any party stays through its own work or sleep schedule until the party ends, and every gathering's called-off message names the reason.
+- Vanilla Ideology ancient complex mission: asks for at most half the colony's fighters (bandit camp rule) instead of up to all but one.
 - Smarter Visitors + Event Image Popup: the "visitors are about to leave" question shows the visitor-group picture.
 - Hospitality + Smarter Visitors + Stylish Dialogs: with Notice letters set not to open by themselves, the "afraid to come / afraid to leave" visitor questions arrive as letters instead of pausing the game.
 - Biosculpter Pod and Neural Supercharger Resize: a resized supercharger turned sideways draws its recharge bar on the machine, not below it.

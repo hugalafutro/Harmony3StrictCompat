@@ -1040,6 +1040,7 @@ namespace Harmony3StrictCompat
 			BbRequestOnStockedMap.Init(harmony);
 			UirArchitectTwoLineNames.Init(harmony);
 			UirArchitectFoldedOnFirstOpen.Init(harmony);
+			UirSocialRowsPerPawn.Init(harmony);
 			AdaptedTextOncePerSecond.Init(harmony);
 			NoSampleOnEndedSustainer.Init(harmony);
 			NoZeroSeverityDamageHediffs.Init(harmony);
@@ -5152,7 +5153,8 @@ namespace Harmony3StrictCompat
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
-			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x5545AB5AC9F1FA75,                         // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.SocialTab:Recache"] = 0x82104F0E1EECAF2B,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39 (Social rows per pawn)
+			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x5545AB5AC9F1FA75,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,                           // Colony Manager Redux 1.7, DLL of 2026-11-16 10:44
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
@@ -9254,6 +9256,42 @@ namespace Harmony3StrictCompat
 			done = true;
 			foreach (object group in (System.Collections.IEnumerable)groups.Invoke(null, null))
 				collapsed.SetValue(group, true);
+		}
+	}
+
+	// ---- UI Rethemed - Inspector Tabs: Social tab rows left over from before a save load ----------------------
+	// SocialTab keeps one static row list (entries) and reuses it from pawn to pawn: Recache finds a row by pawn
+	// object (RecacheEntry, ==) and then drops the rows whose pawn is not in the new pawn's set
+	// (tmpToCache.Contains). After a save is loaded in the same launch every pawn is a new object with its old
+	// id. Seen live on 2026-11-29 (three loads in one launch): the rows built before the load were never found
+	// again, so never refreshed, and the ones whose colonist the shown pawn also knows were not dropped either.
+	// They stayed under every pawn with the relation and opinions they had for the pawn shown before the load:
+	// a second mother and father, colonists listed twice. Hovering such a row hands the old game's pawn to the
+	// new game ("Faction X has null relation with X" from OpinionOf), clicking it selects a pawn that is not
+	// there. Why Contains keeps a pawn object of the old game is not explained (plain .NET 10 compares
+	// HashSet<Pawn> members by object); the fix does not depend on it: the list is emptied whenever Recache
+	// runs for another pawn object. Every row is rebuilt for the new pawn there anyway.
+	static class UirSocialRowsPerPawn
+	{
+		static FieldInfo cachedFor;                     // SocialTab.cachedForPawn
+		static System.Collections.IList entries;        // SocialTab.entries
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.InspectorTabs.SocialTab:Recache") is not { } recache) return;
+			cachedFor = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:cachedForPawn");
+			entries = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:entries")?.GetValue(null) as System.Collections.IList;
+			if (cachedFor == null || entries == null)
+			{
+				Log.Error("[Harmony3StrictCompat] UIR Inspector Tabs SocialTab.cachedForPawn or entries not found, Social tab rows can outlive a save load");
+				return;
+			}
+			harmony.Patch(recache, prefix: new HarmonyMethod(typeof(UirSocialRowsPerPawn), nameof(DropOtherPawnsRows)));
+		}
+
+		static void DropOtherPawnsRows(Pawn pawn)
+		{
+			if (!ReferenceEquals(cachedFor.GetValue(null), pawn)) entries.Clear();
 		}
 	}
 

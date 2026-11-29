@@ -5270,7 +5270,8 @@ namespace Harmony3StrictCompat
 			["Verse.AI.AttackTargetsCache:GetPotentialTargetsFor"] = 0x8A3C756F169FF416,
 			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x46549F9376FA1DBD,
 			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xBAA180F4D5039D4B,
-			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,             // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
+			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0x643CD7598E1EEAB4,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
+			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0xBD63B2C8DA3F0F13,
 			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0xB20AF11F5CB7A925,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
 			["RimWorld.CompNeuralSupercharger:CanAutoUse"] = 0x8735971C2DE0F655,                       // game 1.7.5014, 2026-11-20 (MSS hologram: no supercharger, no body-need thoughts)
@@ -7749,8 +7750,9 @@ namespace Harmony3StrictCompat
 	//  - Auto-undraft. AutoUndrafter.AnyHostilePreventingAutoUndraft runs for every drafted pawn in Wait_Combat on
 	//    every tick interval and has AttackTargetsCache.GetPotentialTargetsFor list every hostile on the map
 	//    (HostileTo per enemy) only to ask whether any is an active threat. The same sets are read with the same
-	//    two tests, stopping at the first threat. Off when another mod patches GetPotentialTargetsFor; a pawn in
-	//    a prison break or slave rebellion (extra target sets) goes to the game's code.
+	//    two tests, stopping at the first threat. Off when GetPotentialTargetsFor carries a patch other than the
+	//    two kinds named at UnknownTargetListPatch; a pawn in a prison break or slave rebellion (extra target
+	//    sets) or in Vanilla Psycasts Expanded's haywire set goes to the game's code.
 	//  - Waiting shuttle. ShipJob_Wait asks CompShuttle.AllRequiredThingsLoaded on every tick; with
 	//    requireAllColonistsOnMap that counts MapPawns.FreeColonists, the same unspawned-pawn walk. A spawned pawn
 	//    that passes FreeColonists' own test is counted there and is not in the shuttle, and every colonist the
@@ -7771,6 +7773,7 @@ namespace Harmony3StrictCompat
 				harmony.Patch(relative, prefix: new HarmonyMethod(me, nameof(RelativeBegin)), finalizer: new HarmonyMethod(me, nameof(RelativeEnd)));
 				harmony.Patch(allAlive, prefix: new HarmonyMethod(me, nameof(AliveListReuse)), postfix: new HarmonyMethod(me, nameof(AliveListKeep)));
 			}
+			Harmony3StrictCompatMod.Target("VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets", optional: true);   // fingerprint only
 			potentialTargets = Harmony3StrictCompatMod.Target("Verse.AI.AttackTargetsCache:GetPotentialTargetsFor");
 			if (potentialTargets != null && Harmony3StrictCompatMod.Target("RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft") is { } anyHostile)
 			{
@@ -7858,16 +7861,17 @@ namespace Harmony3StrictCompat
 			if (!undraftPatchesRead)
 			{
 				undraftPatchesRead = true;
-				if (Harmony.GetPatchInfo(potentialTargets) is { } info && info.Prefixes.Count + info.Postfixes.Count + info.Transpilers.Count + info.Finalizers.Count > 0)
+				if (Harmony.GetPatchInfo(potentialTargets) is { } info && UnknownTargetListPatch(info) is { } unknown)
 				{
 					undraftOn = false;
-					Log.Warning("[Harmony3StrictCompat] Auto-undraft threat check: another mod patches AttackTargetsCache.GetPotentialTargetsFor (" + string.Join(", ", info.Owners) + "), shortcut not used");
+					Log.Warning("[Harmony3StrictCompat] Auto-undraft threat check: AttackTargetsCache.GetPotentialTargetsFor carries a patch this shortcut does not know (" + unknown + "), shortcut not used");
 					return true;
 				}
 			}
 			var pawn = undraftPawn(__instance);
 			var cache = pawn.Map?.attackTargetsCache;
-			if (cache == null || PrisonBreakUtility.IsPrisonBreaking(pawn) || (ModsConfig.IdeologyActive && SlaveRebellionUtility.IsRebelling(pawn)))
+			if (cache == null || (haywire != null && haywire.Contains(pawn)) || PrisonBreakUtility.IsPrisonBreaking(pawn)
+				|| (ModsConfig.IdeologyActive && SlaveRebellionUtility.IsRebelling(pawn)))
 				return true;
 			bool any = AnyActiveThreat(pawn, cache);
 			undraftCalls++;
@@ -7883,6 +7887,34 @@ namespace Harmony3StrictCompat
 			}
 			__result = any;
 			return false;
+		}
+
+		// Patches other mods put on GetPotentialTargetsFor, which this shortcut does not call. Known and allowed:
+		//  - Vanilla Psycasts Expanded's postfix swaps the list for a searcher in HaywireManager.HaywireThings; such
+		//    a pawn goes to the game's code.
+		//  - a void prefix, postfix or finalizer that takes nothing but __state / __originalMethod cannot see or
+		//    change the cache, the searcher or the list (WOWGAG's Performance Patch times the call this way).
+		// Returns the first patch that is neither, or null.
+		static HashSet<Thing> haywire;
+
+		static string UnknownTargetListPatch(Patches info)
+		{
+			if (info.Transpilers.Count > 0) return info.Transpilers[0].owner + " transpiler";
+			foreach (var patch in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
+			{
+				var method = patch.PatchMethod;
+				if (method.DeclaringType?.FullName == "VanillaPsycastsExpanded.Technomancer.HaywireManager" && method.Name == "ChangeTargets"
+					&& info.Postfixes.Contains(patch)
+					&& AccessTools.Field(method.DeclaringType, "HaywireThings")?.GetValue(null) is HashSet<Thing> things)
+				{
+					haywire = things;
+					continue;
+				}
+				if (method.ReturnType == typeof(void) && method.GetParameters().All(p => p.Name == "__state" || p.Name == "__originalMethod"))
+					continue;
+				return patch.owner + " " + method.DeclaringType?.Name + "." + method.Name;
+			}
+			return null;
 		}
 
 		static void UndraftCompare(bool __result, int __state)

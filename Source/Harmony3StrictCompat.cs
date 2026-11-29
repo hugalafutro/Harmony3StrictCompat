@@ -1033,6 +1033,7 @@ namespace Harmony3StrictCompat
 			VanillaWorkSearchScans.Init(harmony);
 			TickHotPaths.Init(harmony);
 			DoorReachCacheWalk.Init(harmony);
+			FightTickWalks.Init(harmony);
 			TickTrace.Init(harmony, content.RootDir);
 			GravcoreSubquestTick.Init(harmony);
 			GravshipStaleBoardOrLeave.Init(harmony);
@@ -3450,14 +3451,20 @@ namespace Harmony3StrictCompat
 		static AccessTools.FieldRef<Room, bool> roomStatsDirty;
 		static AccessTools.FieldRef<Room, RoomRoleDef> roomRole;
 
+		internal static bool recordingTale; // any tale, for FightTickWalks' pawn list reuse
+
 		static void WoundedTaleBegin(TaleDef def)
 		{
 			if (def == TaleDefOf.Wounded) woundedTale = true;
+			recordingTale = true;
+			FightTickWalks.TaleBoundary();
 		}
 
 		static Exception WoundedTaleEnd(Exception __exception)
 		{
 			woundedTale = false;
+			recordingTale = false;
+			FightTickWalks.TaleBoundary();
 			return __exception;
 		}
 
@@ -5139,8 +5146,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.IncidentWorker_VisitorGroup:GetSpawnDirection"] = 0x8A0B1B4B83F5FB7D,
 			["Hospitality.Hospitality_MapComponent:RefuseGuestsUntilWeHaveBeds"] = 0x261DB3C7B0ACC899,
 			["StylishDialogs.CollageSettings:OpensOnArrival"] = 0x058896B2F5255633,                  // Stylish Dialogs 1.7, DLL of 2026-11-19 03:43 (Notice category gates visitor question letters)
-			["UIRethemed.MainBar.MenuWindow:Face"] = 0x7810B929223847DC,                               // UI Rethemed - Main Bar 1.7, 2026-11-19 14:17
-			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0x128CF933C95699CA,
+			["UIRethemed.MainBar.MenuWindow:Face"] = 0x051A44C45ED9CAB2,                               // UI Rethemed - Main Bar 1.7, Face and ReadoutFace from the DLL of 2026-11-29 15:30 (token shift only), the rest 2026-11-19 14:17
+			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0x8567C675F5D95B2E,
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
@@ -5258,6 +5265,12 @@ namespace Harmony3StrictCompat
 			["Verse.ReachabilityCache:AddCachedResult"] = 0x52C17A50E704CDE7,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
 			["Verse.ReachabilityCache:Clear"] = 0x34E418474887367D,
 			["Verse.ReachabilityCache:ClearFor"] = 0x6C9DA9A3AAD02814,
+			["RimWorld.PawnRelationUtility:GetMostImportantColonyRelative"] = 0x853BBC022F727AC7,         // game 1.7.5021, 2026-11-29 (fight tick walks: tale relation list, auto-undraft, waiting shuttle)
+			["RimWorld.PawnsFinder:get_AllMapsCaravansAndTravellingTransporters_Alive"] = 0x78E03259F72E15A7,
+			["Verse.AI.AttackTargetsCache:GetPotentialTargetsFor"] = 0x8A3C756F169FF416,
+			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x46549F9376FA1DBD,
+			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xBAA180F4D5039D4B,
+			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,             // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0xBD63B2C8DA3F0F13,
 			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0xB20AF11F5CB7A925,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
 			["RimWorld.CompNeuralSupercharger:CanAutoUse"] = 0x8735971C2DE0F655,                       // game 1.7.5014, 2026-11-20 (MSS hologram: no supercharger, no body-need thoughts)
@@ -7720,6 +7733,258 @@ namespace Harmony3StrictCompat
 			index.complete = false;
 			if (recounts++ == 0)
 				Log.Warning($"[Harmony3StrictCompat] Door reach-cache walk: the per-pawn counts were {left - __state} entries too high (something removed entries directly); full walk until the cache is cleared next");
+		}
+	}
+
+	// ---- Vanilla (+ Apex Mechanoids): four per-tick walks that grow with a large fight ----------------------------
+	// Sample of 2026-11-29 (247 raiders on a second map, 18 drafted colonists, two quest shuttles waiting, about
+	// 1830 ticks): together about 1.8 s of a 16.7 s tick. Each shortcut gives the game's own answer; the first 300
+	// uses of each also run the game's code and compare, and a difference turns that shortcut off for the session.
+	//  - Tale relation text. TaleData_Pawn.GenerateFrom asks PawnRelationUtility.GetMostImportantColonyRelative for
+	//    both pawns of a tale (a Wounded tale on every violent hit). That builds the free colonist and the prisoner
+	//    list, and each of those rebuilds PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive, which walks
+	//    every thing holder of every map for unspawned pawns (MapPawns.AllPawnsUnspawned keeps no list): 8 map walks
+	//    per hit with two maps. Inside one RecordTale call nothing in the world changes, so the first list built
+	//    there is copied and handed to the later relative lookups of the same tale.
+	//  - Auto-undraft. AutoUndrafter.AnyHostilePreventingAutoUndraft runs for every drafted pawn in Wait_Combat on
+	//    every tick interval and has AttackTargetsCache.GetPotentialTargetsFor list every hostile on the map
+	//    (HostileTo per enemy) only to ask whether any is an active threat. The same sets are read with the same
+	//    two tests, stopping at the first threat. Off when another mod patches GetPotentialTargetsFor; a pawn in
+	//    a prison break or slave rebellion (extra target sets) goes to the game's code.
+	//  - Waiting shuttle. ShipJob_Wait asks CompShuttle.AllRequiredThingsLoaded on every tick; with
+	//    requireAllColonistsOnMap that counts MapPawns.FreeColonists, the same unspawned-pawn walk. A spawned pawn
+	//    that passes FreeColonists' own test is counted there and is not in the shuttle, and every colonist the
+	//    shuttle counts as loaded (IsFreeColonist) passes that test too, so loaded < total and the answer is false.
+	//  - Apex Mechanoids' postfix on Stance_Warmup.StanceTick reads the public field Stance_Busy.verb through
+	//    Traverse on every warm-up tick of every pawn; Harmony's field cache takes a lock that the parallel draw
+	//    workers contend for. The Traverse chain is replaced by a plain field read.
+	static class FightTickWalks
+	{
+		const int CrossChecks = 300;
+
+		internal static void Init(Harmony harmony)
+		{
+			var me = typeof(FightTickWalks);
+			if (Harmony3StrictCompatMod.Target("RimWorld.PawnRelationUtility:GetMostImportantColonyRelative") is { } relative
+				&& Harmony3StrictCompatMod.Target("RimWorld.PawnsFinder:get_AllMapsCaravansAndTravellingTransporters_Alive") is { } allAlive)
+			{
+				harmony.Patch(relative, prefix: new HarmonyMethod(me, nameof(RelativeBegin)), finalizer: new HarmonyMethod(me, nameof(RelativeEnd)));
+				harmony.Patch(allAlive, prefix: new HarmonyMethod(me, nameof(AliveListReuse)), postfix: new HarmonyMethod(me, nameof(AliveListKeep)));
+			}
+			potentialTargets = Harmony3StrictCompatMod.Target("Verse.AI.AttackTargetsCache:GetPotentialTargetsFor");
+			if (potentialTargets != null && Harmony3StrictCompatMod.Target("RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft") is { } anyHostile)
+			{
+				undraftPawn = AccessTools.FieldRefAccess<AutoUndrafter, Pawn>("pawn");
+				aggroPawns = AccessTools.FieldRefAccess<AttackTargetsCache, HashSet<Pawn>>("pawnsInAggroMentalState");
+				factionlessPawns = AccessTools.FieldRefAccess<AttackTargetsCache, HashSet<Pawn>>("factionlessHumanlikes");
+				harmony.Patch(anyHostile, prefix: new HarmonyMethod(me, nameof(UndraftFirstThreat)), postfix: new HarmonyMethod(me, nameof(UndraftCompare)));
+			}
+			if (Harmony3StrictCompatMod.Target("RimWorld.CompShuttle:get_AllRequiredThingsLoaded") is { } shuttleLoaded)
+				harmony.Patch(shuttleLoaded, prefix: new HarmonyMethod(me, nameof(ShuttleColonistOutside)), postfix: new HarmonyMethod(me, nameof(ShuttleCompare)));
+			if (Harmony3StrictCompatMod.Target("ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix") is { } apexStance)
+				harmony.Patch(apexStance, transpiler: new HarmonyMethod(me, nameof(ApexVerbFieldRead)));
+		}
+
+		// -- tale relation text --
+		static readonly List<Pawn> aliveCopy = new();
+		static bool aliveKept, inRelative, listsOn = true, listsReported;
+		static int listTales, listReuses, listChecks;
+
+		// Start and end of every TaleRecorder.RecordTale call.
+		internal static void TaleBoundary() => aliveKept = false;
+
+		static void RelativeBegin() => inRelative = true;
+
+		static Exception RelativeEnd(Exception __exception)
+		{
+			inRelative = false;
+			return __exception;
+		}
+
+		// __state: this call is a cross-check, the game's list is compared with the copy afterwards.
+		static bool AliveListReuse(ref List<Pawn> __result, out bool __state)
+		{
+			__state = false;
+			if (!listsOn || !inRelative || !aliveKept || !Harmony3StrictCompatMod.recordingTale) return true;
+			if (listChecks < CrossChecks)
+			{
+				__state = true;
+				return true;
+			}
+			listReuses++;
+			__result = aliveCopy;
+			return false;
+		}
+
+		static void AliveListKeep(List<Pawn> __result, bool __state)
+		{
+			if (!listsOn || !inRelative || !Harmony3StrictCompatMod.recordingTale) return;
+			if (!aliveKept)
+			{
+				aliveCopy.Clear();
+				aliveCopy.AddRange(__result);
+				aliveKept = true;
+				if (!listsReported && ++listTales >= 300)
+				{
+					listsReported = true;
+					Log.Message($"[Harmony3StrictCompat] Tale relation lookup: {listTales} tales built the all-maps pawn list once and reused it {listReuses} more times; {listChecks} reuses cross-checked against a fresh list");
+				}
+				return;
+			}
+			if (!__state) return;
+			listChecks++;
+			listReuses++;
+			bool same = __result.Count == aliveCopy.Count;
+			for (int i = 0; same && i < aliveCopy.Count; i++)
+				same = __result[i] == aliveCopy[i];
+			if (same) return;
+			listsOn = false;
+			Log.Error("[Harmony3StrictCompat] Tale relation lookup: the all-maps pawn list changed inside one tale build, reuse turned off for this session");
+		}
+
+		// -- auto-undraft --
+		static MethodBase potentialTargets;
+		static AccessTools.FieldRef<AutoUndrafter, Pawn> undraftPawn;
+		static AccessTools.FieldRef<AttackTargetsCache, HashSet<Pawn>> aggroPawns, factionlessPawns;
+		static bool undraftOn = true, undraftPatchesRead, undraftReported;
+		static int undraftCalls, undraftChecks;
+		static long undraftTested, undraftListed;
+
+		// __state: -1 no cross-check, else this shortcut's answer (0/1) for the game's own run to be compared with.
+		static bool UndraftFirstThreat(AutoUndrafter __instance, ref bool __result, out int __state)
+		{
+			__state = -1;
+			if (!undraftOn) return true;
+			if (!undraftPatchesRead)
+			{
+				undraftPatchesRead = true;
+				if (Harmony.GetPatchInfo(potentialTargets) is { } info && info.Prefixes.Count + info.Postfixes.Count + info.Transpilers.Count + info.Finalizers.Count > 0)
+				{
+					undraftOn = false;
+					Log.Warning("[Harmony3StrictCompat] Auto-undraft threat check: another mod patches AttackTargetsCache.GetPotentialTargetsFor (" + string.Join(", ", info.Owners) + "), shortcut not used");
+					return true;
+				}
+			}
+			var pawn = undraftPawn(__instance);
+			var cache = pawn.Map?.attackTargetsCache;
+			if (cache == null || PrisonBreakUtility.IsPrisonBreaking(pawn) || (ModsConfig.IdeologyActive && SlaveRebellionUtility.IsRebelling(pawn)))
+				return true;
+			bool any = AnyActiveThreat(pawn, cache);
+			undraftCalls++;
+			if (undraftChecks < CrossChecks)
+			{
+				__state = any ? 1 : 0;
+				return true;
+			}
+			if (!undraftReported && undraftCalls >= 2000)
+			{
+				undraftReported = true;
+				Log.Message($"[Harmony3StrictCompat] Auto-undraft threat check: {undraftCalls} checks tested {undraftTested} targets instead of listing {undraftListed}; {undraftChecks} answers cross-checked against the game's");
+			}
+			__result = any;
+			return false;
+		}
+
+		static void UndraftCompare(bool __result, int __state)
+		{
+			if (__state < 0) return;
+			undraftChecks++;
+			if (__result == (__state == 1)) return;
+			undraftOn = false;
+			Log.Error($"[Harmony3StrictCompat] Auto-undraft threat check: the game answered {__result}, the shortcut {__state == 1}; shortcut turned off for this session");
+		}
+
+		// The sets and tests of GetPotentialTargetsFor followed by AnyHostilePreventingAutoUndraft's own test.
+		static bool AnyActiveThreat(Pawn pawn, AttackTargetsCache cache)
+		{
+			var faction = pawn.Faction;
+			var hostile = faction != null ? cache.TargetsHostileToFaction(faction) : null;
+			var aggro = aggroPawns(cache);
+			var factionless = factionlessPawns(cache);
+			undraftListed += (hostile?.Count ?? 0) + aggro.Count + factionless.Count;
+			if (hostile != null)
+				foreach (var target in hostile)
+				{
+					undraftTested++;
+					if (pawn.HostileTo(target.Thing) && GenHostility.IsActiveThreatToPlayer(target)) return true;
+				}
+			foreach (var other in aggro)
+			{
+				undraftTested++;
+				if (pawn.HostileTo(other) && GenHostility.IsActiveThreatToPlayer(other)) return true;
+			}
+			foreach (var other in factionless)
+			{
+				undraftTested++;
+				if (pawn.HostileTo(other) && GenHostility.IsActiveThreatToPlayer(other)) return true;
+			}
+			return false;
+		}
+
+		// -- waiting shuttle --
+		static bool shuttleOn = true, shuttleReported;
+		static int shuttleCalls, shuttleChecks;
+
+		// __state: this call is a cross-check, the game's answer must be false too.
+		static bool ShuttleColonistOutside(CompShuttle __instance, ref bool __result, out bool __state)
+		{
+			__state = false;
+			if (!shuttleOn || !__instance.requireAllColonistsOnMap) return true;
+			var map = __instance.parent.Map;
+			if (map == null) return true;
+			var spawned = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer);
+			bool anomaly = ModsConfig.AnomalyActive, outside = false;
+			for (int i = 0; i < spawned.Count && !outside; i++)
+			{
+				var pawn = spawned[i];   // MapPawns.FreeHumanlikesOfFaction's test; the faction is the list's
+				outside = (!anomaly || !pawn.IsSubhuman) && (pawn.HostFaction == null || pawn.IsSlave) && pawn.RaceProps.Humanlike;
+			}
+			if (!outside) return true;
+			shuttleCalls++;
+			if (shuttleChecks < CrossChecks)
+			{
+				__state = true;
+				return true;
+			}
+			if (!shuttleReported && shuttleCalls >= 2000)
+			{
+				shuttleReported = true;
+				Log.Message($"[Harmony3StrictCompat] Waiting shuttle: {shuttleCalls} \"everyone loaded?\" checks answered no from a colonist still on the map, without counting all pawns; {shuttleChecks} cross-checked against the game's answer");
+			}
+			__result = false;
+			return false;
+		}
+
+		static void ShuttleCompare(bool __result, bool __state)
+		{
+			if (!__state) return;
+			shuttleChecks++;
+			if (!__result) return;
+			shuttleOn = false;
+			Log.Error("[Harmony3StrictCompat] Waiting shuttle: the game says everything is loaded while a colonist is still on the map; shortcut turned off for this session");
+		}
+
+		// -- Apex Mechanoids warm-up postfix --
+		// ldarg.0; call Traverse.Create; ldstr "verb"; callvirt Field; callvirt GetValue<Verb>  ->  ldarg.0; ldfld verb
+		static IEnumerable<CodeInstruction> ApexVerbFieldRead(IEnumerable<CodeInstruction> instructions)
+		{
+			var list = instructions.ToList();
+			var verb = AccessTools.Field(typeof(Stance_Busy), "verb");
+			int create = list.FindIndex(i => i.operand is MethodInfo { Name: "Create" } m && m.DeclaringType == typeof(Traverse));
+			int get = list.FindIndex(i => i.operand is MethodInfo { Name: "GetValue" } m && m.DeclaringType == typeof(Traverse));
+			bool known = verb != null && verb.FieldType == typeof(Verb) && create >= 1 && get == create + 3 && list[create - 1].IsLdarg(0)
+				&& list[create + 1].operand as string == "verb"
+				&& list.Count(i => i.operand is MethodInfo m && m.DeclaringType == typeof(Traverse)) == 3;
+			for (int i = create; known && i <= get; i++)
+				known = list[i].labels.Count == 0 && list[i].blocks.Count == 0;
+			if (!known)
+			{
+				Log.Error("[Harmony3StrictCompat] Apex Mechanoids Stance_Warmup postfix no longer reads the verb through one Traverse chain: its mod updated, redo this fix");
+				return list;
+			}
+			list.RemoveRange(create, get - create + 1);
+			list.Insert(create, new CodeInstruction(OpCodes.Ldfld, verb));
+			return list;
 		}
 	}
 

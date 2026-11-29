@@ -5173,8 +5173,8 @@ namespace Harmony3StrictCompat
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TransferItemTo"] = 0x9021F8A2586BAA37,
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToTarget"] = 0xCCEABA6758BC961D,
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanStackWithAny"] = 0xBE40C866C491B523,
-			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0x63E37E8779538722,                           // EPrime's Readouts 1.7 DLLs, 2026-11-21 (belt stock)
-			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xEEAD82F6179AE79C,
+			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0xB00D151019996E8F,                           // EPrime's Readouts 1.7 DLLs, 2026-11-29 (belt stock; first 2026-11-21)
+			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
 			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x09D80ABDB9276A61,                               // Flourish - Combat Animations 2.1.5
 			["TacticalGroups.ColonistGroup:GetUniqueLoadID"] = 0x5F30AAACFB7C28AE,                      // Colony Groups 1.6 build
 			["SmartDeconstruct.SmartDeconstructMod:getDesignation"] = 0x53C1CCCAD3316AC2,               // Smart Deconstruct 1.7

@@ -5245,6 +5245,8 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
+			["GUIPerformancePatch.GppTls:Transpile"] = 0x4F29245EC99150E5,                           // WOWGAG 1.7, DLL of 2026-11-28 22:53 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x3B802C2447BBC24F,
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xC75E49C2D0A82B29,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-28 22:53 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
 			["GUIPerformancePatch.GppFightTarget:Post"] = 0x7361B226D8D95C71,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x0AE52A32FAF5BA8D,                // game 1.7.5014, 2026-11-22 (reach flood memo)
@@ -5371,7 +5373,7 @@ namespace Harmony3StrictCompat
 		// and the IL read back from a patched method differs (seen with UIR Core HoverCard.Region, 2026-11-25).
 		static readonly HashSet<string> fingerprinted = new();
 
-		static void Fingerprint(string name, MethodBase method)
+		internal static void Fingerprint(string name, MethodBase method)
 		{
 			if (!fingerprinted.Add(name)) return;
 			if (method == null)
@@ -7774,6 +7776,8 @@ namespace Harmony3StrictCompat
 				harmony.Patch(allAlive, prefix: new HarmonyMethod(me, nameof(AliveListReuse)), postfix: new HarmonyMethod(me, nameof(AliveListKeep)));
 			}
 			Harmony3StrictCompatMod.Target("VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets", optional: true);   // fingerprint only
+			if (Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppTls:Transpile", optional: true) is { } tlsTranspile)   // fingerprint only; the body is the iterator
+				Harmony3StrictCompatMod.Fingerprint("GUIPerformancePatch.GppTls:Transpile/MoveNext", AccessTools.EnumeratorMoveNext(tlsTranspile));
 			potentialTargets = Harmony3StrictCompatMod.Target("Verse.AI.AttackTargetsCache:GetPotentialTargetsFor");
 			if (potentialTargets != null && Harmony3StrictCompatMod.Target("RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft") is { } anyHostile)
 			{
@@ -7894,12 +7898,16 @@ namespace Harmony3StrictCompat
 		//    a pawn goes to the game's code.
 		//  - a void prefix, postfix or finalizer that takes nothing but __state / __originalMethod cannot see or
 		//    change the cache, the searcher or the list (WOWGAG's Performance Patch times the call this way).
-		// Returns the first patch that is neither, or null.
+		//  - WOWGAG's GppTls.Transpile (fingerprinted) only sends static field reads and writes to a per-thread
+		//    slot while one of its worker threads runs the method; on the main thread the method is unchanged.
+		// Returns the first patch that is none of these, or null.
 		static HashSet<Thing> haywire;
 
 		static string UnknownTargetListPatch(Patches info)
 		{
-			if (info.Transpilers.Count > 0) return info.Transpilers[0].owner + " transpiler";
+			foreach (var transpiler in info.Transpilers)
+				if (transpiler.PatchMethod.DeclaringType?.FullName != "GUIPerformancePatch.GppTls" || transpiler.PatchMethod.Name != "Transpile")
+					return transpiler.owner + " transpiler " + transpiler.PatchMethod.DeclaringType?.Name + "." + transpiler.PatchMethod.Name;
 			foreach (var patch in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
 			{
 				var method = patch.PatchMethod;

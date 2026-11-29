@@ -1039,6 +1039,7 @@ namespace Harmony3StrictCompat
 			GravshipStaleBoardOrLeave.Init(harmony);
 			BbRequestOnStockedMap.Init(harmony);
 			UirArchitectTwoLineNames.Init(harmony);
+			UirArchitectFoldedOnFirstOpen.Init(harmony);
 			AdaptedTextOncePerSecond.Init(harmony);
 			NoSampleOnEndedSustainer.Init(harmony);
 			NoZeroSeverityDamageHediffs.Init(harmony);
@@ -5227,6 +5228,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Architect.DesignatorGrid:get_CardHeight"] = 0xB8237D3366CA6C97,
 			["UIRethemed.Architect.DesignatorGrid:LabelRect"] = 0xEA794A59EE25933A,
 			["UIRethemed.Architect.DesignatorGrid:Card"] = 0xD4150E0907DE465B,
+			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0F739581747159AB,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (groups folded on first open)
 			["PipeSystem.CompResourceTrader:CompInspectStringExtra"] = 0x8799CC4254BA7002,           // VEF PipeSystem 1.7, DLL of 2026-11-20 12:28
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
@@ -9217,6 +9219,41 @@ namespace Harmony3StrictCompat
 			string cut = text.TruncateHeight(area.width, area.height);
 			Text.Font = GameFont.Small;
 			themeLabel(area, cut, TextAnchor.UpperLeft, color, font);
+		}
+	}
+
+	// ---- UI Rethemed - Architect: groups start folded on the first open after launch --------------------------
+	// The category list saves which groups are unfolded (MenuNode.collapsed, written to the mod's settings on
+	// every fold) but not which category is selected (ArchitectFilter.view is a static, null after launch). On
+	// the first open ArchitectTab.Opened falls back to the first row, and nothing folds groups on open, so the
+	// group left unfolded in the last session shows open under a selection that is somewhere else. All groups
+	// now fold once, before that first open. Nothing is written to the settings here: the next fold by hand
+	// writes them as before.
+	static class UirArchitectFoldedOnFirstOpen
+	{
+		static MethodInfo groups;      // MenuTree.Groups
+		static FieldInfo collapsed;    // MenuNode.collapsed
+		static bool done;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Architect.ArchitectTab:Opened") is not { } opened) return;
+			groups = AccessTools.PropertyGetter("UIRethemed.Architect.MenuTree:Groups");
+			collapsed = AccessTools.Field("UIRethemed.Architect.MenuNode:collapsed");
+			if (groups == null || collapsed == null)
+			{
+				Log.Error("[Harmony3StrictCompat] UIR Architect MenuTree.Groups or MenuNode.collapsed not found, groups keep the last session's fold state on the first open");
+				return;
+			}
+			harmony.Patch(opened, prefix: new HarmonyMethod(typeof(UirArchitectFoldedOnFirstOpen), nameof(FoldOnce)));
+		}
+
+		static void FoldOnce()
+		{
+			if (done) return;
+			done = true;
+			foreach (object group in (System.Collections.IEnumerable)groups.Invoke(null, null))
+				collapsed.SetValue(group, true);
 		}
 	}
 

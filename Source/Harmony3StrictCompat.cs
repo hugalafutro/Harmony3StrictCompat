@@ -321,22 +321,6 @@ namespace Harmony3StrictCompat
 				harmony.Patch(datHide, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatShowCasketPieces)));
 			if (Target("QuickFast.Source.H_ApparelPatches:ShouldHideApparel") is { } datHideHeld)
 				harmony.Patch(datHideHeld, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatHideHeldPawns)));
-			if (Target("VEF.Buildings.DoorTeleporter:RecacheBackground") is { } doorRecache)
-			{
-				harmony.Patch(doorRecache, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorKeepActiveTexture)),
-					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorRestoreActiveTexture)));
-				if (AccessTools.Field(doorRecache.DeclaringType, "backgroundOffset")?.FieldType == typeof(Vector2)
-					&& Target("VEF.Buildings.DoorTeleporter:Tick") is { } doorTick
-					&& Target("VEF.Buildings.DoorTeleporter:DrawAt") is { } doorDraw)
-				{
-					doorOffset = AccessTools.FieldRefAccess<Vector2>(doorRecache.DeclaringType, "backgroundOffset");
-					doorRecacheMethod = doorRecache;
-					harmony.Patch(doorTick, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorTickBegin)),
-						postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorTickEnd)));
-					harmony.Patch(doorDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DoorRedrawBeforeDraw)));
-					doorPerFrame = true;
-				}
-			}
 			if (Target("VEF.Apparels.CompShieldField:Draw") is { } fieldDraw)
 				harmony.Patch(fieldDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShieldFieldSkipUnspawned)));
 			// Target, not AccessTools: BillCountCache fingerprints SpawnSetup later and would read back the patched IL
@@ -833,8 +817,6 @@ namespace Harmony3StrictCompat
 			if (Target("ReplaceLib.Utils:RecipeUsersAreSame") is { } rlUsersSame)
 				harmony.Patch(rlUsersSame, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RlSameBenchesOnly)));
 			Target("ReplaceLib.Utils:ProcessRecipes"); // fingerprint only: removes whatever RecipeUsersAreSame calls a duplicate
-			if (Target("PipeSystem.CompResourceTrader:CompInspectStringExtra", optional: true) is { } pipeTraderInspect)
-				harmony.Patch(pipeTraderInspect, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(PipeTraderInspectUnspawned)));
 			if (PipeTapsAndDrains.Init())
 			{
 				harmony.Patch(AccessTools.Method(typeof(StoreUtility), nameof(StoreUtility.IsGoodStoreCell)),
@@ -1064,6 +1046,10 @@ namespace Harmony3StrictCompat
 			RfgKindListCopy.Init(harmony);
 			NoGearForBabies.Init(harmony);
 			NoSitesOnVolcano.Init(harmony);
+			VefAutoCastValidTarget.Init(harmony);
+			HospitalityRogueGuestsHomeOnly.Init(harmony);
+			DutifulDropsPsycastStates.Init(harmony);
+			BdcLabyrinthExitAfterLoad.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -1956,17 +1942,6 @@ namespace Harmony3StrictCompat
 		{
 			if (__result && (recipeA.recipeUsers == null || recipeB.recipeUsers == null))
 				__result = new HashSet<ThingDef>(recipeA.AllRecipeUsers).SetEquals(recipeB.AllRecipeUsers);
-		}
-
-		// VE PipeSystem (1.7 build): CompResourceTrader.CompInspectStringExtra formats its rate with PipeNet.def, and
-		// PipeNet is null while the building is not on a map. Selecting a minified pipe consumer (gas wall lamp) threw
-		// a NullReferenceException every frame. A minified building has no rate or network to report, so no line.
-		static bool PipeTraderInspectUnspawned(ThingComp __instance, ref string __result)
-		{
-			if (__instance.parent.Spawned)
-				return true;
-			__result = "";
-			return false;
 		}
 
 		// Leo - Events + Biomes! Caverns (personal tweak): the "unexpected mineral seams" cave is a pocket map whose
@@ -4675,64 +4650,6 @@ namespace Harmony3StrictCompat
 				Log.Error($"[Harmony3StrictCompat] Dubs Apparel Tweaks ShouldHideApparel: expected {swaps.Count} Spawned/Map/Position reads, swapped {swapped}");
 		}
 
-		// ---- VEF door teleporter (VPE skipdoor): UI drawn into the portal texture -----------------------------------
-		// DoorTeleporter.RecacheBackground runs every tick and blits the scrolling background into its own render
-		// textures. Graphics.Blit leaves RenderTexture.active on the last target (Unity does the same; the 1.7 stub keeps
-		// it). FrameStart clears it, but the tick comes after that, and the 1.7 ImGui backend redirects GUI drawing to
-		// RenderTexture.active each time it changes during a GUI pass. Any GUI code that saved and restored the active texture
-		// handed the rest of that frame's interface to the skipdoor's texture:
-		// the whole UI flickered while unpaused and the portal showed a copy of it (2026-11-28). Restored afterwards.
-		static void DoorRestoreActiveTexture(RenderTexture __state) => RenderTexture.active = __state;
-
-		// The same method is also a tick cost. DoorTeleporter.Tick moves the background offset by 0.001 and redraws
-		// the texture on every tick, for every door, in view or not. On 1.7 each of the two blits is a blocking GPU
-		// call (GpuTextureService.ExecuteImageCommands): one skipdoor cost 5.29 s of a 28.16 s tick sample, about
-		// 1 ms per tick (2026-11-28). Only the redraw made last before a frame is ever seen. The tick still moves
-		// the offset; the redraw now runs from DrawAt, i.e. once per frame for a door that is drawn, and only when
-		// the offset differs from the one last drawn. The picture in every frame is the same as before.
-		static bool doorPerFrame, doorInTick, doorRedrawReported;
-		static int doorTickSkips, doorFrameRedraws;
-		static AccessTools.FieldRef<object, Vector2> doorOffset;
-		static MethodInfo doorRecacheMethod;
-		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Thing, System.Runtime.CompilerServices.StrongBox<Vector2>> doorDrawnOffset = new();
-
-		static void DoorTickBegin() => doorInTick = doorPerFrame;
-		static void DoorTickEnd() => doorInTick = false;
-
-		static bool DoorKeepActiveTexture(out RenderTexture __state)
-		{
-			__state = RenderTexture.active;
-			if (!doorInTick) return true;
-			if (++doorTickSkips == 18000 && !doorRedrawReported)
-			{
-				doorRedrawReported = true;
-				Log.Message($"[Harmony3StrictCompat] Skipdoor background: {doorTickSkips} door ticks left the GPU redraw to the frame; {doorFrameRedraws} frames with a door in view redrew it");
-			}
-			return false;
-		}
-
-		static void DoorRedrawBeforeDraw(Thing __instance)
-		{
-			if (!doorPerFrame) return;
-			if (!UnityData.IsInMainThread)
-			{
-				// A GPU call from a draw worker is not safe: go back to the redraw per tick.
-				doorPerFrame = false;
-				Log.Error("[Harmony3StrictCompat] VEF DoorTeleporter.DrawAt ran off the main thread: the skipdoor background is redrawn every tick again");
-				return;
-			}
-			var offset = doorOffset(__instance);
-			// NaN never equals anything: a door seen for the first time is always redrawn.
-			var drawn = doorDrawnOffset.GetValue(__instance, _ => new System.Runtime.CompilerServices.StrongBox<Vector2>(new Vector2(float.NaN, 0f)));
-			if (offset.x == drawn.Value.x && offset.y == drawn.Value.y) return;
-			drawn.Value = offset;
-			doorInTick = false;
-			var active = RenderTexture.active;
-			doorRecacheMethod.Invoke(__instance, null);
-			RenderTexture.active = active;
-			doorFrameRedraws++;
-		}
-
 		// ---- VEF shield field on apparel: bubble drawn where a held wearer last stood -----------------------------
 		// CompShieldField.Draw puts the bubble at the wearer's TrueCenter, which reads Position. A wearer inside a gene
 		// extractor is not spawned and keeps the Position of the cell it entered from (the interaction spot). Zoomed
@@ -5057,12 +4974,12 @@ namespace Harmony3StrictCompat
 			["Verse.GizmoGridDrawer:DrawGizmoGrid"] = 0x01194CA4A1ED54CD,
 			["RimWorld.PawnRelationWorker_Sibling:CreateRelation"] = 0xCC2ADCE90DEE9FA6,                                              // game 1.7.5011, 2026-11-16
 			// VEF 1.7 MVCF.dll, 2026-10-31
-			["MVCF.Utilities.VerbStatsUtility:GetStatValue"] = 0x691C1FF55EB56CE6,
-			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x00F6026D0950F156,                           // StatDef overload
-			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs"] = 0x20DD3E5059E47E19,
-			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xE4C1A1BF7F4C9435,
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0xCD15538559B0F4FE,       // VEF 1.7, 2026-11-19 (NaN __state sentinel; still mutates shared range)
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0xB2FA8EBB18C0127A,
+			["MVCF.Utilities.VerbStatsUtility:GetStatValue"] = 0xD8D6231F3636EDA6,
+			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x84176811F378C4DC,                           // StatDef overload
+			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs"] = 0xEBB2B7BE6E76805E,
+			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xA4DD7A2F7F4A707B,
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0x752583C28B1DF6E7,       // VEF 1.7, 2026-11-19 (NaN __state sentinel; still mutates shared range)
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x55B92979C2BF3DCD,
 			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0x55438039A644309A,                            // 1.6 build, 2026-11-01
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
 			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
@@ -5072,8 +4989,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.SpawnGroupUtility:GenerateNewGearFor"] = 0xC7A47125AA159971,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["Hospitality.Utilities.ItemUtility:PocketHeadgear"] = 0xEC7B03B8570A7845,                       // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["QuickFast.Source.H_ApparelPatches:ShouldHideApparel"] = 0x1CBEA167E2B1AAE0,               // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
-			["VEF.Apparels.CompShieldField:Draw"] = 0x4AECEEABA2B74ED2,                                  // VEF 1.7 VEF.dll, DLL of 2026-11-19 14:38
-			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x7A78279D0410FE08,                    // VEF 1.7, 2026-11-19
+			["VEF.Apparels.CompShieldField:Draw"] = 0xB6D473E34EA6DEA2,                                  // VEF 1.7 VEF.dll, DLL of 2026-11-19 14:38
+			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x6F54E87C7896E27A,                    // VEF 1.7, 2026-11-19
 			["ZCB.BackstoryReplacementPatch:Postfix"] = 0x09102092F88BEC1B,                                // Childhood Backstories 1.7 DLL of 2026-10-25 21:37
 			["ZCB.ZCBackstoryDef:IsAcceptable"] = 0x7D3BF4CD4DE2E581,
 			["AlteredCarbon.AC_Utils:IsEmptySleeve"] = 0x22D013499DE9F5AD,                                // Altered Carbon 2 1.6 DLL, 2026-10-29
@@ -5152,11 +5069,8 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_1"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_2"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
-			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0xDF24C7D643DD9A27,                  // VEF 1.7, 2026-11-16
-			["VEF.Buildings.DoorTeleporter:RecacheBackground"] = 0xC91A15ED26AC9C8D,                    // VEF 1.7, 2026-11-28 (skipdoor UI flicker)
-			["VEF.Buildings.DoorTeleporter:Tick"] = 0x182973761AA7F879,                                 // VEF 1.7, 2026-11-28 (skipdoor redraw per frame)
-			["VEF.Buildings.DoorTeleporter:DrawAt"] = 0xE2BD442FE69441F2,                               // VEF 1.7, 2026-11-28 (skipdoor redraw per frame)
-			["VEF.Weapons.TeslaProjectile:Impact"] = 0x83997EC72461477B,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
+			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x189977C58FD30AFE,                  // VEF 1.7, 2026-11-16
+			["VEF.Weapons.TeslaProjectile:Impact"] = 0x37638DFE056D307B,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)
 			["PrisonerRealism.JobGiver_CleanCell:ShouldClean"] = 0x7B21CD085E9E96A1,                          // Prisoner Realism 1.7, 2026-11-12 23:37
@@ -5203,7 +5117,7 @@ namespace Harmony3StrictCompat
 			["SmartMedicine.FindBestMedicine:Find"] = 0x5C207A8C7B0E5F6A,                                        // Smart Medicine - Continued 1.7, 2026-11-12
 			["SmartMedicine.StockUpUtility:StockingUpOn"] = 0xE47440ED851F08C2,                                   // (Pawn, Thing) overload, Smart Medicine 1.7, 2026-11-09
 			["Unburned.Pretty_Patch:Prefix"] = 0xE153E3D01BE0AC50,                                                // Unburned 1.7, 2026-11-09
-			["VEF.Weapons.MeleeReachCombatUtility:IsVanillaMeleeAttack"] = 0xBA5177C916BA1BBD,                    // VEF 1.7, 2026-11-16
+			["VEF.Weapons.MeleeReachCombatUtility:IsVanillaMeleeAttack"] = 0x1CBD4E71734217C8,                    // VEF 1.7, 2026-11-16
 			["SmarterVisitors.Trigger_TicksPassed_ActivateOn:Prefix"] = 0xEA4FA1B085907595,     // Smarter Visitors 1.7.0, 2026-11-08
 			["SmarterVisitors.SmarterVisitors:SetDelayValue"] = 0x08060C0803A87391,                 // Smarter Visitors 1.7.0 (visitor questions as letters)
 			["Hospitality.IncidentWorker_VisitorGroup:AskForSafety"] = 0x892BC7E79158842B,            // Hospitality 1.7, DLL of 2026-11-20 21:09 (visitor questions as letters)
@@ -5295,7 +5209,6 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Architect.DesignatorGrid:LabelRect"] = 0xEA794A59EE25933A,
 			["UIRethemed.Architect.DesignatorGrid:Card"] = 0xD4150E0907DE465B,
 			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0F739581747159AB,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (groups folded on first open)
-			["PipeSystem.CompResourceTrader:CompInspectStringExtra"] = 0x8799CC4254BA7002,           // VEF PipeSystem 1.7, DLL of 2026-11-20 12:28
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
 			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x11CBE5B3F4E855EF,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
@@ -5388,6 +5301,11 @@ namespace Harmony3StrictCompat
 			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0xB76B30F35B48B58B,
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x440196E1F8CE1344,
 			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x697A0FD103F5853D,
+			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
+			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
+			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
+			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
+			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -10719,4 +10637,129 @@ namespace Harmony3StrictCompat
 			validator = tile => !tile.Tile.Mutators.Any(m => m.defName == "VEE_Volcano") && (inner == null || inner(tile));
 		}
 	}
+
+	// Vanilla Expanded Framework ability auto-cast: its postfix on Pawn.TryGetAttackVerb offers an auto-cast ability
+	// as the attack verb when Ability.AICanUseOn(target) says yes, and that only compares hostility with the
+	// ability's isPositive flag. Starting the cast then goes through Ability.CreateCastJob, which asks every
+	// ability extension Valid(targets, throwMessages: true). A target the ability cannot affect (seen 2026-11-30:
+	// Horaxian necropaths re-casting a fear psycast on allies already in VPE_Flee) fails there: no job starts, the
+	// caster asks again next tick, and each try shows "X is mentally broken." with the reject sound to the player,
+	// for casters that are not theirs. AICanUseOn now also asks the extensions, without messages, so such an
+	// ability is not offered and the caster uses another attack. VEF is not referenced, hence the reflection.
+	// ponytail: MethodInfo.Invoke per offered ability and attack-verb query; build delegates if it shows in a profile.
+	static class VefAutoCastValidTarget
+	{
+		static MethodInfo extensions, valid;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VEF.Abilities.Ability:AICanUseOn", optional: true) is not { } canUse) return;
+			extensions = AccessTools.PropertyGetter(canUse.DeclaringType, "AbilityModExtensions");
+			valid = AccessTools.Method(AccessTools.TypeByName("VEF.Abilities.AbilityExtension_AbilityMod"), "Valid", new[] { typeof(GlobalTargetInfo[]), canUse.DeclaringType, typeof(bool) });
+			if (extensions == null || valid == null)
+			{
+				Log.Error("[Harmony3StrictCompat] VEF Ability.AbilityModExtensions / AbilityExtension_AbilityMod.Valid not found: auto-cast target check left as it is");
+				return;
+			}
+			harmony.Patch(canUse, postfix: new HarmonyMethod(typeof(VefAutoCastValidTarget), nameof(AlsoValid)));
+		}
+
+		static void AlsoValid(object __instance, Thing target, ref bool __result)
+		{
+			if (!__result || target?.MapHeld == null) return;
+			var args = new object[] { new GlobalTargetInfo[] { target }, __instance, false };
+			foreach (var extension in (IEnumerable)extensions.Invoke(__instance, null))
+				if (!(bool)valid.Invoke(extension, args))
+				{
+					__result = false;
+					return;
+				}
+		}
+	}
+
+	// Hospitality (Continued): every 2,500 ticks its map component turns each humanlike pawn of a non-hostile
+	// faction that has no lord into a guest ("X became a guest", visitor lord for half a day to a day). Meant for
+	// a rescued or recovered pawn in the colony, but it runs on every map. Seen 2026-11-30: allies of a distress
+	// call were pulled into the Anomaly labyrinth by the obelisk (the teleport drops their lord) and became hotel
+	// guests in there. The check now only runs on a player home map.
+	static class HospitalityRogueGuestsHomeOnly
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Hospitality.Utilities.GuestUtility:CheckForRogueGuests", optional: true) is { } check)
+				harmony.Patch(check, prefix: new HarmonyMethod(typeof(HospitalityRogueGuestsHomeOnly), nameof(HomeOnly)));
+		}
+
+		static bool HomeOnly(Map map) => map.IsPlayerHome;
+	}
+
+	// Vanilla Races Expanded - Hussars, gene Dutiful ("never breaks down when drafted"): its prefix on
+	// MentalStateHandler.TryStartMentalState blocks every mental state on a drafted carrier, stores it
+	// (Gene_Dutiful.RegisterMentalState) and starts it again at undraft. A psycast gives a state with its own
+	// short duration (forceRecoverAfterTicks, set by the caster's code right after a successful start). The
+	// replay has no such duration, so the state runs for the def's full time. Seen 2026-11-30: enemy Word of Fear
+	// (300 ticks x psychic sensitivity, 0 for this psychically deaf hussar) came back at undraft as 8,000-12,000
+	// ticks of fleeing, long after the fight. Psycast-caused states are no longer stored: still blocked while
+	// drafted, nothing replayed.
+	static class DutifulDropsPsycastStates
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VREHussars.Gene_Dutiful:RegisterMentalState", optional: true) is { } register)
+				harmony.Patch(register, prefix: new HarmonyMethod(typeof(DutifulDropsPsycastStates), nameof(NotPsycast)));
+		}
+
+		static bool NotPsycast(bool causedByPsycast) => !causedByPsycast;
+	}
+
+	// Better Distress Call: its own labyrinth (map generator LabyrinthSpecial) sends everyone back to
+	// SpecialLabyrinthMapComponent.sourceMap when the inner obelisk is activated. That field is set on teleport-in
+	// and is not saved (ExposeData leaves it out), and unlike vanilla there is no fallback to the outer obelisk's
+	// map or a home map. After a save and load with pawns inside, activating the obelisk does nothing, forever
+	// (seen 2026-11-30, three activations). A missing source map is now filled in before the closing teleport:
+	// the pocket map's own saved source map, else a player home map.
+	// Second gap, same symptom without any load: the arrival cell must pass Reachability.CanReachColony, and on a
+	// map with a parent faction (a quest site: "House of By'loef distress signal") that asks for a cell that reaches
+	// a pawn or building of THAT faction, not the player's. With the site's people dead or gone no cell passes and
+	// the teleport quits silently on every try. A cell that reaches a player pawn or building now passes too.
+	static class BdcLabyrinthExitAfterLoad
+	{
+		static FieldInfo sourceMap;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing", optional: true) is not { } closing) return;
+			sourceMap = AccessTools.Field(closing.DeclaringType, "sourceMap");
+			if (sourceMap?.FieldType != typeof(Map))
+			{
+				Log.Error("[Harmony3StrictCompat] Better Distress Call SpecialLabyrinthMapComponent.sourceMap not found: labyrinth exit after load left as it is");
+				return;
+			}
+			harmony.Patch(closing, prefix: new HarmonyMethod(typeof(BdcLabyrinthExitAfterLoad), nameof(FillSourceMap)));
+			if (Harmony3StrictCompatMod.Target("BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell", optional: true) is { } validCell)
+				harmony.Patch(validCell, postfix: new HarmonyMethod(typeof(BdcLabyrinthExitAfterLoad), nameof(OrReachesPlayer)));
+		}
+
+		static void FillSourceMap(MapComponent __instance)
+		{
+			if (sourceMap.GetValue(__instance) is Map known && Find.Maps.Contains(known)) return;
+			var back = (__instance.map.Parent as PocketMapParent)?.sourceMap;
+			if (back == null || !Find.Maps.Contains(back)) back = Find.Maps.FirstOrDefault(m => m.IsPlayerHome);
+			if (back != null) sourceMap.SetValue(__instance, back);
+		}
+
+		static void OrReachesPlayer(IntVec3 pos, Map dest, ref bool __result)
+		{
+			if (__result || pos.Fogged(dest) || !pos.Standable(dest)) return;
+			foreach (var pawn in dest.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer))
+				if (pawn.CanReach(pos, PathEndMode.OnCell, Danger.Deadly)) { __result = true; return; }
+			var doors = TraverseParms.For(TraverseMode.PassDoors);
+			foreach (var building in dest.listerBuildings.allBuildingsColonist)
+				if (dest.reachability.CanReach(pos, building, PathEndMode.Touch, doors)) { __result = true; return; }
+		}
+	}
 }
+
+
+
+

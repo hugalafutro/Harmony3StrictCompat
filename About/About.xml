@@ -146,8 +146,6 @@
 - VEF: verb range factor applied to the result instead of the shared verb def (no stuck ranges).
 - Unburned + VEF: drafted pawns with reach melee weapons auto-attack at full reach again (Unburned replaced the method VEF patches).
 - Alpha Armoury (tesla coil trait) + VEF: tesla chain fire follows vanilla ignition rules (mechanoids no longer burn, one fire per target).
-- Vanilla Psycasts Expanded skipdoor + VEF: the interface no longer flickers while a skipdoor is open, and the portal no longer shows a copy of the UI.
-- Vanilla Psycasts Expanded skipdoor + VEF: the portal background is redrawn once per frame for a door in view instead of on every tick for every door (about 1 ms per tick per skipdoor).
 - Vanilla (seen with Alpha Armoury's tesla coil): the floating "Adapted" text shows at most once per second per pawn instead of once per EMP instance (dozens per tesla burst).
 - Vanilla + Loading Progress: no "Object is not tracked by the Unity world" sound errors on load; a sound that already ended no longer tries to start its first sample.
 - Vanilla (seen with Alpha Genes plagued shamblers): a hit fully blocked by armor no longer adds its disease at severity 0, so no false "Disease: Shambler plague" letter.
@@ -204,5 +202,9 @@
 - (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).
 - Real Faction Guest (Continued): its pawn kind swap no longer appends trader and guard kinds to the faction's own raid lists on every generated pawn.
 - Pawn generation (seen with Real Faction Guest): babies are generated without apparel, inventory or weapon.
-- Quest sites (seen with Alpha Books ruined library): no longer placed on a Vanilla Landmarks Expanded volcano tile, where the site burned inside the lava.</description>
+- Quest sites (seen with Alpha Books ruined library): no longer placed on a Vanilla Landmarks Expanded volcano tile, where the site burned inside the lava.
+- Vanilla Expanded Framework: auto-casting pawns no longer retry an ability every tick on a target it cannot affect (stream of "X is mentally broken." messages with the reject sound).
+- Hospitality: lordless friendly pawns only become guests on a player home map, not on quest sites or in the Anomaly labyrinth.
+- Vanilla Races Expanded - Hussars: a psycast-caused mental state blocked by the Dutiful gene is no longer replayed at undraft with the full default duration.
+- Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.</description>
 </ModMetaData>

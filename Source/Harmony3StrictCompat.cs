@@ -954,15 +954,16 @@ namespace Harmony3StrictCompat
 				harmony.Patch(AccessTools.Method(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), [typeof(Letter), typeof(string), typeof(int), typeof(bool)]),
 					prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RptTitleCaseLetter)));
 			var uirccTheming = Target("UIRethemed.ColonistCard.Card:get_ThemingHeader");
-			var uirccSlot = Target("UIRethemed.ColonistCard.Card:NextHeaderSlot");
+			var uirccSlot = Target("UIRethemed.ColonistCard.Card:NextHeaderSlot", args: [typeof(bool)]);   // since 2026-11-30 the layout is in NextHeaderSlot(bool order); () passes false
 			if (uirccTheming != null && uirccSlot != null)
 			{
 				uirccThemingHeader = (Func<bool>)uirccTheming.CreateDelegate(typeof(Func<bool>));
-				uirccNextSlot = (Func<Rect>)uirccSlot.CreateDelegate(typeof(Func<Rect>));
+				var uirccSlotOrder = (Func<bool, Rect>)uirccSlot.CreateDelegate(typeof(Func<bool, Rect>));
+				uirccNextSlot = () => uirccSlotOrder(false);   // false = a mod button, as UIR's own NextHeaderSlot() passes
 				uirccHeaderSlots = AccessTools.Field(uirccSlot.DeclaringType, "headerSlots");
-				uirccHeaderRowWidth = AccessTools.Field(uirccSlot.DeclaringType, "headerRowWidth");
-				if (uirccHeaderSlots?.FieldType != typeof(int) || uirccHeaderRowWidth?.FieldType != typeof(float))
-					Log.Error("[Harmony3StrictCompat] UI Rethemed - Colonist Card: Card.headerSlots / headerRowWidth are gone, header button tooltips not moved");
+				uirccHeaderEnd = AccessTools.Field(uirccSlot.DeclaringType, "headerEnd");
+				if (uirccHeaderSlots?.FieldType != typeof(int) || uirccHeaderEnd?.FieldType != typeof(float))
+					Log.Error("[Harmony3StrictCompat] UI Rethemed - Colonist Card: Card.headerSlots / headerEnd are gone, header button tooltips not moved");
 				else if (Target("TD_Enhancement_Pack.JumpToSelection:Postfix") is { } tdJump)
 					harmony.Patch(tdJump, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccTipInLastSlot)));
 			}
@@ -1225,15 +1226,17 @@ namespace Harmony3StrictCompat
 		// A mod button drawn from a DoInspectPaneButtons postfix as Widgets.ButtonImage(rect) + TooltipHandler.TipRegion(rect)
 		// (TD Enhancement Pack's "jump to selection" eye) gets its icon moved into a header slot, but the tooltip region
 		// stays at the game's coordinates: an invisible "Jump to this object" area over whichever button sits there.
-		// The TipRegion call right after the button is sent to the slot handed out last. That slot is rebuilt from the
-		// card's counters with the layout of Card.NextHeaderSlot (24 px slots, 4 px gaps, from the right), which is
-		// fingerprinted above, so a layout change shows as a red line.
-		static FieldInfo uirccHeaderSlots, uirccHeaderRowWidth;
+		// The TipRegion call right after the button is sent to the slot handed out last. That slot is rebuilt from
+		// Card.headerEnd, which Card.NextHeaderSlot leaves 4 px left of the 24 px slot it just gave (since 2026-11-30
+		// slots are no longer evenly spaced: a divider sits between UIR's own order buttons and mod buttons).
+		// UIR's own PaneButtonCapture (2026-11-30) moves tooltips only for buttons drawn as GUI.DrawTexture +
+		// Widgets.ButtonInvisible; TD's eye is a Widgets.ButtonImage, so this is still needed.
+		static FieldInfo uirccHeaderSlots, uirccHeaderEnd;
 
 		static void UirccTipRegion(Rect rect, TipSignal tip)
 		{
 			if (uirccThemingHeader() && (int)uirccHeaderSlots.GetValue(null) is var slots and > 0)
-				rect = new Rect(Mathf.Round((float)uirccHeaderRowWidth.GetValue(null) - slots * 24f - (slots - 1) * 4f), 0f, 24f, 24f);
+				rect = new Rect(Mathf.Round((float)uirccHeaderEnd.GetValue(null) + 4f), 0f, 24f, 24f);
 			TooltipHandler.TipRegion(rect, tip);
 		}
 
@@ -5035,7 +5038,7 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
-			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x9C53FA4DFE3A0EC5,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-19 17:22
+			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x206157F9C7A6DDC0,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
@@ -5055,8 +5058,8 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x6A29E5822A015FDC,                             // UI Rethemed - Core 1.7, DLL of 2026-11-29 13:50 (quest reward quality colours)
-			["UIRethemed.Core.HoverCard:Register"] = 0xD2B2D4BEF4F4AC05,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0x21788594CBB989C6,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
+			["UIRethemed.Core.HoverCard:Register"] = 0x4CE6825E8128D0F1,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5108,15 +5111,15 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0xDA15D5FA9F0C9827,                             // UI Rethemed - Core 1.7, DLL of 2026-11-29 13:50
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8EDAD4401BEACD26,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x870D27696D902233,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x92C41DC00CB4C774,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0xAA90DEE73D82BF7C,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x37EDF099ED27A02B,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0xCAC5358DE899F1D0,                        // UI Rethemed - Core 1.7, DLL of 2026-11-29 13:50 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x691FA12FA83A1D75,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x5DD9AD8AFB465021,
-			["UIRethemed.Core.Theme:StatLine"] = 0x2CD1C52A9A3D9FAB,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xA8EC74FD0EE6928D,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x740B8494A7FE7D43,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x4D2DBDE84315693C,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xCCCDABB5DE8941F9,
+			["UIRethemed.Core.Theme:StatLine"] = 0x2169E4220161CB73,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x65B0AFC9D1616601,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x469170BEE05CDF54,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xBEA710EEBA82CFE8,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xDC3E72DDC396B340,                 // gear hover card subtitle, 2026-11-16
@@ -5183,11 +5186,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x00B621C4540382E2,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x5B5A2E64614FD509,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
-			["UIRethemed.Core.HoverCard:Region"] = 0x65C85964066F2F0A,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xDA337AFDFAC3578B,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x03769C64C3E1C43C,
+			["UIRethemed.Core.HoverCard:Region"] = 0x50C80880D0729730,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x04317A294E34844B,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xBEBA896CFC66CF6C,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xAD16F82687E32083,
@@ -5202,9 +5205,9 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.Placement:TopStart"] = 0x57988FD227F60263,
 			["UIRethemed.Notifications.FoodReadout:Read"] = 0x4AF3C373D4873712,                          // UIR Notifications 1.7, 2026-11-17
 			["UIRethemed.Notifications.FoodReadout:Draw"] = 0xACA4A6451E388627,
-			["UIRethemed.ColonistCard.InfoList:Defer"] = 0xDF989BEF57F21E79,                            // UIR Colonist Card 1.7, 2026-11-19 17:22
-			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x2CC9C2A346FE3B32,                          // UIR Colonist Card 1.7, 2026-11-19 17:22
-			["UIRethemed.ColonistCard.Block_Terrain:Read"] = 0x54DFF26AE2DF16EF,                       // UIR Colonist Card 1.7, 2026-11-19 17:22 (terrain row on orbit tiles)
+			["UIRethemed.ColonistCard.InfoList:Defer"] = 0x348044FCC532B185,                            // UIR Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x98AD1E2FCBC102F9,                          // UIR Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.Block_Terrain:Read"] = 0xA995BB05C16A7A34,                       // UIR Colonist Card 1.7, DLL of 2026-11-30 (terrain row on orbit tiles)
 			["AutoCastSpecialistCommands.AutoCastToilInjector:Inject"] = 0x68EDEC90F35FF797,             // Auto-Cast Specialist Commands 1.7, 2026-10-12
 			["AutoCastSpecialistCommands.Patch_JobDriver_Mine_MakeNewToils:Postfix"] = 0x9FAC641C9EE82C39,
 			["AutoCastSpecialistCommands.Patch_Pawn_GetGizmos:GizmoOnGUIPrefix"] = 0xDA6444EC5E5D0564,
@@ -5217,16 +5220,16 @@ namespace Harmony3StrictCompat
 			["AlteredCarbon.FloatMenuOptionProvider_ChargeCuirassierBelt:GetSingleOptionFor"] = 0x5D80BB0A8B440A5E,
 			["IdeologyPatch.LookChangeDesiredFix.LookChangeDesiredUtility:CanUseStyle"] = 0x59A806A930DD6F06, // 1trickPwnyta's Ideology Patch 1.6 DLL, 2026-11-21
 			["UIRethemed.ColonistCard.Card:get_ThemingHeader"] = 0xE0BB7E0F75774563,                     // UI Rethemed - Colonist Card 1.7, 2026-11-15 03:21
-			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0x140F60EC9F696E2F,
+			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0x2C27997A3C097C3B,                        // the (bool order) overload, DLL of 2026-11-30
 			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0xED9E022B9869D83B,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
 			["DOORAJP.ColonyKit.InfoButtons:DrawInspect"] = 0x2A14F07E5859D192,                                   // Colony Tabs Framework 1.7, DLL of 2026-11-29 13:50 (Catalog "C" button)
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x5F5F9D5CAFCF963F,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
 			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0xD26943316A2109F1,
-			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x57D442485564A584,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-19 17:22
-			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x064D6B8B9C6D0C24,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-19 17:22 (short card for several selected things)
-			["UIRethemed.ColonistCard.Card:Several"] = 0x12B657905CB0256A,
-			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0x4F3642D07E18A32D,
+			["UIRethemed.ColonistCard.StatusBar:Take"] = 0xA6C32CCE3EC93CB5,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x07C70C5643CB4461,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
+			["UIRethemed.ColonistCard.Card:Several"] = 0x6B4B6188302A4556,
+			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0x82A75E1C945FCFC7,
 			["UIRethemed.Architect.ArchitectData:ShownApart"] =0x5ACDBDDD5FF8FB5A,                  // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28
 			["UIRethemed.Architect.DetailsPanel:Header"] = 0xE960A861D26E369E,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (names on two lines)
 			["UIRethemed.Architect.DesignatorGrid:get_CardHeight"] = 0xB8237D3366CA6C97,

@@ -116,6 +116,8 @@
 - Hospitality: Casino: the inspect pane shows the pricing setting and the silver charged per game.
 - Hospitality: Casino, Vending Machines: the "withdraw earnings" work givers list vending machines without filtering every colony building.
 - Hospitality: Casino: only casino visitors and trade caravans at their chill spot play slot machines (bestowers, shuttle guards and leaving caravans keep their duty).
+- Hospitality: Casino: slot machine players without a recreation need (trade caravans) keep their job instead of restarting it every tick.
+- Ancient urban ruins: the sub-map entry job giver asks for an assault or steal duty before listing the player's pawns.
 - Hospitality: visitors in warcaskets skip the arrival re-gear (casket pieces re-locked) and keep their casket helmet on.
 - Hospitality: guests helping out no longer null-ref in the hopper-filling work giver on food outside the guest area.
 - Giddy-Up 2: dismounted caravan animals keep their travel/follow target, so the caravan arrives and leaves.
@@ -180,7 +182,7 @@
 - Vanilla (personal tweak): a reachability cache miss floods the region map once per pawn and room instead of once per destination room; the first 5000 answers of a session are checked against the game's own flood.
 - Vanilla Odyssey (personal tweak): the gravcore subquest generator no longer walks every quest on every tick; same odds, cheap tests first.
 - Vanilla Odyssey (+ Gravship Fleet): a leftover "leave ship" / "board ship" job ends once no grav engine lists the pawn, so visitors no longer stand without food or sleep after a gravship launch ritual.
-- TD Enhancement Pack: the "urgent refill" work scan is skipped while no storage is marked for urgent refill (it searched storage for every haulable item on the map regardless).
+- TD Enhancement Pack: the "urgent refill" work scan asks its cheap questions first (nothing marked: no scan; storage is only searched for items a marked storage with a free cell accepts).
 - TD Enhancement Pack + Altered Carbon 2: the "Empty Workbench" alert skips benches no recipe uses (the neural editor, run from its gizmos).
 - Altered Carbon 2: the childbirth ritual no longer picks a sleeve casket as the bed for the mother.
 - 1trickPwnyta's Ideology Patch: big raids no longer freeze the game while raiders are generated (its "Look change desired" check now runs without rebuilding lists of every hairstyle).

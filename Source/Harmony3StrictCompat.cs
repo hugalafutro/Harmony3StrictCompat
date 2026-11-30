@@ -268,6 +268,14 @@ namespace Harmony3StrictCompat
 			var hcSlots = Target("HospitalityCasino.JobGiver_PlaySlotMachines:TryGiveJob");
 			if (hcSlots != null)
 				harmony.Patch(hcSlots, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcSlotsOnlyIdleVisitors)));
+			hcSlotDriver = AccessTools.TypeByName("HospitalityCasino.JobDriver_PlaySlotMachine");
+			// the slot machine's tick action: the caller whose JoyTickCheckEnd calls are answered below
+			if (hcSlotDriver != null && Target("HospitalityCasino.JobDriver_PlaySlotMachine+<>c__DisplayClass1_0:<MakeNewToils>b__1") != null)
+				harmony.Patch(AccessTools.Method(typeof(JoyUtility), nameof(JoyUtility.JoyTickCheckEnd)),
+					prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcSlotsWithoutRecreationNeed)));
+			var amSubMap = Target("AncientMarketAI_Libraray.JobGier_EnterSubMap:TryGiveJob");
+			if (amSubMap != null)
+				harmony.Patch(amSubMap, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(AmSubMapDutyFirst)));
 			var hcInsert = Target("HospitalityCasino.VendingMachineJobHelper:InsertCoin");
 			hcCompType = AccessTools.TypeByName("HospitalityCasino.CompVendingMachine");
 			if (hcInsert != null && hcCompType != null)
@@ -4534,6 +4542,39 @@ namespace Harmony3StrictCompat
 				|| lord?.LordJob is LordJob_TradeWithColony && lord.CurLordToil?.GetType().Name == "LordToil_DefendTraderCaravan";
 		}
 
+		// ---- Hospitality: Casino: a slot machine player without a recreation need restarts its job every tick ----
+		// Trade caravan pawns have no recreation need. The slot machine's tick action calls JoyUtility.JoyTickCheckEnd,
+		// and vanilla ends the job there (InterruptForced) for a pawn without that need. The job giver hands the same
+		// job out again at once (its random gate is seeded per pawn per 1024 ticks), so each such player ran a full job
+		// search every tick, the giver filtering every colony building each time: 5% of the tick with 8 players among
+		// 5 caravans (sampling profile 2026-11-30). The driver handles a missing need itself (it stops after 6 games,
+		// and the toil ends after 1200 ticks), so for that driver and such a pawn the vanilla call is skipped: there
+		// is no recreation to gain and no timetable to obey.
+		static Type hcSlotDriver;
+		static int hcNoNeedTicks;
+
+		static bool HcSlotsWithoutRecreationNeed(Pawn pawn, ref bool __result)
+		{
+			if (pawn.needs.joy != null || pawn.jobs.curDriver?.GetType() != hcSlotDriver) return true;
+			if (++hcNoNeedTicks == 2500)
+				Log.Message("[Harmony3StrictCompat] Casino: slot machine players without a recreation need kept their job through 2500 ticks instead of restarting it every tick");
+			__result = false;
+			return false;
+		}
+
+		// ---- Ancient urban ruins: the sub-map entry giver runs its costly test before its cheap one --------------
+		// JobGier_EnterSubMap (in the think tree of every non-player pawn) only ever gives a job to a pawn whose duty
+		// is AssaultColony or Steal, but first asks MapPawns.PawnsInFaction(player), which on 1.7 walks every thing
+		// holder on the map (AllPawnsUnspawned), plus a reach check. With 5 friendly caravans on the map that was 4%
+		// of the tick for pawns that can never get the job (sampling profile 2026-11-30). Ask for the duty first.
+		static bool AmSubMapDutyFirst(Pawn pawn, ref Job __result)
+		{
+			var duty = pawn.mindState?.duty?.def;
+			if (duty == DutyDefOf.AssaultColony || duty == DutyDefOf.Steal) return true;
+			__result = null;
+			return false;
+		}
+
 		// ---- Hospitality: Casino: charge for table games that keep their own job driver ---------------------------
 		// Casino charges only from its own drivers (poker, VFE roulette, slots): they call InsertCoin when play starts.
 		// LocalTweaks gives other tables Casino's CompVendingMachine (Det's Boglegs tongo table, vanilla billiards)
@@ -5058,8 +5099,8 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x21788594CBB989C6,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
-			["UIRethemed.Core.HoverCard:Register"] = 0x4CE6825E8128D0F1,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0x0A5CB3C4873A8762,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
+			["UIRethemed.Core.HoverCard:Register"] = 0xDC2AAEADCDD365E5,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5111,15 +5152,15 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x92C41DC00CB4C774,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0xAA90DEE73D82BF7C,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x37EDF099ED27A02B,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0xBF9A093B0B06C721,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8DE93B879479F481,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC6DF8B2BFFF7D1C9,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x740B8494A7FE7D43,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x4D2DBDE84315693C,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xCCCDABB5DE8941F9,
-			["UIRethemed.Core.Theme:StatLine"] = 0x2169E4220161CB73,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0x65B0AFC9D1616601,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0xC866AED5CF7360D7,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7E9EC21952F90C13,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x9F15F5E2344046E7,
+			["UIRethemed.Core.Theme:StatLine"] = 0xC4A1AAEBAA901D17,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x49465EC0AA36DAF4,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x469170BEE05CDF54,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xBEA710EEBA82CFE8,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xDC3E72DDC396B340,                 // gear hover card subtitle, 2026-11-16
@@ -5186,11 +5227,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x5B5A2E64614FD509,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x68DED600BF24076B,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
-			["UIRethemed.Core.HoverCard:Region"] = 0x50C80880D0729730,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x04317A294E34844B,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xBEBA896CFC66CF6C,
+			["UIRethemed.Core.HoverCard:Region"] = 0x72B150100E6E727E,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x79AF8FCFB0EAE77A,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x51CFC10FB9D337A4,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xAD16F82687E32083,
@@ -5309,7 +5350,10 @@ namespace Harmony3StrictCompat
 			["Verse.CellInspectorDrawer:DrawWorldInspector"] = 0x0315662F65B51CB2,
 			["Verse.Widgets:GetIconFor"] = 0x2EA01CE62364ED0C,                                         // (Thing, ...) overload, game 1.7.5014, 2026-11-22 (VEF floor graphic icon scale)
 			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:PotentialWorkThingsGlobal"] = 0x666AFF20872A52D4, // TD Enhancement Pack - Continued 1.7, 2026-11-20
+			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:NeedsRefill"] = 0xAB9469258996AC3D,          // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (urgent refill: cheap tests first)
 			["TD_Enhancement_Pack.Alert_NoBill:GetReport"] = 0x749F608E209682C4,
+			["HospitalityCasino.JobDriver_PlaySlotMachine+<>c__DisplayClass1_0:<MakeNewToils>b__1"] = 0x0D6426E34E862B9B, // Hospitality: Casino 1.7, DLL of 2026-10-29 (slot players without a recreation need)
+			["AncientMarketAI_Libraray.JobGier_EnterSubMap:TryGiveJob"] = 0x40F9C1A202E3AF3B,              // Ancient urban ruins, 1.6 DLL of 2025-12-11 (duty asked first)
 			["SatelliteMinimap.Feed:GatherCore"] = 0x8DE81F8EF7D9D5CA,                             // Satellite Minimap 1.1.2, DLL of 2026-10-09 (Mechanoids layer row, marker cap)
 			["SatelliteMinimap.Feed:Add"] = 0x7B585F47FD6B42DC,
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
@@ -8925,13 +8969,14 @@ namespace Harmony3StrictCompat
 		}
 	}
 
-	// ---- TD Enhancement Pack: urgent refill scan when nothing is marked for refill ---------------------------
+	// ---- TD Enhancement Pack: urgent refill scan asks its cheap questions first ------------------------------
 	// WorkGiver_HaulUrgentlyRefill.PotentialWorkThingsGlobal lists every haulable thing on the map and runs
-	// StoreUtility.IsInValidBestStorage (a full better-storage search) on each before it looks at whether any
-	// storage is marked "urgent refill" at all. With nothing marked the answer is always "no work", after about
-	// 5% of the tick (tick trace + sampling profile, 30 colonists, 2026-11-20). Skip the scan while the map's
-	// RefillZoneComp has no marked building and no marked stockpile, which is exactly when both of its lists
-	// are empty. Marking any storage brings the original scan back.
+	// StoreUtility.IsInValidBestStorage (a full better-storage search) on each BEFORE it looks at whether any
+	// storage marked "urgent refill" has a cell to refill and accepts the thing: about 5% of the tick with nothing
+	// marked (tick trace + sampling profile, 30 colonists, 2026-11-20) and still 3.6% with one display table
+	// marked (sampling profile 2026-11-30). The prefix builds the same list in the same order with the tests
+	// reordered: nothing marked gives an empty list, the map-wide walk only runs while a marked storage has a
+	// cell to refill, and the storage search only runs for things such a storage accepts.
 	[StaticConstructorOnStartup]
 	static class TdUrgentRefillIdle
 	{
@@ -8939,19 +8984,38 @@ namespace Harmony3StrictCompat
 		static readonly FieldInfo buildings = compType == null ? null : AccessTools.Field(compType, "markedForRefillBuilding");
 		static readonly FieldInfo stockpiles = compType == null ? null : AccessTools.Field(compType, "markedForRefillStockpile");
 
+		static Func<IntVec3, Map, bool> needsRefill;
+		static int scans, walks;
+
 		static TdUrgentRefillIdle()
 		{
 			var scan = Harmony3StrictCompatMod.Target("TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:PotentialWorkThingsGlobal");
-			if (scan == null || buildings == null || stockpiles == null) return;
-			new Harmony("sammael.harmony3strictcompat").Patch(scan, prefix: new HarmonyMethod(typeof(TdUrgentRefillIdle), nameof(NothingMarked)));
+			var cell = Harmony3StrictCompatMod.Target("TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:NeedsRefill");
+			if (scan == null || cell == null || buildings == null || stockpiles == null) return;
+			needsRefill = (Func<IntVec3, Map, bool>)cell.CreateDelegate(typeof(Func<IntVec3, Map, bool>));
+			new Harmony("sammael.harmony3strictcompat").Patch(scan, prefix: new HarmonyMethod(typeof(TdUrgentRefillIdle), nameof(CheapTestsFirst)));
 		}
 
-		static bool NothingMarked(Pawn pawn, ref IEnumerable<Thing> __result)
+		static bool CheapTestsFirst(Pawn pawn, ref IEnumerable<Thing> __result)
 		{
-			var comp = pawn.Map?.GetComponent(compType);
-			if (comp == null || buildings.GetValue(comp) is not HashSet<Building_Storage> { Count: 0 }
-				|| stockpiles.GetValue(comp) is not HashSet<Zone_Stockpile> { Count: 0 }) return true;
+			var map = pawn.Map;
+			var comp = map?.GetComponent(compType);
+			if (comp == null || buildings.GetValue(comp) is not HashSet<Building_Storage> marked
+				|| stockpiles.GetValue(comp) is not HashSet<Zone_Stockpile> zones) return true;
 			__result = Enumerable.Empty<Thing>();
+			if (marked.Count == 0 && zones.Count == 0) return false;
+			// TD's RefillZoneExtensions.IsMarkedForRefill, answered from the two sets already in hand
+			var groups = map.haulDestinationManager.AllGroupsListForReading.FindAll(g =>
+				g.parent is Building_Storage b ? marked.Contains(b) : g.parent is Zone_Stockpile z && zones.Contains(z));
+			var things = groups.SelectMany(g => g.HeldThings.Where(t => t.def.EverStorable(false) && !g.Settings.AllowedToAccept(t)));
+			var need = groups.FindAll(g => g.CellsList.Any(c => needsRefill(c, map)));
+			if (need.Count > 0)
+				things = things.Concat(map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver)
+					.Where(t => need.Any(g => g.Settings.AllowedToAccept(t)) && !StoreUtility.IsInValidBestStorage(t)));
+			__result = things.Where(t => HaulAIUtility.PawnCanAutomaticallyHaulFast(pawn, t, false));
+			if (need.Count > 0) walks++;
+			if (++scans == 300)
+				Log.Message($"[Harmony3StrictCompat] Urgent refill scan: 300 work turns, {walks} with a marked storage that has a cell to refill (only those walk the map, and search storage only for things it accepts)");
 			return false;
 		}
 	}

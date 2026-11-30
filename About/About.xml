@@ -201,5 +201,7 @@
 - (this mod): a fixed mod missing from the active list no longer aborts the mod constructor and turns every later fix off (Harmony 3 field and property lookups by name throw on a missing type).
 - (tooling): the previous run's Player.log and Hauler's Dream debug log are copied to Logs/Archive at startup (newest 30 kept).
 - (tooling, temporary): a job that restarts ten times a tick logs what it points at (job-loop probe).
-- (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).</description>
+- (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).
+- Real Faction Guest (Continued): its pawn kind swap no longer appends trader and guard kinds to the faction's own raid lists on every generated pawn.
+- Pawn generation (seen with Real Faction Guest): babies are generated without apparel, inventory or weapon.</description>
 </ModMetaData>

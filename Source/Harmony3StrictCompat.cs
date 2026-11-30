@@ -879,6 +879,7 @@ namespace Harmony3StrictCompat
 			{
 				smToggleCall = smToggle;
 				smCountsField = AccessTools.Field(smGather.DeclaringType, "Counts");
+				smVehicleType = AccessTools.TypeByName("Vehicles.VehiclePawn");
 				harmony.Patch(smGather, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SmGatherWithoutMechs)));
 				harmony.Patch(smAdd, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SmRaiseMarkerCap)));
 				harmony.Patch(smMenu, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SmLayersMenuWithMechs)));
@@ -2119,8 +2120,14 @@ namespace Harmony3StrictCompat
 		// GatherCore shows colony animals and wildlife on one switch (showWildlife, read once per class). Colony
 		// animals get their own: a "Colony animals" row under Colonists, independent of every other row, and the
 		// "Wildlife & animals" row becomes "Wildlife" with the wild count alone.
+		// Vehicle Framework vehicles are pawns of the player faction that are neither colonists nor animals, so
+		// GatherCore files them under "Colonists" too: five parked cars read as five people in the garage. With
+		// Vehicle Framework active they get a "Vehicles" row next to Mechanoids, handled the same way. Only the
+		// colony's own vehicles: another faction's vehicle stays under Hostiles or Friendlies.
 		const int SmMarkerCap = 250;
-		static bool smShowMechs = true, smShowColonyAnimals = true;
+		static bool smShowMechs = true, smShowColonyAnimals = true, smShowVehicles = true;
+		static Type smVehicleType;
+		static bool SmOurVehicle(Pawn pawn) => smVehicleType != null && pawn.Faction == Faction.OfPlayer && smVehicleType.IsInstanceOfType(pawn);
 		static MethodInfo smToggleCall;
 		static FieldInfo smCountsField;
 		static readonly List<Pawn> smPawnsNoMechs = [];
@@ -2128,15 +2135,16 @@ namespace Harmony3StrictCompat
 		{
 			Scribe_Values.Look(ref smShowMechs, "h3sc_showMechs", true);
 			Scribe_Values.Look(ref smShowColonyAnimals, "h3sc_showColonyAnimals", true);
+			Scribe_Values.Look(ref smShowVehicles, "h3sc_showVehicles", true);
 		}
 		static bool SmShowColonyAnimals(object minimapSettings) => smShowColonyAnimals;
 		static IReadOnlyList<Pawn> SmPawnsToMark(MapPawns pawns)
 		{
 			var all = pawns.AllPawnsSpawned;
-			if (smShowMechs) return all;
+			if (smShowMechs && (smShowVehicles || smVehicleType == null)) return all;
 			smPawnsNoMechs.Clear();
 			for (int i = 0; i < all.Count; i++)
-				if (!all[i].IsColonyMech) smPawnsNoMechs.Add(all[i]);
+				if ((smShowMechs || !all[i].IsColonyMech) && (smShowVehicles || !SmOurVehicle(all[i]))) smPawnsNoMechs.Add(all[i]);
 			return smPawnsNoMechs;
 		}
 		static FloatMenu SmLayersMenu(List<FloatMenuOption> options)
@@ -2145,11 +2153,18 @@ namespace Harmony3StrictCompat
 			int at = options.FindIndex(o => o.Label.Contains(colonists));
 			if (at >= 0 && Find.CurrentMap is { } map)
 			{
-				var counts = (int[])smCountsField.GetValue(null); // 0 colonists (and shown mechs), 3 wildlife, 4 colony animals
-				int mechs = map.mapPawns.SpawnedColonyMechs.Count;
-				if (smShowMechs) // Counts[0] then holds colonists and mechs together: show the colonists alone
-					options[at].Label = options[at].Label.Replace($"({counts[0]})", $"({Math.Max(0, counts[0] - mechs)})");
+				var counts = (int[])smCountsField.GetValue(null); // 0 colonists (and shown mechs and vehicles), 3 wildlife, 4 colony animals
+				int mechs = map.mapPawns.SpawnedColonyMechs.Count, vehicles = 0;
+				if (smVehicleType != null)
+					foreach (var pawn in map.mapPawns.AllPawnsSpawned)
+						if (SmOurVehicle(pawn) && !pawn.Position.Fogged(map)) vehicles++;
+				// Counts[0] holds colonists plus the shown mechs and vehicles: show the colonists alone
+				int others = (smShowMechs ? mechs : 0) + (smShowVehicles ? vehicles : 0);
+				if (others > 0)
+					options[at].Label = options[at].Label.Replace($"({counts[0]})", $"({Math.Max(0, counts[0] - others)})");
 				options.Insert(at + 1, SmSubRow($"Mechanoids ({mechs})", smShowMechs, v => smShowMechs = v));
+				if (smVehicleType != null)
+					options.Insert(++at + 1, SmSubRow($"Vehicles ({vehicles})", smShowVehicles, v => smShowVehicles = v));
 				options.Insert(at + 2, SmSubRow($"{"SM_ColColonyAnimal".Translate().Resolve()} ({counts[4]})", smShowColonyAnimals, v => smShowColonyAnimals = v));
 				string wildlifeRow = $"{"SM_TglWildlife".Translate().Resolve()} ({counts[3] + counts[4]})";
 				if (options.Find(o => o.Label.Contains(wildlifeRow)) is { } wildlife)

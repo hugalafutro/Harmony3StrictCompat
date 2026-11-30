@@ -1063,6 +1063,7 @@ namespace Harmony3StrictCompat
 			KanbanOwnerlessSettings.Init(harmony);
 			RfgKindListCopy.Init(harmony);
 			NoGearForBabies.Init(harmony);
+			NoSitesOnVolcano.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -5312,10 +5313,10 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0x7A852FF751298243,                           // WOWGAG 1.7, DLL of 2026-11-29 17:11 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xC8D3E7007E9A4F90,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x1619C9A4BF59EAA9,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-29 17:11 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0xDEC3E976CE5502CB,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xC77BF2072FC32F74,                           // WOWGAG 1.7, DLL of 2026-11-30 18:36 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x2557C5DC1E4FC2B3,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xAC23B5FC3351380C,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-30 18:36 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x73DD24FEE383515A,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x0AE52A32FAF5BA8D,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0xAA67D4BF0BC72D97,
 			["Verse.Reachability:CanReach"] = 0x22585B275FCEF578,
@@ -5386,6 +5387,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.PawnApparelGenerator:GenerateStartingApparelFor"] = 0x5B008FB7AC336921,       // game 1.7, 2026-11-30 (no gear for babies)
 			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0xB76B30F35B48B58B,
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x440196E1F8CE1344,
+			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x697A0FD103F5853D,
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -10693,5 +10695,28 @@ namespace Harmony3StrictCompat
 		}
 
 		static bool NotBaby(Pawn __0) => !__0.DevelopmentalStage.Baby(); // by position: the three generators name the pawn differently
+	}
+
+	// Vanilla Landmarks Expanded volcano (mutator VEE_Volcano) fills most of the map with lava. A quest site placed
+	// on such a tile generates its structure inside the lava: it burns down and cannot be reached. With Odyssey a
+	// site quest requires a landmark tile half the time (selectLandmarkChance 0.5) and picks at random among the
+	// landmark tiles 7-27 tiles away, so a base with volcanoes nearby gets them again and again (seen three times
+	// in a row with the Alpha Books ruined library). Site tile search now rejects volcano tiles, unless the quest
+	// names the landmarks it wants.
+	static class NoSitesOnVolcano
+	{
+		internal static void Init(Harmony harmony)
+		{
+			var args = new[] { typeof(PlanetTile).MakeByRefType(), typeof(PlanetTile), typeof(int), typeof(int), typeof(bool), typeof(List<LandmarkDef>), typeof(float), typeof(bool), typeof(TileFinderMode), typeof(bool), typeof(bool), typeof(PlanetLayer), typeof(Predicate<PlanetTile>) };
+			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.TileFinder:TryFindNewSiteTile", args: args) is { } find)
+				harmony.Patch(find, prefix: new HarmonyMethod(typeof(NoSitesOnVolcano), nameof(Prefix)));
+		}
+
+		static void Prefix(List<LandmarkDef> allowedLandmarks, ref Predicate<PlanetTile> validator)
+		{
+			if (!allowedLandmarks.NullOrEmpty()) return;
+			var inner = validator;
+			validator = tile => !tile.Tile.Mutators.Any(m => m.defName == "VEE_Volcano") && (inner == null || inner(tile));
+		}
 	}
 }

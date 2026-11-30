@@ -3,8 +3,9 @@ usage: uv run --no-project --with dnfile python -I fpcheck.py [-v]
 Reads the Fingerprints dictionary from Source/Harmony3StrictCompat.cs, hashes the same methods in the game
 and active-mod DLLs, and prints every method whose IL changed or vanished. Exit code 1 when anything changed.
 -v also lists the unchanged ones and the keys whose mod is not active.
-First run parses every candidate DLL (about a minute); later runs only re-parse DLLs that changed (seconds)."""
-import glob, json, os, re, struct, sys
+First run parses every candidate DLL (about a minute); later runs only re-parse DLLs that changed (seconds).
+Also prints a line (and exits 1) when GitHub has a newer GABS release than the installed gabs.exe."""
+import glob, json, os, re, struct, subprocess, sys, urllib.request
 from functools import partial
 from multiprocessing import Pool
 import dnfile
@@ -16,6 +17,7 @@ from patchscan import active_mods  # name -> folder of every active mod
 GAME_DLL = r"M:\Steam\steamapps\common\RimWorld\Assembly-CSharp.dll"  # 1.7 keeps it in the game root
 SOURCE = os.path.join(HERE, "..", "Source", "Harmony3StrictCompat.cs")
 CACHE = os.path.join(HERE, ".fpcheck_cache.json")
+GABS = r"C:\Tools\GABS\gabs.exe"  # standalone binary, no self-update; RimBridgeServer (its game side) updates through Steam
 
 
 
@@ -129,6 +131,21 @@ def lookup(found, key):
     return found[tname].get(method, [])
 
 
+def gabs_newer():
+    """Line to print when a newer GABS release exists, else None. No gabs.exe, offline, GitHub rate limit or an odd
+    version string all give None: this must never fail or hold up a launch beyond the two timeouts."""
+    try:
+        have = re.search(r"\d+(\.\d+)+", subprocess.run([GABS, "version"], capture_output=True, text=True, timeout=5).stdout)[0]
+        req = urllib.request.Request("https://api.github.com/repos/pardeike/GABS/releases/latest", headers={"User-Agent": "fpcheck"})
+        latest = json.load(urllib.request.urlopen(req, timeout=4))["tag_name"].lstrip("v")
+        ver = lambda v: tuple(int(x) for x in v.split("."))
+        if ver(latest) > ver(have):
+            return f"GABS {latest} is out, installed {have}: https://github.com/pardeike/GABS/releases (replace {GABS})"
+    except Exception:
+        pass
+    return None
+
+
 def main():
     verbose = "-v" in sys.argv
     want = recorded()
@@ -190,7 +207,9 @@ def main():
             print(mod)
             for line in lines: print("  " + line)
     print(f"{len(want)} fingerprints, {bad} changed" if bad else f"{len(want)} fingerprints, none changed")
-    return 1 if bad else 0
+    newer = gabs_newer()
+    if newer: print(newer)
+    return 1 if bad or newer else 0
 
 
 if __name__ == "__main__":

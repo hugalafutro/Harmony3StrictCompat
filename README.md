@@ -9,7 +9,7 @@ Each C# fix fingerprints the foreign method it touches (FNV-1a of the IL). When 
 red `[Harmony3StrictCompat] ... changed` error so the fix can be re-checked. XML fixes use PatchOperationTest steps
 that fail loudly the same way. `Tools/fpcheck.py` runs the same fingerprint check offline against the DLLs on disk
 (`Tools/fpcheck.cmd` wraps it for a pre-launch shortcut: silent when nothing changed, otherwise a window listing
-the changed methods per mod).
+the changed methods per mod; it also lists a newer GABS release on GitHub when the installed `gabs.exe` is behind, since GABS has no self-update).
 
 | Mod | Problem | Fix |
 |---|---|---|

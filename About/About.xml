@@ -196,6 +196,7 @@
 - Vanilla: a fight inside a room no longer recomputes the room's stats on every hit for the Wounded tale.
 - Vanilla + Apex Mechanoids: a large fight no longer walks every map's thing holders for each tale's relation text and each waiting shuttle check, drafted pawns stop their threat search at the first threat, and Apex Mechanoids' warm-up postfix reads the verb field directly.
 - QualityBuilder Unofficial + Smarter Construction: the check for worse builders on a frame reads the spawned colony pawn list instead of walking every thing holder on the map for each frame.
+- (this mod): a fixed mod missing from the active list no longer aborts the mod constructor and turns every later fix off (Harmony 3 field and property lookups by name throw on a missing type).
 - (tooling): the previous run's Player.log and Hauler's Dream debug log are copied to Logs/Archive at startup (newest 30 kept).
 - (tooling, temporary): a job that restarts ten times a tick logs what it points at (job-loop probe).
 - (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).</description>

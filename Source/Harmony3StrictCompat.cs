@@ -171,7 +171,7 @@ namespace Harmony3StrictCompat
 					Log.Error("[Harmony3StrictCompat] RimPacts DefendMission/defAutoRecs changed: its mod updated, redo the auto-defense wounds fix");
 			}
 			if (Target("RimPacts.WorldComponent_RimPacts:WardLordPawns") is { } rpWard && Target("RimPacts.HediffComp_RptDropOnPlayerOwned:CompPostTick") is { } rpWardTick
-				&& AccessTools.PropertyGetter("RimPacts.RimPactsMod:Settings") is { } rpSettingsGet && AccessTools.Field("RimPacts.RimPactsSettings:wardTraderTemp") is { } rpWardOn)
+				&& Harmony3StrictCompatMod.GetterByName("RimPacts.RimPactsMod:Settings") is { } rpSettingsGet && Harmony3StrictCompatMod.FieldByName("RimPacts.RimPactsSettings:wardTraderTemp") is { } rpWardOn)
 			{
 				rpSettingsGetter = rpSettingsGet;
 				rpWardTraderTemp = rpWardOn;
@@ -738,7 +738,7 @@ namespace Harmony3StrictCompat
 			}
 			var uirToggle = Target("UIRethemed.MainBar.BarControls:Toggle");
 			var uirSetSpeed = Target("UIRethemed.MainBar.BarControls:SetSpeed");
-			tdSettings = AccessTools.Field("TD_Enhancement_Pack.Mod:settings");
+			tdSettings = Harmony3StrictCompatMod.FieldByName("TD_Enhancement_Pack.Mod:settings");
 			tdStopSlowdown = tdSettings == null ? null : AccessTools.Field(tdSettings.FieldType, "stopForcedSlowdown");
 			if (uirToggle != null && uirSetSpeed != null && tdStopSlowdown != null)
 			{
@@ -755,7 +755,7 @@ namespace Harmony3StrictCompat
 					harmony.Patch(ambRecover, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(AmbRecoverByKind)));
 			}
 			var uirCareFor = Target("UIRethemed.InspectorTabs.CareSwitchDef:For");
-			aegEnabled = AccessTools.Field("AutoExtractGenes.AutoExtractGenesComp:isEnabled");
+			aegEnabled = Harmony3StrictCompatMod.FieldByName("AutoExtractGenes.AutoExtractGenesComp:isEnabled");
 			if (uirCareFor != null && aegEnabled != null && Target("AutoExtractGenes.Utils:GetAutoExtractGenesComponent") is { } aegGet)
 			{
 				aegComp = (Func<Pawn, ThingComp>)aegGet.CreateDelegate(typeof(Func<Pawn, ThingComp>));
@@ -844,7 +844,7 @@ namespace Harmony3StrictCompat
 				harmony.Patch(sdGetDesignation, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdVeinDesignation)));
 			harmony.Patch(AccessTools.Method(typeof(WildAnimalSpawner), "CommonalityOfAnimalNow"),
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(PocketMapAnimalCommonality)));
-			tgTaskForce = AccessTools.Field("TacticalGroups.ColonistGroup:isTaskForce");
+			tgTaskForce = Harmony3StrictCompatMod.FieldByName("TacticalGroups.ColonistGroup:isTaskForce");
 			if (tgTaskForce != null && Target("TacticalGroups.ColonistGroup:GetUniqueLoadID") is { } tgLoadId)
 				harmony.Patch(tgLoadId, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(TgTaskForceLoadId)));
 			harmony.Patch(AccessTools.Method(typeof(Precept_Ritual), nameof(Precept_Ritual.ExposeData)),
@@ -2161,7 +2161,7 @@ namespace Harmony3StrictCompat
 		{
 			var raceProps = AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.RaceProps));
 			var predator = AccessTools.Field(typeof(RaceProperties), nameof(RaceProperties.predator));
-			var showWildlife = AccessTools.Field("SatelliteMinimap.MinimapSettings:showWildlife");
+			var showWildlife = Harmony3StrictCompatMod.FieldByName("SatelliteMinimap.MinimapSettings:showWildlife");
 			CodeInstruction previous = null, loadPawn = null;
 			int patched = 0, wildlifeReads = 0;
 			foreach (var code in instructions)
@@ -5323,6 +5323,20 @@ namespace Harmony3StrictCompat
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
 		// error unless optional (a build that never had it). An unrecorded fingerprint is a warning with the value.
 		// args picks one overload.
+		// Harmony 3's string forms of AccessTools.Field and PropertyGetter throw NullReferenceException when the type is
+		// missing (its mod is not loaded). One such call aborted the whole constructor. These return null instead.
+		internal static FieldInfo FieldByName(string name)
+		{
+			int colon = name.IndexOf(':');
+			return AccessTools.Field(AccessTools.TypeByName(name.Substring(0, colon)), name.Substring(colon + 1));
+		}
+
+		internal static MethodInfo GetterByName(string name)
+		{
+			int colon = name.IndexOf(':');
+			return AccessTools.PropertyGetter(AccessTools.TypeByName(name.Substring(0, colon)), name.Substring(colon + 1));
+		}
+
 		internal static MethodInfo Target(string name, bool optional = false, Type[] args = null)
 		{
 			int colon = name.IndexOf(':');
@@ -9277,8 +9291,8 @@ namespace Harmony3StrictCompat
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("UIRethemed.Architect.ArchitectTab:Opened") is not { } opened) return;
-			groups = AccessTools.PropertyGetter("UIRethemed.Architect.MenuTree:Groups");
-			collapsed = AccessTools.Field("UIRethemed.Architect.MenuNode:collapsed");
+			groups = Harmony3StrictCompatMod.GetterByName("UIRethemed.Architect.MenuTree:Groups");
+			collapsed = Harmony3StrictCompatMod.FieldByName("UIRethemed.Architect.MenuNode:collapsed");
 			if (groups == null || collapsed == null)
 			{
 				Log.Error("[Harmony3StrictCompat] UIR Architect MenuTree.Groups or MenuNode.collapsed not found, groups keep the last session's fold state on the first open");
@@ -9318,8 +9332,8 @@ namespace Harmony3StrictCompat
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("UIRethemed.InspectorTabs.SocialTab:Recache") is not { } recache) return;
-			cachedFor = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:cachedForPawn");
-			entries = AccessTools.Field("UIRethemed.InspectorTabs.SocialTab:entries");
+			cachedFor = Harmony3StrictCompatMod.FieldByName("UIRethemed.InspectorTabs.SocialTab:cachedForPawn");
+			entries = Harmony3StrictCompatMod.FieldByName("UIRethemed.InspectorTabs.SocialTab:entries");
 			if (cachedFor == null || entries == null || !typeof(System.Collections.IList).IsAssignableFrom(entries.FieldType))
 			{
 				Log.Error("[Harmony3StrictCompat] UIR Inspector Tabs SocialTab.cachedForPawn or entries not found, Social tab rows can outlive a save load");

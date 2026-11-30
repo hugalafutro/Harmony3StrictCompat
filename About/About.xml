@@ -206,5 +206,7 @@
 - Vanilla Expanded Framework: auto-casting pawns no longer retry an ability every tick on a target it cannot affect (stream of "X is mentally broken." messages with the reject sound).
 - Hospitality: lordless friendly pawns only become guests on a player home map, not on quest sites or in the Anomaly labyrinth.
 - Vanilla Races Expanded - Hussars: a psycast-caused mental state blocked by the Dutiful gene is no longer replayed at undraft with the full default duration.
-- Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.</description>
+- Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.
+- Colony Manager Redux + gravship (personal tweak): no "manager database" line in the launch confirmation, and the automatic Power job starts suspended on landing sites (no "Manager jobs are not updating" alert there).
+- Compositable Loadouts: pawns no longer leave a ritual or party to change loadout gear; the change waits until it ends.</description>
 </ModMetaData>

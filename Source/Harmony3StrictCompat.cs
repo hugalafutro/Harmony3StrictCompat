@@ -1050,6 +1050,8 @@ namespace Harmony3StrictCompat
 			HospitalityRogueGuestsHomeOnly.Init(harmony);
 			DutifulDropsPsycastStates.Init(harmony);
 			BdcLabyrinthExitAfterLoad.Init(harmony);
+			ColonyManagerGravshipNags.Init(harmony);
+			LoadoutNotDuringRitual.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -5301,6 +5303,10 @@ namespace Harmony3StrictCompat
 			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0xB76B30F35B48B58B,
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x440196E1F8CE1344,
 			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x697A0FD103F5853D,
+			["Inventory.ThinkNode_LoadoutRealisation:TryIssueJobPackage"] = 0xE4C9E40941AFFE99,          // Compositable Loadouts 1.7
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
+			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x9DB6C9A1F2941487,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
@@ -10758,7 +10764,94 @@ namespace Harmony3StrictCompat
 				if (dest.reachability.CanReach(pos, building, PathEndMode.Touch, doors)) { __result = true; return; }
 		}
 	}
+
+	// Colony Manager Redux + gravship (user request 2026-11-30: manager jobs live on the home map only, the AI
+	// manager runs them, the gravship should be left alone).
+	//  - Once Power Management is researched the mod creates a Power job on every map. Its own "auto-suspend on
+	//    non-home maps" rule treats any map with the player's grav engine as home, so every landing site gets an
+	//    active Power job. Nothing there ever runs it (no manager building), and after a day the alert "Manager
+	//    jobs are not updating" shows while that map is viewed. The auto-created job now starts suspended on
+	//    every map whose world object is not a player home; suspended jobs are ignored by the alert and can be
+	//    resumed from the Overview tab. Jobs created before this fix are suspended when their map loads (the
+	//    Power tab is disabled on a map without a powered manager building, so the player cannot reach them).
+	//  - Every launch confirmation carried "no manager database on the ship: jobs of this map will not be brought
+	//    over" whenever the launch map had any job, that Power job included. Not bringing jobs along is what the
+	//    user wants; the mod has no switch for the line. Removed.
+	static class ColonyManagerGravshipNags
+	{
+		static PropertyInfo suspended, unused, tracker, jobList;
+
+		internal static void Init(Harmony harmony)
+		{
+			var me = typeof(ColonyManagerGravshipNags);
+			if (Harmony3StrictCompatMod.Target("ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob", optional: true) is { } autoJob)
+			{
+				suspended = AccessTools.Property(AccessTools.TypeByName("ColonyManagerRedux.ManagerJob"), "IsSuspended");
+				if (suspended?.CanWrite == true && autoJob.GetParameters()[0].ParameterType.IsSubclassOf(typeof(MapComponent)))
+				{
+					harmony.Patch(autoJob, postfix: new HarmonyMethod(me, nameof(SuspendAwayFromHome)));
+					var manager = autoJob.GetParameters()[0].ParameterType;
+					unused = AccessTools.Property(suspended.DeclaringType, "IsUnusedAutoCreatedJob");
+					tracker = AccessTools.Property(manager, "JobTracker");
+					jobList = tracker == null ? null : AccessTools.Property(tracker.PropertyType, "JobList");
+					if (unused != null && jobList != null && Harmony3StrictCompatMod.Target("ColonyManagerRedux.Manager:FinalizeInit", optional: true) is { } finalize)
+						harmony.Patch(finalize, postfix: new HarmonyMethod(me, nameof(SuspendExistingAwayFromHome)));
+					else
+						Log.Error("[Harmony3StrictCompat] Colony Manager Redux IsUnusedAutoCreatedJob / JobTracker.JobList / Manager.FinalizeInit not found: existing Power jobs on landing sites left as they are");
+				}
+				else
+					Log.Error("[Harmony3StrictCompat] Colony Manager Redux ManagerJob.IsSuspended / AddAutoCreatedJob(Manager, ...) not as expected: Power job on landing sites left as it is");
+			}
+			if (Harmony3StrictCompatMod.Target("ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText", optional: true) is { } launchText)
+				harmony.Patch(launchText, prefix: new HarmonyMethod(me, nameof(NoLaunchLine)));
+		}
+
+		static bool Home(Map map) => map.Parent is { } parent && parent.Faction == Faction.OfPlayer && parent.def.canBePlayerHome;
+
+		static void SuspendAwayFromHome(MapComponent __0, object __result)
+		{
+			if (__result != null && !Home(__0.map)) suspended.SetValue(__result, true);
+		}
+
+		static void SuspendExistingAwayFromHome(MapComponent __instance)
+		{
+			if (Home(__instance.map)) return;
+			foreach (var job in (IEnumerable)jobList.GetValue(tracker.GetValue(__instance)))
+				if ((bool)unused.GetValue(job)) suspended.SetValue(job, true);
+		}
+
+		static bool NoLaunchLine(TaggedString __0, ref TaggedString __result)
+		{
+			__result = __0;
+			return false;
+		}
+	}
+
+	// Compositable Loadouts: its loadout node hangs on the Humanlike_PostDuty hook, which comes after the
+	// high-priority lord duties but before the medium-priority ones (rituals, parties: duty hook MediumPriority).
+	// Whenever a ritual spectator's short spectate job ends and the loadout wants a change (a newly crafted,
+	// better piece of apparel), the pawn walks off to fetch and wear it in the middle of the ritual. Seen
+	// 2026-11-30: a child left an anima tree linking for a new vacsuit. Vanilla's own apparel optimisation sits
+	// below those duties. The loadout node now gives no job while the pawn has a medium-priority duty; the change
+	// happens once the ritual ends.
+	static class LoadoutNotDuringRitual
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Inventory.ThinkNode_LoadoutRealisation:TryIssueJobPackage", optional: true) is { } loadout)
+				harmony.Patch(loadout, prefix: new HarmonyMethod(typeof(LoadoutNotDuringRitual), nameof(DutyFirst)));
+		}
+
+		static bool DutyFirst(Pawn pawn, ref ThinkResult __result)
+		{
+			if (pawn.mindState?.duty?.def.hook != ThinkTreeDutyHook.MediumPriority) return true;
+			__result = ThinkResult.NoJob;
+			return false;
+		}
+	}
 }
+
+
 
 
 

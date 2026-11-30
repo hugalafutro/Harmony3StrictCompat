@@ -552,6 +552,15 @@ namespace Harmony3StrictCompat
 					finalizer: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcGroupExit)));
 				harmony.Patch(hcStatLine, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcWrapStatLine)));
 			}
+			var hcAddText = Target("UIRethemed.Core.HoverCard:AddText");
+			var hcCardType = AccessTools.TypeByName("UIRethemed.Core.HoverCard+Card");
+			var hcGroupType = AccessTools.TypeByName("UIRethemed.Core.HoverCard+Group");
+			hcCardGroups = hcCardType == null ? null : AccessTools.Field(hcCardType, "groups");
+			hcGroupTitle = hcGroupType == null ? null : AccessTools.Field(hcGroupType, "title");
+			hcGroupLines = hcGroupType == null ? null : AccessTools.Field(hcGroupType, "lines");
+			hcLineCtor = hcLineType == null ? null : AccessTools.Constructor(hcLineType, [typeof(string), typeof(string)]);
+			if (hcAddText != null && hcCardGroups != null && hcGroupTitle != null && hcGroupLines != null && hcLineCtor != null)
+				harmony.Patch(hcAddText, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcSentenceGroupTitle)));
 			var vsieCured = Target("VanillaSocialInteractionsExpanded.Thought_CuredMyFriend:get_LabelCap");
 			var vsieTale = AccessTools.TypeByName("VanillaSocialInteractionsExpanded.Tale_TriplePawn");
 			var vsieNoticed = Target("VanillaSocialInteractionsExpanded.VSIE_Utils:HaveNoticedTale");
@@ -3289,6 +3298,26 @@ namespace Harmony3StrictCompat
 			return false;
 		}
 
+		// HoverCard.AddText turns a paragraph whose first line ends in ':' into a group and that line into the group
+		// title, drawn in a 24 px header without room to wrap. Vanilla Trait.TipString ends a suppressed trait's tip
+		// with "Suppressed: This trait has been suppressed by ... removed:" over the list of reasons, so that whole
+		// sentence became the title and spilled over the group above and under its own rows. A long title with ": "
+		// is split there: the part before stays the title, the rest becomes the group's first text row (wraps).
+		// 48 characters is UIR's own cap for a row label (ParseLine); real section titles are short.
+		static FieldInfo hcCardGroups, hcGroupTitle, hcGroupLines;
+		static ConstructorInfo hcLineCtor; // Line(string label, string value), a struct
+		static void HcSentenceGroupTitle(object card)
+		{
+			foreach (var group in (IList)hcCardGroups.GetValue(card))
+			{
+				var title = hcGroupTitle.GetValue(group) as string;
+				int cut = title == null || title.Length <= 48 ? -1 : title.IndexOf(": ", StringComparison.Ordinal);
+				if (cut <= 0) continue;
+				hcGroupTitle.SetValue(group, title.Substring(0, cut).Trim());
+				((IList)hcGroupLines.GetValue(group)).Insert(0, hcLineCtor.Invoke([title.Substring(cut + 2).Trim(), null]));
+			}
+		}
+
 		// ---- Designator Shapes flood fill runs through doors -----------------------------------------------------
 		// Shapes' flood fill stops at a thing (or blueprint of one) that covers the floor or whose architect category
 		// is literally "Structure" (private FloodFill.IsStructure). Better Architect Menu moves DoorBase to
@@ -5093,6 +5122,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Core.HoverCard:LineHeight"] = 0xC866AED5CF7360D7,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
 			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7E9EC21952F90C13,
 			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x9F15F5E2344046E7,
+			["UIRethemed.Core.HoverCard:AddText"] = 0xD1A14DD9C08EA001,
 			["UIRethemed.Core.Theme:StatLine"] = 0xC4A1AAEBAA901D17,
 			["UIRethemed.Core.Theme:HoverGlow"] = 0x49465EC0AA36DAF4,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x469170BEE05CDF54,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39

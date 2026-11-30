@@ -10692,6 +10692,6 @@ namespace Harmony3StrictCompat
 				if (Harmony3StrictCompatMod.Target(name) is { } generator) harmony.Patch(generator, prefix: skip);
 		}
 
-		static bool NotBaby(Pawn pawn) => !pawn.DevelopmentalStage.Baby();
+		static bool NotBaby(Pawn __0) => !__0.DevelopmentalStage.Baby(); // by position: the three generators name the pawn differently
 	}
 }

@@ -1062,6 +1062,7 @@ namespace Harmony3StrictCompat
 			ColonyManagerGravshipNags.Init(harmony);
 			LoadoutNotDuringRitual.Init(harmony);
 			FffMechModificationNeedsItems.Init(harmony);
+			XmlFilesInWindowsOrder.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -5344,6 +5345,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
+			["Verse.DirectXmlLoader:XmlAssetsInModFolder"] = 0x79D81C681A828962,                     // game 1.7 rev1365, same IL in the Windows and Linux builds
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -10915,6 +10917,67 @@ namespace Harmony3StrictCompat
 			if (hide != true) return true;
 			__result = false;
 			return false;
+		}
+	}
+
+	// Vanilla (Linux only): DirectXmlLoader.XmlAssetsInModFolder returns a mod's Defs/ and Patches/ files in the order
+	// DirectoryInfo.GetFiles lists them and never sorts. On Windows that is NTFS order (alphabetical, case-insensitive),
+	// on Linux it is whatever order the file system keeps, different per folder and per machine. Mods are written and
+	// tested on Windows, so order-dependent patches break on Linux only. Seen 2026-12-01 on the G15: Moving Vanilla
+	// Eyes' 1.6/Patches listed PatchEnable_MovingEyes before PatchBase_Experimentals_Parts, so PatchBase reset the
+	// new EyeNormal to Facial Animation's texture path and every pawn with that eye type drew no eyeballs.
+	// Postfix (not on Windows): the result is re-sorted the way .NET lists files on Windows: load folders in the
+	// game's order, inside each one breadth-first (a folder's files before its subfolders' files), names compared
+	// case-insensitively. Duplicates were already dropped by the original, so only the order changes.
+	static class XmlFilesInWindowsOrder
+	{
+		static int folders, reordered;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Environment.OSVersion.Platform == PlatformID.Win32NT) return;
+			if (Harmony3StrictCompatMod.Target("Verse.DirectXmlLoader:XmlAssetsInModFolder") is not { } load) return;
+			harmony.Patch(load, postfix: new HarmonyMethod(typeof(XmlFilesInWindowsOrder), nameof(WindowsOrder)));
+			LongEventHandler.ExecuteWhenFinished(() =>
+				Log.Message($"[Harmony3StrictCompat] Linux XML file order: {reordered} of {folders} mod Defs/Patches folders re-sorted to Windows order"));
+		}
+
+		static void WindowsOrder(ModContentPack mod, string folderPath, List<string> foldersToLoadDebug, ref LoadableXmlAsset[] __result)
+		{
+			if (__result == null || __result.Length < 2) return;
+			var roots = foldersToLoadDebug ?? mod?.foldersToLoadDescendingOrder;
+			if (roots == null) return;
+			var prefixes = roots.Select(r => Path.Combine(r, folderPath).TrimEnd('/', '\\') + Path.DirectorySeparatorChar).ToArray();
+			var keys = new (int root, string[] dirs, string file)[__result.Length];
+			for (int i = 0; i < __result.Length; i++)
+			{
+				string path = __result[i].FullFilePath;
+				int root = Array.FindIndex(prefixes, p => path.StartsWith(p, StringComparison.Ordinal));
+				if (root < 0) return;   // not laid out as expected: leave the original order alone
+				var parts = path.Substring(prefixes[root].Length).Split('/', '\\');
+				keys[i] = (root, parts.Take(parts.Length - 1).ToArray(), parts[parts.Length - 1]);
+			}
+			var order = Enumerable.Range(0, __result.Length).ToArray();
+			Array.Sort(order, (a, b) => Compare(keys[a], keys[b]));
+			System.Threading.Interlocked.Increment(ref folders);
+			bool changed = false;
+			for (int i = 0; i < order.Length && !changed; i++) changed = order[i] != i;
+			if (!changed) return;
+			System.Threading.Interlocked.Increment(ref reordered);
+			var original = __result;
+			__result = order.Select(i => original[i]).ToArray();
+		}
+
+		internal static int Compare((int root, string[] dirs, string file) x, (int root, string[] dirs, string file) y)
+		{
+			if (x.root != y.root) return x.root.CompareTo(y.root);
+			if (x.dirs.Length != y.dirs.Length) return x.dirs.Length.CompareTo(y.dirs.Length);   // breadth-first
+			for (int i = 0; i < x.dirs.Length; i++)
+			{
+				int c = StringComparer.OrdinalIgnoreCase.Compare(x.dirs[i], y.dirs[i]);
+				if (c != 0) return c;
+			}
+			return StringComparer.OrdinalIgnoreCase.Compare(x.file, y.file);
 		}
 	}
 }

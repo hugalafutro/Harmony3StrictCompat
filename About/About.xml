@@ -210,5 +210,6 @@
 - Vanilla Races Expanded - Hussars: a psycast-caused mental state blocked by the Dutiful gene is no longer replayed at undraft with the full default duration.
 - Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.
 - Colony Manager Redux + gravship (personal tweak): no "manager database" line in the launch confirmation, and the automatic Power job starts suspended on landing sites (no "Manager jobs are not updating" alert there).
-- Compositable Loadouts: pawns no longer leave a ritual or party to change loadout gear; the change waits until it ends.</description>
+- Compositable Loadouts: pawns no longer leave a ritual or party to change loadout gear; the change waits until it ends.
+- Vanilla (Linux only): mod Defs and Patches files load in the same order as on Windows, so order-dependent mod patches (Moving Vanilla Eyes' Normal eyes) work on Linux.</description>
 </ModMetaData>

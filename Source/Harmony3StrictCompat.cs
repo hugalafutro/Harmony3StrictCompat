@@ -1065,6 +1065,7 @@ namespace Harmony3StrictCompat
 			ColonyManagerGravshipNags.Init(harmony);
 			LoadoutNotDuringRitual.Init(harmony);
 			FffMechModificationNeedsItems.Init(harmony);
+			MineralScannerOff.Init(harmony);
 			SkyfallerKeepsUnplacedShuttle.Init(harmony);
 			XmlFilesInWindowsOrder.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
@@ -5355,6 +5356,9 @@ namespace Harmony3StrictCompat
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
 			["RimWorld.Skyfaller:SpawnThings"] = 0xF16A2E67DF197DB6,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
+			["RimWorld.CompScanner:get_CanUseNow"] = 0x2BCCBA7AC2803909,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
+			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0x7AA614A7ADF5D7E5,                 // game 1.7, 2026-12-01
+			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0x7137006306102DD6,             // game 1.7, 2026-12-01 (iterator stub)
 			["Verse.DirectXmlLoader:XmlAssetsInModFolder"] = 0x79D81C681A828962,                     // game 1.7 rev1365, same IL in the Windows and Linux builds
 		};
 
@@ -11188,6 +11192,93 @@ namespace Harmony3StrictCompat
 				}
 				Log.Warning($"[Harmony3StrictCompat] {__instance.def.defName} could not place {thing.LabelShort} anywhere on the map ({why}); dropped its {dropped} contained things at {at}, the {thing.LabelShort} itself is lost");
 			}
+		}
+	}
+
+	// Long-range mineral scanners (vanilla, Fortifications - Industrial's radio terminal): personal tweak, not a fix.
+	// The mineral menu gets a first entry "Nothing (no scanning)". It turns scanning off: CanUseNow answers false with
+	// a reason, so the scan work giver skips the building and a running scan job ends. The building keeps every other
+	// use (the radio stays a comms console and a recreation spot). Picking a mineral turns scanning back on. The flag
+	// is saved on the comp as h3sc_scanOff; a save loaded without this mod ignores it and scans again.
+	static class MineralScannerOff
+	{
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CompLongRangeMineralScanner, object> off = new();
+		static FieldInfo targetField;
+		static Texture2D offIcon;
+
+		internal static void Init(Harmony harmony)
+		{
+			var canUse = Harmony3StrictCompatMod.Target("RimWorld.CompScanner:get_CanUseNow");
+			var expose = Harmony3StrictCompatMod.Target("RimWorld.CompLongRangeMineralScanner:PostExposeData");
+			var gizmos = Harmony3StrictCompatMod.Target("RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra");
+			targetField = AccessTools.Field(typeof(CompLongRangeMineralScanner), "targetMineable");
+			if (canUse == null || expose == null || gizmos == null || targetField == null)
+			{
+				Log.Error("[Harmony3StrictCompat] CompLongRangeMineralScanner changed: game updated, redo the scanner Nothing option");
+				return;
+			}
+			harmony.Patch(canUse, postfix: new HarmonyMethod(typeof(MineralScannerOff), nameof(CanUseNow)));
+			harmony.Patch(expose, postfix: new HarmonyMethod(typeof(MineralScannerOff), nameof(Expose)));
+			harmony.Patch(gizmos, postfix: new HarmonyMethod(typeof(MineralScannerOff), nameof(Gizmos)));
+		}
+
+		static bool IsOff(CompLongRangeMineralScanner s) => off.TryGetValue(s, out _);
+
+		static void Set(CompLongRangeMineralScanner s, bool value)
+		{
+			off.Remove(s);
+			if (value) off.Add(s, null);
+		}
+
+		static void CanUseNow(CompScanner __instance, ref AcceptanceReport __result)
+		{
+			if (__result.Accepted && __instance is CompLongRangeMineralScanner s && IsOff(s)) __result = "scanning set to Nothing";
+		}
+
+		static void Expose(CompLongRangeMineralScanner __instance)
+		{
+			bool value = IsOff(__instance);
+			Scribe_Values.Look(ref value, "h3sc_scanOff", false);
+			if (Scribe.mode == LoadSaveMode.LoadingVars) Set(__instance, value);
+		}
+
+		static IEnumerable<Gizmo> Gizmos(IEnumerable<Gizmo> __result, CompLongRangeMineralScanner __instance)
+		{
+			string desc = "CommandSelectMineralToScanForDesc".Translate();
+			foreach (var gizmo in __result)
+			{
+				if (gizmo is Command_Action command && command.defaultDesc == desc)
+				{
+					if (IsOff(__instance))
+					{
+						command.defaultLabel = "CommandSelectMineralToScanFor".Translate() + ": Nothing";
+						command.icon = offIcon ??= ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
+						command.iconAngle = 0f;
+						command.iconOffset = Vector2.zero;
+					}
+					command.action = OpenMenu;
+				}
+				yield return gizmo;
+			}
+		}
+
+		// Vanilla's menu plus the Nothing entry. Like vanilla, a pick applies to every selected scanner.
+		static void OpenMenu()
+		{
+			var list = new List<FloatMenuOption> { new("Nothing (no scanning)", () => ForSelected(s => Set(s, true))) };
+			foreach (ThingDef def in ((GenStep_PreciousLump)GenStepDefOf.PreciousLump.genStep).mineables)
+			{
+				ThingDef local = def;
+				list.Add(new FloatMenuOption(local.building.mineableThing.LabelCap, () => ForSelected(s => { targetField.SetValue(s, local); Set(s, false); }),
+					MenuOptionPriority.Default, null, null, 29f, rect => Widgets.InfoCardButton(rect.x + 5f, rect.y + (rect.height - 24f) / 2f, local.building.mineableThing)));
+			}
+			Find.WindowStack.Add(new FloatMenu(list));
+		}
+
+		static void ForSelected(Action<CompLongRangeMineralScanner> act)
+		{
+			foreach (object o in Find.Selector.SelectedObjects)
+				if (o is Thing t && t.TryGetComp<CompLongRangeMineralScanner>() is { } s) act(s);
 		}
 	}
 }

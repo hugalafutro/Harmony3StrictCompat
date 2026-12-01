@@ -67,6 +67,7 @@
 - Flourish - Everyday Animations: the telescope pose mirrors with the telescope's art, so a West-rotated telescope is used from the eyepiece side too.
 - Flourish - Everyday Animations: in the telescope pose the telescope is drawn over the pawn and under its hands.
 - Fortified Features Framework: no empty "Mech modification" button on mechs when no mod supplies mech modification items.
+- Long-range mineral scanners (Fortifications - Industrial radio terminal included), personal tweak: "Nothing (no scanning)" in the mineral menu stops scanning; the radio stays a comms console.
 - VFE Tribals + UI Rethemed - Factions (visual tweak): the Cornerstones button is drawn as a UI Rethemed button in the themed Factions title bar.
 - Show Mod Updates + UI Rethemed - Main Bar (visual tweak): the "N updated mods" menu button gets an icon.
 - UI Rethemed - Main Bar (personal tweak): left- or right-click on the temperature readout toggles the temperature overlay (Heat Map's colours when it is active).

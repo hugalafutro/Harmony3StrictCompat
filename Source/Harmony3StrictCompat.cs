@@ -1068,7 +1068,6 @@ namespace Harmony3StrictCompat
 			FffMechModificationNeedsItems.Init(harmony);
 			MineralScannerOff.Init(harmony);
 			SkyfallerKeepsUnplacedShuttle.Init(harmony);
-			XmlFilesInWindowsOrder.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -4958,14 +4957,14 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Patch_ReservationManager:Prefix"] = 0xC02F4F892C656903,                       // 2026-10-28
 			["LevelUp.Patcher:DirtyAptitudesPostfix"] = 0xE6A4CB86C9A72804,                                   // Level Up! 1.6 DLL, 2026-11-17 (no announcements for unspawned pawns)
 			["LevelUp.Patcher:LearnPostfix"] = 0x425B4856BEAB93EA,
-			["Verse.HediffComp_MessageBase:Message"] = 0x4DC3B7073B69E6C6,                                     // game 1.7.5011, 2026-11-18 (no post without message text)
+			["Verse.HediffComp_MessageBase:Message"] = 0x42DC92EC04D0E5D8,                                     // game 1.7.5011, 2026-11-18 (no post without message text)
 			["StylishDialogs.CollageLayout:Decoration"] = 0xDAE1569EF4A2CD37,                              // Stylish Dialogs 1.7, 2026-11-21 (centre the panel)
 			["StylishDialogs.DialogCollagePatch:Get"] = 0xD912B11A385DBBC4,
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils"] = 0x98754CD024471CA6,               // VFE Pirates 1.7 + Shelf Stack Logistics, 2026-11-21 (welding uses the pickup point)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils/MoveNext"] = 0x8E5A0D6D7B3FDABF,
 			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x4F41E4AC2D5CEB22,
-			["RimWorld.PlaceWorker_MonumentMarker:AllowsPlacing"] = 0x615326571B614842,                        // game 1.7.5011, 2026-11-18 (VE pipes count as conduits)
-			["RimWorld.MonumentMarker:get_FirstDisallowedBuilding"] = 0x56B58DC4E8C9010E,
+			["RimWorld.PlaceWorker_MonumentMarker:AllowsPlacing"] = 0x5E932615B3649525,                        // game 1.7.5011, 2026-11-18 (VE pipes count as conduits)
+			["RimWorld.MonumentMarker:get_FirstDisallowedBuilding"] = 0x6977C02D28A65B84,
 			["Rachek128.RitualAttenuation.RitualExtendedDataRef:get_Comp"] = 0x357FBBDFAE580E43,               // Ritual Size Attenuation 1.6 DLL, 2026-11-16
 			["RimPacts.WorldComponent_RimPacts:TryRevertConquered"] = 0x20D53DF606F689C2,                  // RimPacts 1.7, 2026-11-17 16:55 (no revolt to an absorbed faction)
 			["RimPacts.WorldComponent_RimPacts:OriginalOwnerOf"] = 0x7A2ADEAC3FD7BA63,
@@ -4975,33 +4974,33 @@ namespace Harmony3StrictCompat
 			["RimPacts.WorldComponent_RimPacts:WardLordPawns"] = 0x7724DA3409C9A731,                    // RimPacts 1.7, DLL of 2026-11-17 16:55
 			["RimPacts.HediffComp_RptDropOnPlayerOwned:CompPostTick"] = 0x15979899F58581E4,
 			["RimPacts.WorldComponent_RimPacts:CaravanGuardStep"] = 0x9AF75C085C4C990A,
-			["RimWorldWaylith.Imgui.ImGuiHost+Activation:.ctor"] = 0x085C7E0AA89600A5,                   // game 1.7.5021 RimWorld.dll
-			["Verse.PawnRenderNode:AppendRequests"] = 0x27B4435049B4D5E1,                                    // game 1.7.5021 (warcasket hides gene nodes)
-			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0xD3E9C68143DDD442,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
-			["RimWorld.TaleRecorder:RecordTale"] = 0xCEA0EF6933BCA51B,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
-			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0x324F8CC7EEB2B66C,
+			["RimWorldWaylith.Imgui.ImGuiHost+Activation:.ctor"] = 0x368131030F47EA66,                   // game 1.7.5026 RimWorld.dll
+			["Verse.PawnRenderNode:AppendRequests"] = 0xA8F722FFCB119358,                                    // game 1.7.5021 (warcasket hides gene nodes)
+			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0x7BA01A8E80FC672A,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
+			["RimWorld.TaleRecorder:RecordTale"] = 0xD3B487E376441665,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
+			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0xC4EC6D8F8DB51CA8,
 			["QualityBuilder._WorkGiver_ConstructFinishFrames:kickUnqualifiedBuilders"] = 0x75F01218DAC0B98D, // QualityBuilder Unofficial 1.7, DLL of 2026-11-05 (kick scan reads spawned pawns)
 			["DressForTheWeather.PawnsArriveUtilities:DressPawnAppropriately"] = 0xF6A3084C72CDCFB6,   // Dress for the Weather 1.7, DLL of 2026-10-27
 			["DressForTheWeather.PawnsArriveUtilities:InitializeApparelPairs"] = 0x642A784DF0292B51,
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,
 			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
-			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0x09B77A52A9B691B2,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
+			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0x9381087D5DA0A4D9,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
 			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0xE2868FDECD3D475D,                              // Event Image Popup, DLL of 2026-11-23 (only Dialog_NodeTree inside a letter or incident scope)
 			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xB0C8AE510BAB01F1,
-			["RimWorld.CompShuttle:CompTick"] = 0x807AD3141AD4D8A6,
-			["RimWorld.CompRechargeable:CompTick"] = 0x60A381C5B22A28EF,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
-			["RimWorld.RestUtility:FindBedFor"] = 0x33B8EEAD5C3A2F78,                                     // game 1.7.5014, 2026-11-25 (medical bed search for a carried baby)
-			["RimWorld.RaidStrategyWorker:CanUseWith"] = 0x8BFCCD9056E05028,                              // game 1.7.5014, 2026-11-25 (VRE Archon raid strategy for Archons only)
-			["RimWorld.RestUtility+<>c__DisplayClass14_1:<FindBedFor>b__0"] = 0xD9F9C15FBA69EEC0,
-			["RimWorld.QuestGen.QuestNode_Root_Mission_AncientComplex:TryGetRequiredColonistCount"] = 0x4474185845E1EA89,  // game 1.7.5014, 2026-11-29 (ancient complex mission asks for at most half the fighters)
-			["RimWorld.GravshipUtility:PreLaunchConfirmation"] = 0x5BCE4E3819181DF8,                          // game 1.7.5014, 2026-11-24 (launch warning when VGE keeps the map)
-			["RimWorld.RitualOutcomeEffectWorker_GravshipLaunch:Apply"] = 0x0EF46C19BD6D545A,
+			["RimWorld.CompShuttle:CompTick"] = 0x56C8C1DDC8B57032,
+			["RimWorld.CompRechargeable:CompTick"] = 0xA0A2C774C950AE66,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
+			["RimWorld.RestUtility:FindBedFor"] = 0x2DAEA552149CAE50,                                     // game 1.7.5014, 2026-11-25 (medical bed search for a carried baby)
+			["RimWorld.RaidStrategyWorker:CanUseWith"] = 0xB46BD7C995AC2133,                              // game 1.7.5014, 2026-11-25 (VRE Archon raid strategy for Archons only)
+			["RimWorld.RestUtility+<>c__DisplayClass14_1:<FindBedFor>b__0"] = 0x29F0E987BF1E78D1,
+			["RimWorld.QuestGen.QuestNode_Root_Mission_AncientComplex:TryGetRequiredColonistCount"] = 0xE2047C62B122924B,  // game 1.7.5014, 2026-11-29 (ancient complex mission asks for at most half the fighters)
+			["RimWorld.GravshipUtility:PreLaunchConfirmation"] = 0xB97FE6224A6B6212,                          // game 1.7.5014, 2026-11-24 (launch warning when VGE keeps the map)
+			["RimWorld.RitualOutcomeEffectWorker_GravshipLaunch:Apply"] = 0xD09FA442F6FAC626,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:Prefix"] = 0x26BB4AA240F19EA4,              // VGE 1.7, DLL of 2026-10-20 17:20 (keeps the map when a colonist stays)
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:CanEverKeepThisMap"] = 0x479CE351B185A114,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0x8AD816C302A0AD78,
 			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
-			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0AB146DF85EF718D,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
-			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xCB79021A395F14BB,
+			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0C28A21A6827CD5C,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
+			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xE4DE6EDAF33914EA,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0xC2441200ED47772A, // VGE 1.7, DLL of 2026-10-20 17:20 (BAS gravship flag)
 			["BetterAbandonedSettlements.Patches:AbandonMapPrefix"] = 0xE694E2BEC4B5959B,                   // BAS 1.1.1, DLL of 2026-10-31 12:43
 			["BetterAbandonedSettlements.Patches:AbandonMapFinalizer"] = 0x80BD445544A465A2,
@@ -5010,10 +5009,10 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithCalibration:Signal_CalibrationStarted"] = 0xE048083040DDCFA9,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Tick"] = 0xBBE5A78F0E593CC7,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Signal_FuelRodCalibrationStarted"] = 0x226F3DB2D29984C3,
-			["RimWorld.Selector:SelectUnderMouse"] = 0x59EF35E3AE5B2B41,                                    // game 1.7.5013, 2026-11-18
-			["RimWorld.Selector+<>c:<SelectUnderMouse>b__45_0"] = 0x98B740D7A8C6EA63,
-			["Verse.GizmoGridDrawer:DrawGizmoGrid"] = 0x01194CA4A1ED54CD,
-			["RimWorld.PawnRelationWorker_Sibling:CreateRelation"] = 0xCC2ADCE90DEE9FA6,                                              // game 1.7.5011, 2026-11-16
+			["RimWorld.Selector:SelectUnderMouse"] = 0xAD3DBA54362C0CE9,                                    // game 1.7.5013, 2026-11-18
+			["RimWorld.Selector+<>c:<SelectUnderMouse>b__45_0"] = 0x1EF550DF9A8BDED4,
+			["Verse.GizmoGridDrawer:DrawGizmoGrid"] = 0xC221AD22DE62FDD6,
+			["RimWorld.PawnRelationWorker_Sibling:CreateRelation"] = 0xD4A20AD97E64F753,                                              // game 1.7.5011, 2026-11-16
 			// VEF 1.7 MVCF.dll, 2026-10-31
 			["MVCF.Utilities.VerbStatsUtility:GetStatValue"] = 0xD8D6231F3636EDA6,
 			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x84176811F378C4DC,                           // StatDef overload
@@ -5146,19 +5145,19 @@ namespace Harmony3StrictCompat
 			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0x461B26C15638F8C1,             // compare side colours, 2026-11-20
 			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0xD455A5320C67368E,
 			["SmartMedicine.Dialog_StockUp:<DoWindowContents>b__10_0"] = 0x287F2659618CDD5B,        // Smart Medicine - Continued 1.7, 2026-11-08 (DLL of 2026-11-02)
-			["Verse.AI.HaulAIUtility:PawnCanAutomaticallyHaul"] = 0x75A234FF82E00239,                            // game 1.7.5011, 2026-11-16
-			["RimWorld.JobGiver_DropUnusedInventory:Drop"] = 0x80ADDA655AAFAE64,                                  // game 1.7.5000, 2026-11-09
-			["RimWorld.PawnGroupKindWorker_Normal:CanGenerateFrom"] = 0xDD823B1286E54BB2,                       // game 1.7.5011, 2026-11-16
-			["RimWorld.PlaceWorker_ShowTurretRadius:AllowsPlacing"] = 0x9F7C0CE51CFDA9F8,                       // game 1.7.5013, 2026-11-18
-			["RimWorld.JobDriver_Reading:ReadBook"] = 0x51FC04EE1528676B,                                         // game 1.7.5011, 2026-11-16
+			["Verse.AI.HaulAIUtility:PawnCanAutomaticallyHaul"] = 0x3571B35AE202D2A4,                            // game 1.7.5011, 2026-11-16
+			["RimWorld.JobGiver_DropUnusedInventory:Drop"] = 0xB5B8F612693B34DE,                                  // game 1.7.5000, 2026-11-09
+			["RimWorld.PawnGroupKindWorker_Normal:CanGenerateFrom"] = 0x785EA88F77C8D4F4,                       // game 1.7.5011, 2026-11-16
+			["RimWorld.PlaceWorker_ShowTurretRadius:AllowsPlacing"] = 0x52007BB265711E96,                       // game 1.7.5013, 2026-11-18
+			["RimWorld.JobDriver_Reading:ReadBook"] = 0x129EE07AD28E8176,                                         // game 1.7.5011, 2026-11-16
 			["LivingBonds.JobDriver_FamilyReading:MakeNewToils"] = 0x4AE3E183F4BB22C3,                           // Living Bonds 1.7
 			["LivingBonds.JobDriver_FamilyReading:MakeNewToils/MoveNext"] = 0x1A91369658B0019E,                 // Living Bonds 1.7, DLL of 2026-11-29 13:50 (book now fetched from its holder, shelf included; read still ends in PlaceHauledThingInCell)
-			["RimWorld.JobDriver_Reading:Notify_Starting"] = 0x22429B5AB43DB060,                                  // game 1.7.5011, 2026-11-16
+			["RimWorld.JobDriver_Reading:Notify_Starting"] = 0xA6AF726D9B5A64C7,                                  // game 1.7.5011, 2026-11-16
 			["AlphaBooks.JobDriver_ReadAlphaBook:Notify_Starting"] = 0x8C0A0B7B7171326B,                          // Alpha Books 1.6 DLL of 2026-07-22
 			["AlphaBooks.AlphaBooks_Dialog_ManageReadingPolicies_PolicyGlobalFilter_Patch:ModifyPolicyFilter"] = 0xE16A4D675CCAD785, // Alpha Books 1.6 DLL of 2026-07-22
-			["RimWorld.Dialog_ManageReadingPolicies:get_PolicyGlobalFilter"] = 0x5BC2C5FC5225313D,                // game 1.7.5014, 2026-11-23
+			["RimWorld.Dialog_ManageReadingPolicies:get_PolicyGlobalFilter"] = 0xC5A7C0806A536CDB,                // game 1.7.5014, 2026-11-23
 			["AlphaBooks.ReadingOutcomeDoer_Text:DoesProvidesOutcome"] = 0x246DB32A470C6230,                      // Alpha Books 1.6 DLL of 2026-07-22
-			["Verse.BookUtility:TryGetRandomBookToRead"] = 0x208E2B58F339F9BE,                                    // game 1.7.5014, 2026-11-23
+			["Verse.BookUtility:TryGetRandomBookToRead"] = 0x4049CF3E359AFC41,                                    // game 1.7.5014, 2026-11-23
 			["SmartMedicine.FindBestMedicine:Find"] = 0x5C207A8C7B0E5F6A,                                        // Smart Medicine - Continued 1.7, 2026-11-12
 			["SmartMedicine.StockUpUtility:StockingUpOn"] = 0xE47440ED851F08C2,                                   // (Pawn, Thing) overload, Smart Medicine 1.7, 2026-11-09
 			["Unburned.Pretty_Patch:Prefix"] = 0xE153E3D01BE0AC50,                                                // Unburned 1.7, 2026-11-09
@@ -5183,7 +5182,7 @@ namespace Harmony3StrictCompat
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:DetermineGraphic"] = 0x2F791A57EA0AD116, // VFE Factory 1.7, DLL of 2026-11-18 17:23
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x471514D91FC8D405,      // VFE Factory 1.7, DLL of 2026-11-18 17:23
-			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x2E4FDEB5E441EDD1,                           // game 1.7.5014, 2026-11-21 (no group frame)
+			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x0F86568EE0FEED33,                           // game 1.7.5014, 2026-11-21 (no group frame)
 			["TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawGroupFrame"] = 0x96ECDD94A5927A8F,      // LTO Colony Groups 1.6 build, 2026-11-21 (no group frame)
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:SelectNextOutput"] = 0x7647CECB91A642A7, // VFE Factory 1.7, DLL of 2026-11-18 17:23
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToStorage"] = 0x1FC90CACFD97663A, // VFE Factory 1.7, DLL of 2026-11-18 17:23 (Kanban max stack)
@@ -5256,12 +5255,12 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0F739581747159AB,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (groups folded on first open)
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
-			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x11CBE5B3F4E855EF,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
+			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x73B0A723AE25A2EE,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
 			["OgRepairGear.WorkGiver_OgRepairGear:NonScanJob"] = 0xC0EC7B2547B37999,                  // [Og] Repair Your Gear 1.6 DLL of 2026-04-20
-			["RimWorld.JobGiver_OptimizeApparel:TryGiveJob"] = 0x93EA8AD3AEE54BBA,                    // game 1.7.5014, 2026-11-24 (Repair Your Gear before apparel swap)
-			["RimWorld.Bill_Production:ShouldDoNow"] = 0x91426C66CA668FA7,                           // game 1.7.5014, 2026-11-20 (bill count cache)
+			["RimWorld.JobGiver_OptimizeApparel:TryGiveJob"] = 0xC2A34F85D4D0A55B,                    // game 1.7.5014, 2026-11-24 (Repair Your Gear before apparel swap)
+			["RimWorld.Bill_Production:ShouldDoNow"] = 0xE2D322F30F5BE116,                           // game 1.7.5014, 2026-11-20 (bill count cache)
 			["Inventory.BillUtility:Satisfied"] = 0xAC4273F963D8D1D6,                                // Loadout Compositing 1.7, 2026-11-22 (bill count cache, per-tag bills)
-			["Verse.Pawn:SpawnSetup"] = 0xEBD14AA4AA28AC29,                                           // game 1.7.5014, 2026-11-23 (bill count cache dropped when colonists arrive)
+			["Verse.Pawn:SpawnSetup"] = 0xF46351914F4F6F50,                                           // game 1.7.5014, 2026-11-23 (bill count cache dropped when colonists arrive)
 			["VanillaGravshipExpanded2.WarcomputerHelper:ApplyForcedMissRadiusBuffs"] = 0x7C5E4AA83043349A, // Vanilla Gravship Expanded - Chapter 2 1.7, 2026-11-22
 			["VanillaPsycastsExpanded.MeditationUtilities:CanUnlock"] = 0xFAD5A4F1EA4ACDD8,                 // VPE 1.7 DLL of 2026-11-26 15:51 (Dignified lock asks for next-title honor)
 			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x5048F945B3DE2802,         // (int, bool) overload, VPE 1.7 DLL of 2026-11-26 15:51 (no psylink letter for BGI's throwaway pawn)
@@ -5275,58 +5274,58 @@ namespace Harmony3StrictCompat
 			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x2557C5DC1E4FC2B3,
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xAC23B5FC3351380C,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-30 18:36 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
 			["GUIPerformancePatch.GppFightTarget:Post"] = 0x73DD24FEE383515A,
-			["Verse.Reachability:CheckRegionBasedReachability"] = 0x0AE52A32FAF5BA8D,                // game 1.7.5014, 2026-11-22 (reach flood memo)
-			["Verse.Reachability:QueueNewOpenRegion"] = 0xAA67D4BF0BC72D97,
-			["Verse.Reachability:CanReach"] = 0x22585B275FCEF578,
+			["Verse.Reachability:CheckRegionBasedReachability"] = 0x9679A218365EE252,                // game 1.7.5014, 2026-11-22 (reach flood memo)
+			["Verse.Reachability:QueueNewOpenRegion"] = 0x43500D655759A688,
+			["Verse.Reachability:CanReach"] = 0x6E460F1A7B64CB54,
 			["MSSFP.AICore.WorkGiver_HaulToAICore:ShouldSkip"] = 0x0350B7DEC7D6189E,                 // MSS Tweaks and Fun 1.7 DLL, 2026-11-22 (work givers walking every building)
 			["HospitalityCasino.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xDBFC4DAEA453A8BB, // Hospitality: Casino 1.7, 2026-11-22
 			["VendingMachines.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xE1112F0CE73AFE00,   // Vending Machines 1.7, 2026-11-22
-			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xDCBB4E72DB147D94,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
+			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xACF6A53DD19EF74E,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
 			["RimWorld.WorkGiver_Scanner:PotentialWorkThingsGlobal"] = 0x085B7607B50E566B,           // game 1.7.5014, 2026-11-22 (bill work givers search their own benches)
-			["RimWorld.WorkGiver_DoBill:JobOnThing"] = 0xB0F3DD23EFC7C7D4,
-			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x821C69E177FA6B60,
-			["Verse.GenClosest:ClosestThingReachable"] = 0x7CD995008E1FDFFD,
-			["RimWorld.WorkGiver_Merge:PotentialWorkThingsGlobal"] = 0x5AC841F79E5E990F,             // game 1.7.5014, 2026-11-22 (merge search: only stacks with a possible partner)
-			["RimWorld.WorkGiver_Merge:JobOnThing"] = 0xD4A1FFB8CB803F0F,
-			["Verse.GenTypes:IsSealedWithCache"] = 0x809310C4C09A3747,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
-			["Verse.ReachabilityCache:ClearForHostile"] = 0x5BED8EFCC91F582A,
-			["Verse.ReachabilityCache:AddCachedResult"] = 0x52C17A50E704CDE7,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
-			["Verse.ReachabilityCache:Clear"] = 0x34E418474887367D,
-			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_1"] = 0xD72CF4C75DE1469D,           // game 1.7.5021, 2026-12-01 (meditation fail checks every 30 ticks)
-			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_2"] = 0x07B9BFF664197B64,
-			["Verse.ReachabilityCache:ClearFor"] = 0x6C9DA9A3AAD02814,
-			["RimWorld.PawnRelationUtility:GetMostImportantColonyRelative"] = 0x853BBC022F727AC7,         // game 1.7.5021, 2026-11-29 (fight tick walks: tale relation list, auto-undraft, waiting shuttle)
-			["RimWorld.PawnsFinder:get_AllMapsCaravansAndTravellingTransporters_Alive"] = 0x78E03259F72E15A7,
-			["Verse.AI.AttackTargetsCache:GetPotentialTargetsFor"] = 0x8A3C756F169FF416,
-			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x46549F9376FA1DBD,
-			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xBAA180F4D5039D4B,
+			["RimWorld.WorkGiver_DoBill:JobOnThing"] = 0x979F82089F2AB53C,
+			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x00BC28F71638EF9B,
+			["Verse.GenClosest:ClosestThingReachable"] = 0x3ACE17F730EA1D3F,
+			["RimWorld.WorkGiver_Merge:PotentialWorkThingsGlobal"] = 0xFBE86D2F96A0434F,             // game 1.7.5014, 2026-11-22 (merge search: only stacks with a possible partner)
+			["RimWorld.WorkGiver_Merge:JobOnThing"] = 0xE82284AC076BFF49,
+			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
+			["Verse.ReachabilityCache:ClearForHostile"] = 0x06DF39214123D486,
+			["Verse.ReachabilityCache:AddCachedResult"] = 0xFFAB76DE6290528B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
+			["Verse.ReachabilityCache:Clear"] = 0x81DBEB3FC0B72CF6,
+			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_1"] = 0x99E7A26CC29B7038,           // game 1.7.5021, 2026-12-01 (meditation fail checks every 30 ticks)
+			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_2"] = 0x4D4DC07C7EA31430,
+			["Verse.ReachabilityCache:ClearFor"] = 0x60B3C137EF19B7D7,
+			["RimWorld.PawnRelationUtility:GetMostImportantColonyRelative"] = 0xD83AFA177B58D9CC,         // game 1.7.5021, 2026-11-29 (fight tick walks: tale relation list, auto-undraft, waiting shuttle)
+			["RimWorld.PawnsFinder:get_AllMapsCaravansAndTravellingTransporters_Alive"] = 0x40A224980AC6E867,
+			["Verse.AI.AttackTargetsCache:GetPotentialTargetsFor"] = 0x1638BBC83AA5FD94,
+			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x8DB1AE3A0555213E,
+			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xA266B4C48CCB556E,
 			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0x643CD7598E1EEAB4,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
 			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
-			["Verse.TickManager:TickManagerUpdate"] = 0xBD63B2C8DA3F0F13,
-			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0xB20AF11F5CB7A925,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
-			["RimWorld.CompNeuralSupercharger:CanAutoUse"] = 0x8735971C2DE0F655,                       // game 1.7.5014, 2026-11-20 (MSS hologram: no supercharger, no body-need thoughts)
-			["RimWorld.ThoughtWorker_NeedNeuralSupercharge:ShouldHaveThought"] = 0xD1F51B96044129D0,
-			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic:ShouldHaveThought"] = 0x0AF51DBC40387586,
-			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic_Social:ShouldHaveThought"] = 0xC00806208BA0013F,
-			["RimWorld.StunHandler:Notify_DamageApplied"] = 0xC6A267835D6DFF3C,                        // game 1.7.5014, 2026-11-20 ("Adapted" text once a second)
-			["Verse.Pawn_HealthTracker:PostApplyDamage"] = 0x7279655035C5644A,                        // game 1.7.5014, 2026-11-21 (no zero-severity damage hediffs)
-			["Verse.Sound.SubSustainer:StartSample"] = 0xE01DA2EFCC466EB7,                             // game 1.7, 2026-11-24 (no sample on an ended sustainer)
-			["RimWorld.QuestPart_SubquestGenerator_Gravcores:QuestPartTick"] = 0x57A1138EAA085FF4,     // game 1.7.5014, 2026-11-20 (cheap tests first)
-			["RimWorld.QuestPart_SubquestGenerator_Gravcores:get_CanGenerateSubquest"] = 0xD22781A31626AD88,
-			["RimWorld.JobDriver_BoardOrLeaveGravship:GetGotoToil"] = 0x47A90334C2BA15AE,               // game 1.7.5014, 2026-11-23 (stale leave/board ship job ends)
-			["RimWorld.QuestGen.QuestGen_Get:GetMap"] = 0x6C6254498E3B236E,                             // game 1.7.5014, 2026-11-23 (Better Beggars: request on a stocked map)
+			["Verse.TickManager:TickManagerUpdate"] = 0x1F363A7C98C45E8E,
+			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0x03587DCA01359F43,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
+			["RimWorld.CompNeuralSupercharger:CanAutoUse"] = 0x12EC01BA660D13A3,                       // game 1.7.5014, 2026-11-20 (MSS hologram: no supercharger, no body-need thoughts)
+			["RimWorld.ThoughtWorker_NeedNeuralSupercharge:ShouldHaveThought"] = 0x5F4BFB3BFE95D4D6,
+			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic:ShouldHaveThought"] = 0xD19EFA193CD20C0A,
+			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic_Social:ShouldHaveThought"] = 0x0E003D7A22AE386B,
+			["RimWorld.StunHandler:Notify_DamageApplied"] = 0x0A200D625B82BD2E,                        // game 1.7.5014, 2026-11-20 ("Adapted" text once a second)
+			["Verse.Pawn_HealthTracker:PostApplyDamage"] = 0x3A723C20A71BCD47,                        // game 1.7.5014, 2026-11-21 (no zero-severity damage hediffs)
+			["Verse.Sound.SubSustainer:StartSample"] = 0x18CE2E57284ECF84,                             // game 1.7, 2026-11-24 (no sample on an ended sustainer)
+			["RimWorld.QuestPart_SubquestGenerator_Gravcores:QuestPartTick"] = 0x7C10F0C1E101B2E9,     // game 1.7.5014, 2026-11-20 (cheap tests first)
+			["RimWorld.QuestPart_SubquestGenerator_Gravcores:get_CanGenerateSubquest"] = 0x8935CA8831C2F600,
+			["RimWorld.JobDriver_BoardOrLeaveGravship:GetGotoToil"] = 0xBF8D4CC3A7C9AAB3,               // game 1.7.5014, 2026-11-23 (stale leave/board ship job ends)
+			["RimWorld.QuestGen.QuestGen_Get:GetMap"] = 0x8A74549A7C40198C,                             // game 1.7.5014, 2026-11-23 (Better Beggars: request on a stocked map)
 			["BetterBeggars.QuestNode_Root_Beggars_WantThing_Vanilla:RunInt"] = 0x1471BE01935A9CDF,     // Better Beggars 1.7 DLL, 2026-11-23
 			["BetterBeggars.QuestNode_Root_Beggars_WantThing_Vanilla:TestRunInt"] = 0x592895DAD3977993,
 			["BetterBeggars.QuestNode_Root_Beggars_WantThing_Drugs:RunInt"] = 0x7D0E5489F47A7DD6,
 			["BetterBeggars.QuestNode_Root_Beggars_WantThing_Drugs:TestRunInt"] = 0x55E5DD90B712052D,
-			["Verse.CellInspectorDrawer:OnGUI"] = 0x61C79C22E0809E53,                                  // game 1.7.5014, 2026-11-22 (wider Alt cell inspector)
-			["Verse.CellInspectorDrawer:DrawRow"] = 0xA3DBA1BA87FFE7BE,
-			["Verse.CellInspectorDrawer:DrawThingRow"] = 0x2A68EEF385EC54DF,
-			["Verse.CellInspectorDrawer:DrawHeader"] = 0x754A6C2ABA91690F,
-			["Verse.CellInspectorDrawer:DrawDivider"] = 0x512EB3753CC82A88,
-			["Verse.CellInspectorDrawer:DrawMapInspector"] = 0x5645A56FAD5DCE29,
-			["Verse.CellInspectorDrawer:DrawWorldInspector"] = 0x0315662F65B51CB2,
-			["Verse.Widgets:GetIconFor"] = 0x2EA01CE62364ED0C,                                         // (Thing, ...) overload, game 1.7.5014, 2026-11-22 (VEF floor graphic icon scale)
+			["Verse.CellInspectorDrawer:OnGUI"] = 0xF5347BEA4919A02A,                                  // game 1.7.5014, 2026-11-22 (wider Alt cell inspector)
+			["Verse.CellInspectorDrawer:DrawRow"] = 0x69F69B0C05C7E544,
+			["Verse.CellInspectorDrawer:DrawThingRow"] = 0xCED3FF85FAEB432B,
+			["Verse.CellInspectorDrawer:DrawHeader"] = 0x635B7DECF689132E,
+			["Verse.CellInspectorDrawer:DrawDivider"] = 0x2516150399ADD9F6,
+			["Verse.CellInspectorDrawer:DrawMapInspector"] = 0x74522221EA8DC0CF,
+			["Verse.CellInspectorDrawer:DrawWorldInspector"] = 0x1E4BB948385A7C91,
+			["Verse.Widgets:GetIconFor"] = 0xB5D50A9ADF576747,                                         // (Thing, ...) overload, game 1.7.5014, 2026-11-22 (VEF floor graphic icon scale)
 			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:PotentialWorkThingsGlobal"] = 0x666AFF20872A52D4, // TD Enhancement Pack - Continued 1.7, 2026-11-20
 			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:NeedsRefill"] = 0xAB9469258996AC3D,          // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (urgent refill: cheap tests first)
 			["TD_Enhancement_Pack.Alert_NoBill:GetReport"] = 0x749F608E209682C4,
@@ -5337,17 +5336,17 @@ namespace Harmony3StrictCompat
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
 			["SatelliteMinimap.MinimapSettings:ExposeData"] = 0x75F6660846866D5A,
-			["RimWorld.Planet.SettleUtility:AddNewHome"] = 0x69C44B511913CADB,                       // game 1.7.5014, 2026-11-22 ("live in a new settlement" want goes to the settlers)
+			["RimWorld.Planet.SettleUtility:AddNewHome"] = 0xEC0F9D96DEBAB4BD,                       // game 1.7.5014, 2026-11-22 ("live in a new settlement" want goes to the settlers)
 			["WantsAndQuirks.SettleUtility_AddNewHome_Patch:Postfix"] = 0x74906C525BD832E1,          // Character Development, DLL of 2026-11-27
 			["Impact.WeaponEqualizer:Run"] = 0xFC3B14BF7DB2BCE2,                                   // IMPACT - Combat Overhaul 1.0.1, 2026-11-23 (damage floor scaled by rate of fire)
 			["Impact.WeaponEqualizer:Equalize"] = 0xEF0B66E9178B4A5A,
 			["Impact.WeaponEqualizer:GetClamps"] = 0x55A423DD45A86ED9,
 			["Impact.WeaponEqualizer:ShouldEqualize"] = 0xB7CD4110FA07356C,
 			["raceQuestPawn.PawnGenerator_GeneratePawn:Prefix"] = 0x32F29F1316F7D889,                // Real Faction Guest (Continued), DLL of 2026-10-21 (kind list read as a copy)
-			["RimWorld.PawnApparelGenerator:GenerateStartingApparelFor"] = 0x5B008FB7AC336921,       // game 1.7, 2026-11-30 (no gear for babies)
-			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0xB76B30F35B48B58B,
-			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x440196E1F8CE1344,
-			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x697A0FD103F5853D,
+			["RimWorld.PawnApparelGenerator:GenerateStartingApparelFor"] = 0x072D95C165C8055C,       // game 1.7, 2026-11-30 (no gear for babies)
+			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0x666417F8E6F5588B,
+			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x444D3080B28A968E,
+			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x7B30F6500F36A456,
 			["Inventory.ThinkNode_LoadoutRealisation:TryIssueJobPackage"] = 0xE4C9E40941AFFE99,          // Compositable Loadouts 1.7
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
@@ -5358,11 +5357,10 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
-			["RimWorld.Skyfaller:SpawnThings"] = 0xF16A2E67DF197DB6,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
-			["RimWorld.CompScanner:get_CanUseNow"] = 0x2BCCBA7AC2803909,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
-			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0x7AA614A7ADF5D7E5,                 // game 1.7, 2026-12-01
-			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0x7137006306102DD6,             // game 1.7, 2026-12-01 (iterator stub)
-			["Verse.DirectXmlLoader:XmlAssetsInModFolder"] = 0x79D81C681A828962,                     // game 1.7 rev1365, same IL in the Windows and Linux builds
+			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
+			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
+			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
+			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -11018,67 +11016,6 @@ namespace Harmony3StrictCompat
 			if (hide != true) return true;
 			__result = false;
 			return false;
-		}
-	}
-
-	// Vanilla (Linux only): DirectXmlLoader.XmlAssetsInModFolder returns a mod's Defs/ and Patches/ files in the order
-	// DirectoryInfo.GetFiles lists them and never sorts. On Windows that is NTFS order (alphabetical, case-insensitive),
-	// on Linux it is whatever order the file system keeps, different per folder and per machine. Mods are written and
-	// tested on Windows, so order-dependent patches break on Linux only. Seen 2026-12-01 on the G15: Moving Vanilla
-	// Eyes' 1.6/Patches listed PatchEnable_MovingEyes before PatchBase_Experimentals_Parts, so PatchBase reset the
-	// new EyeNormal to Facial Animation's texture path and every pawn with that eye type drew no eyeballs.
-	// Postfix (not on Windows): the result is re-sorted the way .NET lists files on Windows: load folders in the
-	// game's order, inside each one breadth-first (a folder's files before its subfolders' files), names compared
-	// case-insensitively. Duplicates were already dropped by the original, so only the order changes.
-	static class XmlFilesInWindowsOrder
-	{
-		static int folders, reordered;
-
-		internal static void Init(Harmony harmony)
-		{
-			if (Environment.OSVersion.Platform == PlatformID.Win32NT) return;
-			if (Harmony3StrictCompatMod.Target("Verse.DirectXmlLoader:XmlAssetsInModFolder") is not { } load) return;
-			harmony.Patch(load, postfix: new HarmonyMethod(typeof(XmlFilesInWindowsOrder), nameof(WindowsOrder)));
-			LongEventHandler.ExecuteWhenFinished(() =>
-				Log.Message($"[Harmony3StrictCompat] Linux XML file order: {reordered} of {folders} mod Defs/Patches folders re-sorted to Windows order"));
-		}
-
-		static void WindowsOrder(ModContentPack mod, string folderPath, List<string> foldersToLoadDebug, ref LoadableXmlAsset[] __result)
-		{
-			if (__result == null || __result.Length < 2) return;
-			var roots = foldersToLoadDebug ?? mod?.foldersToLoadDescendingOrder;
-			if (roots == null) return;
-			var prefixes = roots.Select(r => Path.Combine(r, folderPath).TrimEnd('/', '\\') + Path.DirectorySeparatorChar).ToArray();
-			var keys = new (int root, string[] dirs, string file)[__result.Length];
-			for (int i = 0; i < __result.Length; i++)
-			{
-				string path = __result[i].FullFilePath;
-				int root = Array.FindIndex(prefixes, p => path.StartsWith(p, StringComparison.Ordinal));
-				if (root < 0) return;   // not laid out as expected: leave the original order alone
-				var parts = path.Substring(prefixes[root].Length).Split('/', '\\');
-				keys[i] = (root, parts.Take(parts.Length - 1).ToArray(), parts[parts.Length - 1]);
-			}
-			var order = Enumerable.Range(0, __result.Length).ToArray();
-			Array.Sort(order, (a, b) => Compare(keys[a], keys[b]));
-			System.Threading.Interlocked.Increment(ref folders);
-			bool changed = false;
-			for (int i = 0; i < order.Length && !changed; i++) changed = order[i] != i;
-			if (!changed) return;
-			System.Threading.Interlocked.Increment(ref reordered);
-			var original = __result;
-			__result = order.Select(i => original[i]).ToArray();
-		}
-
-		internal static int Compare((int root, string[] dirs, string file) x, (int root, string[] dirs, string file) y)
-		{
-			if (x.root != y.root) return x.root.CompareTo(y.root);
-			if (x.dirs.Length != y.dirs.Length) return x.dirs.Length.CompareTo(y.dirs.Length);   // breadth-first
-			for (int i = 0; i < x.dirs.Length; i++)
-			{
-				int c = StringComparer.OrdinalIgnoreCase.Compare(x.dirs[i], y.dirs[i]);
-				if (c != 0) return c;
-			}
-			return StringComparer.OrdinalIgnoreCase.Compare(x.file, y.file);
 		}
 	}
 

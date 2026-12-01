@@ -1037,6 +1037,7 @@ namespace Harmony3StrictCompat
 			VanillaWorkSearchScans.Init(harmony);
 			TickHotPaths.Init(harmony);
 			DoorReachCacheWalk.Init(harmony);
+			MeditationFailChecksRate.Init(harmony);
 			FightTickWalks.Init(harmony);
 			TickTrace.Init(harmony, content.RootDir);
 			GravcoreSubquestTick.Init(harmony);
@@ -5291,6 +5292,8 @@ namespace Harmony3StrictCompat
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x5BED8EFCC91F582A,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0x52C17A50E704CDE7,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
 			["Verse.ReachabilityCache:Clear"] = 0x34E418474887367D,
+			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_1"] = 0xD72CF4C75DE1469D,           // game 1.7.5021, 2026-12-01 (meditation fail checks every 30 ticks)
+			["RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_2"] = 0x07B9BFF664197B64,
 			["Verse.ReachabilityCache:ClearFor"] = 0x6C9DA9A3AAD02814,
 			["RimWorld.PawnRelationUtility:GetMostImportantColonyRelative"] = 0x853BBC022F727AC7,         // game 1.7.5021, 2026-11-29 (fight tick walks: tale relation list, auto-undraft, waiting shuttle)
 			["RimWorld.PawnsFinder:get_AllMapsCaravansAndTravellingTransporters_Alive"] = 0x78E03259F72E15A7,
@@ -11279,6 +11282,55 @@ namespace Harmony3StrictCompat
 		{
 			foreach (object o in Find.Selector.SelectedObjects)
 				if (o is Thing t && t.TryGetComp<CompLongRangeMineralScanner>() is { } s) act(s);
+		}
+	}
+
+	// ---- Vanilla: a meditating pawn's two fail checks run every 30 ticks instead of every tick ---------------------
+	// JobDriver_Meditate's toil has two FailOn conditions the game asks on every tick of every meditating pawn:
+	// b__16_1 recomputes the focus object's MeditationFocusStrength stat for the pawn (every stat part, Vanilla
+	// Psycasts Expanded's included), b__16_2 is !CanMeditateNow (bleeding and medical rest checks over the pawn's
+	// hediffs) || !SafeEnvironmentalConditions. DPA 2026-12-01 (7 meditating psycasters): 5.8 us and 12.4 us per
+	// pawn per tick, 0.13 ms a tick, about 3% of the tick; with WOWGAG's meditation batching on they are the larger
+	// part of what a meditating pawn costs.
+	// Prefix on both: the original runs on the pawn's own 30-tick hash interval, other ticks answer "do not fail".
+	// So a pawn that starts bleeding, gets too tired or loses its focus strength keeps meditating for at most 30
+	// ticks (half a second of game time) longer. A despawned or forbidden focus still ends the job at once (those
+	// are separate fail conditions), and so does being downed. A one-time line reports the share that ran.
+	static class MeditationFailChecksRate
+	{
+		const int Interval = 30;
+		static int asked, ran;
+		static bool reported;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_1") is not MethodInfo focus
+				|| Harmony3StrictCompatMod.Target("RimWorld.JobDriver_Meditate:<MakeNewToils>b__16_2") is not MethodInfo canMeditate) return;
+			if (focus.ReturnType != typeof(bool) || canMeditate.ReturnType != typeof(bool) || focus.IsStatic || canMeditate.IsStatic)
+			{
+				Log.Error("[Harmony3StrictCompat] JobDriver_Meditate fail-check lambdas changed shape: the game updated, remove or redo this fix");
+				return;
+			}
+			var due = new HarmonyMethod(typeof(MeditationFailChecksRate), nameof(Due));
+			harmony.Patch(focus, prefix: due);
+			harmony.Patch(canMeditate, prefix: due);
+		}
+
+		static bool Due(JobDriver_Meditate __instance, ref bool __result)
+		{
+			asked++;
+			if (__instance.pawn.IsHashIntervalTick(Interval))
+			{
+				ran++;
+				return true;
+			}
+			if (!reported && asked >= 6000)
+			{
+				reported = true;
+				Log.Message($"[Harmony3StrictCompat] Meditation fail checks: {ran} of {asked} ran, the rest wait for the pawn's {Interval}-tick turn");
+			}
+			__result = false;
+			return false;
 		}
 	}
 }

@@ -1061,6 +1061,7 @@ namespace Harmony3StrictCompat
 			BdcLabyrinthExitAfterLoad.Init(harmony);
 			ColonyManagerGravshipNags.Init(harmony);
 			LoadoutNotDuringRitual.Init(harmony);
+			FffMechModificationNeedsItems.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
 
@@ -5342,6 +5343,7 @@ namespace Harmony3StrictCompat
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -10876,6 +10878,42 @@ namespace Harmony3StrictCompat
 		{
 			if (pawn.mindState?.duty?.def.hook != ThinkTreeDutyHook.MediumPriority) return true;
 			__result = ThinkResult.NoJob;
+			return false;
+		}
+	}
+
+	// Fortified Features Framework: its Pawn.GetGizmos postfix gives every player mech a "Mech modification"
+	// button once Microelectronics is researched. The window only lists items that carry
+	// CompProperties_AddHediffOnTarget (ModificationProfileDatabase), and only The Dead Man's Switch mods define
+	// any; without them the window opens with no body slots and nothing to install. CanOpenFor now answers false
+	// (no button) while there are no such items and no other mod registered its own window; with them it runs
+	// unchanged. Both lists are filled at startup, so the answer is worked out once, on the first call in play.
+	static class FffMechModificationNeedsItems
+	{
+		static PropertyInfo defsProp;
+		static FieldInfo factoriesField;
+		static bool? hide;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Fortified.MechModificationWindowUtility:CanOpenFor") is not { } canOpen) return;
+			// FieldInfo/PropertyInfo only: reading them here would run the classes' static constructors on the
+			// loading thread, before the defs exist.
+			defsProp = AccessTools.Property(AccessTools.TypeByName("Fortified.ModificationProfileDatabase"), "ModificationDefs");
+			factoriesField = AccessTools.Field(canOpen.DeclaringType, "WindowFactories");
+			if (defsProp == null || factoriesField == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Fortified ModificationProfileDatabase.ModificationDefs or MechModificationWindowUtility.WindowFactories is gone: its mod updated, remove or redo this fix");
+				return;
+			}
+			harmony.Patch(canOpen, prefix: new HarmonyMethod(typeof(FffMechModificationNeedsItems), nameof(OnlyWithItems)));
+		}
+
+		static bool OnlyWithItems(ref bool __result)
+		{
+			hide ??= !((IEnumerable<ThingDef>)defsProp.GetValue(null)).Any() && ((ICollection)factoriesField.GetValue(null)).Count == 0;
+			if (hide != true) return true;
+			__result = false;
 			return false;
 		}
 	}

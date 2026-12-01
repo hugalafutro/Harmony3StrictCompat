@@ -1063,6 +1063,7 @@ namespace Harmony3StrictCompat
 			ColonyManagerGravshipNags.Init(harmony);
 			LoadoutNotDuringRitual.Init(harmony);
 			FffMechModificationNeedsItems.Init(harmony);
+			SkyfallerKeepsUnplacedShuttle.Init(harmony);
 			XmlFilesInWindowsOrder.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 		}
@@ -5347,6 +5348,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
+			["RimWorld.Skyfaller:SpawnThings"] = 0xF16A2E67DF197DB6,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.DirectXmlLoader:XmlAssetsInModFolder"] = 0x79D81C681A828962,                     // game 1.7 rev1365, same IL in the Windows and Linux builds
 		};
 
@@ -11024,10 +11026,56 @@ namespace Harmony3StrictCompat
 			text = m.Groups[2].Value;
 		}
 	}
+
+	// Vanilla Skyfaller.SpawnThings places each thing it carries with GenPlace Near: within about 13 cells, under
+	// GenSpawn.CanSpawnAt rules. Impact then destroys whatever is still inside. The shuttle landing check
+	// (RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere, run when the spot is picked and again on arrival)
+	// does not test everything CanSpawnAt does, so a shuttle can pass both and still find no spot on impact. The
+	// shuttle then vanishes with every passenger and all cargo, without any log line (2026-12-01: TTSS cargo
+	// shuttle, two colonists lost on a gravship map). This postfix rescues a building or pawn that is still in the
+	// skyfaller: it spawns it on a spot that passes both checks, first within 40 cells, then anywhere on the map.
+	// A shuttle spawned anywhere ends ShipJob_Arrive normally, and its unload job drops the passengers. With no
+	// spot at all, it drops the building's transporter contents at the impact cell; only the building is lost. Every
+	// rescue logs a warning naming the CanSpawnAt and landing-check result at the impact cell.
+	static class SkyfallerKeepsUnplacedShuttle
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Skyfaller:SpawnThings") is not { } spawnThings) return;
+			harmony.Patch(spawnThings, postfix: new HarmonyMethod(typeof(SkyfallerKeepsUnplacedShuttle), nameof(Rescue)));
+		}
+
+		static void Rescue(Skyfaller __instance)
+		{
+			var inner = __instance.innerContainer;
+			Map map = __instance.Map;
+			if (map == null) return;
+			IntVec3 at = __instance.Position;
+			for (int i = inner.Count - 1; i >= 0; i--)
+			{
+				Thing thing = inner[i];
+				if (thing is not Building && thing is not Pawn) continue;
+				Rot4 rot = thing.Rotation;
+				ThingDef def = thing.def;
+				string why = $"CanSpawnAt {GenSpawn.CanSpawnAt(def, at, map, rot)}, landing check \"{RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere(at, map, def, rot).Reason ?? "accepted"}\"";
+				bool Fits(IntVec3 c) => GenSpawn.CanSpawnAt(def, c, map, rot, canWipeEdifices: false)
+					&& (thing is Pawn || RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere(c, map, def, rot).Accepted);
+				if (CellFinder.TryFindRandomCellNear(at, map, 40, Fits, out IntVec3 cell) || CellFinder.TryFindRandomCell(map, Fits, out cell))
+				{
+					inner.Remove(thing);
+					GenSpawn.Spawn(thing, cell, map, rot);
+					Log.Warning($"[Harmony3StrictCompat] {__instance.def.defName} could not place {thing.LabelShort} near {at} ({why}); spawned it at {cell} instead of destroying it");
+					Messages.Message($"{thing.LabelShortCap} could not land at the chosen spot and landed nearby instead.", thing, MessageTypeDefOf.NeutralEvent);
+					continue;
+				}
+				int dropped = 0;
+				if (thing.TryGetComp<CompTransporter>() is { } transporter)
+				{
+					dropped = transporter.innerContainer.Count;
+					transporter.innerContainer.TryDropAll(at, map, ThingPlaceMode.Near);
+				}
+				Log.Warning($"[Harmony3StrictCompat] {__instance.def.defName} could not place {thing.LabelShort} anywhere on the map ({why}); dropped its {dropped} contained things at {at}, the {thing.LabelShort} itself is lost");
+			}
+		}
+	}
 }
-
-
-
-
-
-

@@ -98,6 +98,7 @@
 - UI Rethemed - Colonist Card (personal tweak): with several things selected and "dynamic height" on, the card is only as tall as the list needs and the list spreads over several columns.
 - Quiet Wonders + Vanilla Gravship Expanded: no moths at lights under a vac barrier roof.
 - UI Rethemed - Quests + Quality Colors (Continued) (visual tweak): quest reward tiles and their hover card titles are drawn in the item's quality colour, and the market value sits on the line under the name instead of beside it.
+- UI Rethemed - Core + Quality Colors (Continued): a colour-tagged value such as the info card's Quality ("_egendary") is no longer cut at the edge of its cell.
 - Altered Carbon 2 + Too Many Mods: no NullReferenceException from the Cuirassier belt reload check when Too Many Mods has swapped its VEF shield for the vanilla one (Altered Carbon's belt-charging job and its "Charge cuirassier belt" right-click option are skipped then).
 - Auto-Cast Specialist Commands + Det's Xenotypes - Stoneborn (personal tweak): Stonecall is auto-cast when mining or finishing construction, following the Auto-Cast Mining Command setting, which right-click on the Stonecall gizmo toggles (check icon shown).
 - Vanilla (found through Modern Needs Tab): an emptied minified thing has a label again, so job reports no longer throw and MNT keeps recording job history.

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Turrets For All Post-Medieval Tech Levels (workshop 3800286808). Four automated turrets show an interaction
+       spot when placed although no pawn ever mans them: ABT_TurretBase gives every turret CompProperties_Mannable
+       and hasInteractionCell True, and these four replace the comps list (Inherit="false", which drops the Mannable
+       comp) but never turn the spot off, as the microguns do. The spot does nothing in use, but placement still
+       refuses a cell where it would land on a wall or building.
+       The test fails with a red patch error when the mod sets the spot itself or makes one of them manned again. -->
+  <Operation Class="PatchOperationSequence" MayRequire="bambaryla.AllBambaTurrets">
+    <operations>
+      <li Class="PatchOperationTest">
+        <xpath>Defs/ThingDef[defName="ABT_Turret_Rocket" and not(hasInteractionCell)]/comps[@Inherit="false" and not(li[@Class="CompProperties_Mannable"])]</xpath>
+      </li>
+      <li Class="PatchOperationTest">
+        <xpath>Defs/ThingDef[defName="ABT_Turret_SRocket" and not(hasInteractionCell)]/comps[@Inherit="false" and not(li[@Class="CompProperties_Mannable"])]</xpath>
+      </li>
+      <li Class="PatchOperationTest">
+        <xpath>Defs/ThingDef[defName="ABT_Turret_EMP" and not(hasInteractionCell)]/comps[@Inherit="false" and not(li[@Class="CompProperties_Mannable"])]</xpath>
+      </li>
+      <li Class="PatchOperationTest">
+        <xpath>Defs/ThingDef[defName="ABT_Turret_CRocket" and not(hasInteractionCell)]/comps[@Inherit="false" and not(li[@Class="CompProperties_Mannable"])]</xpath>
+      </li>
+      <li Class="PatchOperationAdd">
+        <xpath>Defs/ThingDef[defName="ABT_Turret_Rocket" or defName="ABT_Turret_SRocket" or defName="ABT_Turret_EMP" or defName="ABT_Turret_CRocket"]</xpath>
+        <value>
+          <hasInteractionCell>false</hasInteractionCell>
+        </value>
+      </li>
+    </operations>
+  </Operation>
+</Patch>

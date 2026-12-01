@@ -160,6 +160,7 @@
 - Basic Traits: "trying to interact with" debug spam from Friendly and Charismatic pawns removed.
 - Better Beggars: beggar quests are built on a map where something can be requested, so they no longer arrive asking for nothing when the colony is split across maps.
 - Triumphant Research: shows the full unlock list instead of a blank window.
+- Turrets For All Post-Medieval Tech Levels: no interaction spot on the four automated turrets that showed one (rocket turret, spacer rocket launcher, EMP machine gun, ultra plasma launcher).
 - Too Many Mods: 22 lowercase "Defs/thingDef[" xpaths fixed (Rimsenal items).
 - Rimsenal Faction Pack - Spacer: no second style comp on the mech commander helmet, Dresser, EndTable and FloodLight.
 - Rimsenal - Security Pack (with LocalTweaks): incinerator and graser turrets show their range ring while placing (vanilla ring code null-refs on beam verbs).

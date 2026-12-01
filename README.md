@@ -263,7 +263,7 @@ Build: `Tools/build.ps1` (compiles `Source/*.cs` against the game's DLLs into `1
 <!-- MODLIST:START -->
 ## Active mod list
 
-778 mods in load order, RimWorld 1.7.5021 rev1365. Generated from ModsConfig.xml by `Tools/modlist.py`.
+778 mods in load order, RimWorld 1.7.5026 rev1164. Generated from ModsConfig.xml by `Tools/modlist.py`.
 
 | # | Mod | Package ID |
 |---:|---|---|

@@ -391,6 +391,8 @@ namespace Harmony3StrictCompat
 			lcCountAway = Target("Inventory.BWM_DoWindowContentsPatch_Patch:ShouldCountAway");
 			if (lcBwm != null && lcCountAway != null && bwmFilters != null)
 				harmony.Patch(lcBwm, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(LcBwmCountAway)));
+			if (bwmFilters != null && lcCountAway != null)
+				CountAwayNotForPerTag.Init(harmony, bwmFilters);
 			var bwUpper = Target("Busywork.Patch_ColonistBarColonistDrawer_DrawColonist:Postfix");
 			var ltoDraw = Target("TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawColonist");
 			if (bwUpper != null && ltoDraw != null)
@@ -4361,7 +4363,7 @@ namespace Harmony3StrictCompat
 		// mode and the recipe makes a thing; Style Change Anytime draws its own dropdown in the same spot for every
 		// recipe that makes a thing, classic or not. "Restrict workbench" sits on top of it. Lift BWM's block by 50 px
 		// whenever Ideology is active and the recipe makes a thing (offset 100 becomes 150).
-		static readonly AccessTools.FieldRef<Dialog_BillConfig, Bill_Production> BillOf =
+		internal static readonly AccessTools.FieldRef<Dialog_BillConfig, Bill_Production> BillOf =
 			AccessTools.FieldRefAccess<Dialog_BillConfig, Bill_Production>("bill");
 
 		static float BwmBottomOffset(Dialog_BillConfig dialog) =>
@@ -4411,6 +4413,8 @@ namespace Harmony3StrictCompat
 		// Debug build that compiles the test to `...; ceq; br.s`, so the match fails ("Error in transpiler ... off map")
 		// and per-tag bills lose the option. Swap the `ldfld; ldsfld; ceq` for LC's own ShouldCountAway(bill). With no
 		// ceq form (a Release build again) LC's own transpiler runs unchanged.
+		// The swap keeps BWM's output filter button for per-tag bills; the "Count when away" checkbox that comes back
+		// with it is wrong for them and is greyed out by CountAwayNotForPerTag.
 		static MethodInfo lcCountAway;
 		static bool LcBwmCountAway(IEnumerable<CodeInstruction> instructions, ref IEnumerable<CodeInstruction> __result)
 		{
@@ -5038,6 +5042,8 @@ namespace Harmony3StrictCompat
 			["ilyvion.LoadingProgress.StartupImpact.ModInfoList:GetModInfoFor"] = 0x357F68C7E142FD4F,          // Loading Progress 1.7, 2026-10-21
 			["Inventory.BWM_DoWindowContentsPatch_Patch:Transpiler"] = 0x1208A46933A47D41,                     // Loadout Compositing 1.7, 2026-10-28
 			["Inventory.BWM_DoWindowContentsPatch_Patch:ShouldCountAway"] = 0xA22693055B6314E7,                // Loadout Compositing 1.7, 2026-10-28
+			["Inventory.LoadoutManager+<>c__DisplayClass26_0:<PawnsFor>b__0"] = 0x38A0852441BA634B,            // Loadout Compositing 1.7, 2026-12-01
+			["ImprovedWorkbenches.RecipeWorkerCounter_CountProducts_Detour:CountProducts"] = 0x34A61E9751B6553B, // BWM 1.7 Waylith, 2026-12-01
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters"] = 0x9EC9048AEF0F485C,        // BWM 1.7 Waylith (Debug build), 2026-11-15
 			["ImprovedWorkbenches.Main:GetMaxBills"] = 0xE0E16C6BDC79D335,
 			["ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"] = 0xC64DF5FD08916B34,
@@ -7011,7 +7017,7 @@ namespace Harmony3StrictCompat
 		static MethodInfo pawnsFor, desiredTarget;
 		static readonly Dictionary<Bill_Production, string> probeLast = new();
 
-		static bool IsPerTag(Bill_Production bill) => bill.repeatMode?.defName == "W_PerTag";
+		internal static bool IsPerTag(Bill_Production bill) => bill.repeatMode?.defName == "W_PerTag";
 
 		static string ProbeState(Bill_Production bill)
 		{
@@ -10885,6 +10891,90 @@ namespace Harmony3StrictCompat
 			if (pawn.mindState?.duty?.def.hook != ThinkTreeDutyHook.MediumPriority) return true;
 			__result = ThinkResult.NoJob;
 			return false;
+		}
+	}
+
+	// ---- Loadout Compositing x Better Workbench Management: "Count when away" on per-tag bills ----------------
+	// Loadout Compositing shows BWM's "Count when away" checkbox on its "X per Tag" bills, but the two sides of such
+	// a bill do not match with it on. The target (LoadoutManager.PawnsFor) counts tagged pawns spawned on the
+	// bench's map; BWM's count then adds the gear of every player pawn that left that map and now sits in a
+	// building, a caravan or a transporter. Each such pawn's gear is counted while the pawn is not, so the bill
+	// looks one item ahead and a new tagged pawn gets nothing made. Seen 2026-12-01: a recruit got no drop suit,
+	// the bill said 8/8 with one tagged colonist in a biosculpter pod. With the option off both sides count the
+	// bench's map only and move together when pawns leave or return.
+	// For per-tag bills: the checkbox is drawn greyed out with a tooltip and cannot be ticked, and a flag that is
+	// already set (older bills, pasted or linked bill settings) is cleared when BWM counts the bill. Other bills
+	// are untouched. The PawnsFor filter is fingerprinted: if Loadout Compositing starts counting pawns away in the
+	// target, this fix has to go.
+	static class CountAwayNotForPerTag
+	{
+		const string Tip = "Not used for \"X per Tag\" bills: their target only counts tagged pawns on this map, so also counting the gear of pawns away would leave new pawns without theirs.";
+
+		static AccessTools.FieldRef<object, bool> countAway;
+		static bool perTagDialog;
+
+		internal static void Init(Harmony harmony, MethodInfo drawFilters)
+		{
+			Harmony3StrictCompatMod.Target("Inventory.LoadoutManager+<>c__DisplayClass26_0:<PawnsFor>b__0"); // fingerprint only: the "on the bill's map" filter
+			if (Harmony3StrictCompatMod.Target("ImprovedWorkbenches.RecipeWorkerCounter_CountProducts_Detour:CountProducts") is not { } count) return;
+			var flag = AccessTools.Field(AccessTools.TypeByName("ImprovedWorkbenches.ExtendedBillData"), "CountAway");
+			if (flag?.FieldType != typeof(bool))
+			{
+				Log.Error("[Harmony3StrictCompat] BWM ExtendedBillData.CountAway is gone: BWM updated, redo the per-tag count-away fix");
+				return;
+			}
+			countAway = AccessTools.FieldRefAccess<object, bool>(flag);
+			harmony.Patch(count, prefix: new HarmonyMethod(typeof(CountAwayNotForPerTag), nameof(ClearFlag)));
+			harmony.Patch(drawFilters, prefix: new HarmonyMethod(typeof(CountAwayNotForPerTag), nameof(NoteBill)),
+				transpiler: new HarmonyMethod(typeof(CountAwayNotForPerTag), nameof(GreyCheckbox)));
+		}
+
+		// By position: CountProducts(extendedBillData, productThingDef, bill, ...).
+		static void ClearFlag(object __0, Bill_Production __2)
+		{
+			if (__0 != null && countAway(__0) && BillCountCache.IsPerTag(__2)) countAway(__0) = false;
+		}
+
+		// By position: DrawFilters' first parameter is itself named __instance.
+		static void NoteBill(Dialog_BillConfig __0) =>
+			perTagDialog = __0 != null && Harmony3StrictCompatMod.BillOf(__0) is { } bill && BillCountCache.IsPerTag(bill);
+
+		static IEnumerable<CodeInstruction> GreyCheckbox(IEnumerable<CodeInstruction> instructions)
+		{
+			var list = instructions.ToList();
+			var checkbox = AccessTools.Method(typeof(Listing_Standard), nameof(Listing_Standard.CheckboxLabeled),
+				[typeof(string), typeof(bool).MakeByRefType(), typeof(string), typeof(float), typeof(float)]);
+			int desc = list.FindIndex(c => c.opcode == OpCodes.Ldstr && c.operand is "IW.CountAwayDesc");
+			int call = desc < 0 || checkbox == null ? -1 : list.FindIndex(desc, c => c.Calls(checkbox));
+			if (call < 0)
+			{
+				Log.Error("[Harmony3StrictCompat] BWM DrawFilters: \"Count when away\" checkbox not found, it stays tickable on per-tag bills (a set flag is still cleared)");
+				return list;
+			}
+			list[call].opcode = OpCodes.Call;
+			list[call].operand = AccessTools.Method(typeof(CountAwayNotForPerTag), nameof(Checkbox));
+			return list;
+		}
+
+		// Same stack shape as Listing_Standard.CheckboxLabeled(label, ref checkOn, tooltip, height, labelPct).
+		static void Checkbox(Listing_Standard listing, string label, ref bool checkOn, string tooltip, float height, float labelPct)
+		{
+			if (!perTagDialog)
+			{
+				listing.CheckboxLabeled(label, ref checkOn, tooltip, height, labelPct);
+				return;
+			}
+			checkOn = false;
+			// Listing_Standard.CheckboxLabeled's own layout, with the widget's disabled form.
+			Rect rect = listing.GetRect(height != 0f ? height : Text.CalcHeight(label, listing.ColumnWidth * labelPct), labelPct);
+			rect.width = Math.Min(rect.width + 24f, listing.ColumnWidth);
+			TooltipHandler.TipRegion(rect, Tip);
+			bool off = false;
+			var color = GUI.color;
+			GUI.color = new Color(1f, 1f, 1f, 0.4f);
+			Widgets.CheckboxLabeled(rect, label, ref off, disabled: true);
+			GUI.color = color;
+			listing.Gap(listing.verticalSpacing);
 		}
 	}
 

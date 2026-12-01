@@ -24,7 +24,7 @@
 - Biomes! Caverns (Caveworld Flora): wild fungi mouseover shows growth again instead of "Brightbells)".
 - Biomes! Caverns: strips the equipment nodes from BMT_ResourceBlueCrystal ("is equipment but has no verbs or tools").
 - Loading Progress: its startup profiler no longer races during parallel XML loading (a mod's defs could fail to load and crash the game into a ModsConfig reset).
-- Loadout Compositing + Better Workbench Management: per-tag bills get the "count pawns away / on caravan" option back (BWM's new Debug build broke LC's transpiler).
+- Loadout Compositing + Better Workbench Management: per-tag bills get BWM's output filter back (BWM's new Debug build broke LC's transpiler); "Count when away" is greyed out and switched off on them, because it hid what new tagged pawns still need.
 - Better Workbench Management: its bill options no longer overlap the "Use global style" dropdown (vanilla classic mode or Style Change Anytime).
 - Better Workbench Management (personal tweak): previous/next bill arrows drawn 7 px higher, clear of the ingredient filter.
 - Biosculpter Pod and Neural Supercharger Resize + Vanilla Textures Expanded: a resized biosculpter pod shows its resized icon (not VTE's squeezed 3x2 one) on blueprints and the architect button.

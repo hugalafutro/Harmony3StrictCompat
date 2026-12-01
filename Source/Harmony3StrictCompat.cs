@@ -1043,7 +1043,7 @@ namespace Harmony3StrictCompat
 			UirArchitectTwoLineNames.Init(harmony);
 			UirArchitectFoldedOnFirstOpen.Init(harmony);
 			UirSocialRowsPerPawn.Init(harmony);
-			UirLineColourSpan.Init(harmony);
+			UirLabelDrawRoom.Init(harmony);
 			AdaptedTextOncePerSecond.Init(harmony);
 			NoSampleOnEndedSustainer.Init(harmony);
 			NoZeroSeverityDamageHediffs.Init(harmony);
@@ -5070,7 +5070,7 @@ namespace Harmony3StrictCompat
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
 			["UIRethemed.Core.Theme:LabelTruncated"] = 0x0A5CB3C4873A8762,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
-			["UIRethemed.Core.CoreWidgets:Line"] = 0x33787AB0F2804F75,                                 // UI Rethemed - Core 1.7, DLL of 2026-11-30 (colour-tagged values cut at the edge)
+			["UIRethemed.Core.Theme:Label"] = 0xBB66A0B59145656F,                                    // UI Rethemed - Core 1.7, DLL of 2026-11-30 (single-line text cut at the edge)
 			["UIRethemed.Core.HoverCard:Register"] = 0xDC2AAEADCDD365E5,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
@@ -10985,45 +10985,34 @@ namespace Harmony3StrictCompat
 		}
 	}
 
-	// ---- UI Rethemed - Core: colour-tagged single-line text cut at its edge ---------------------------------
-	// UIR sizes a single-line text rect with CoreWidgets.Width (Text.CalcSize, which measures the text with its tags
-	// stripped) and draws it with CoreWidgets.Line, which hands the raw string to GUI.Label with rich text. A value
-	// that is one colour span, such as Quality Colors' "<color=#..>Legendary</color>" from QualityUtility.GetLabel,
-	// draws about 2 px wider than that measurement, so the info card's right-aligned Quality value lost the stem of
-	// its "L" ("_egendary"). Unity's own rich-text CalcSize gives the same 68 px as the stripped one (launch log
-	// 2026-12-01), so the gap is in the rich-text draw, not the measuring. Plain values in the same rows fit. A text that is exactly one colour span is drawn as
-	// its plain text in the span's colour (the caller's alpha kept), so the drawn width is the measured one.
-	static class UirLineColourSpan
+	// ---- UI Rethemed - Core: single-line text cut at its edge ------------------------------------------------
+	// UIR sizes a single-line text rect to the text's Text.CalcSize width plus 1-2 px (StatsPage.DrawValue,
+	// CoreWidgets.Width) and draws it with CoreWidgets.Line, then Theme.Label and GUI.Label, which clip to the rect.
+	// The drawn glyphs reach 1-2 px past that measured width, so a right-aligned value loses a pixel column of its
+	// first letter: info card "_egendary" (Quality Colors' coloured Quality label) and "Quick reload, oversized"
+	// with a cut "Q" (plain text, Traits row), 2026-12-01. Measuring is not the gap: the stripped and Unity
+	// rich-text CalcSize both gave 68 px for "Legendary". With word wrap off, Theme.Label gets 4 px more draw room
+	// on the side the text grows into (left for right-aligned text, both sides for centred text). Layout,
+	// truncation and the text position are unchanged; word-wrapped labels are untouched.
+	static class UirLabelDrawRoom
 	{
-		static readonly Regex WholeSpan = new("^<color=#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})>([^<]*)</color>$", RegexOptions.Compiled);
-		static bool logged;
+		const float Room = 4f;
 
 		internal static void Init(Harmony harmony)
 		{
-			if (Harmony3StrictCompatMod.Target("UIRethemed.Core.CoreWidgets:Line", args: [typeof(Rect), typeof(string), typeof(Color), typeof(GameFont), typeof(TextAnchor)]) is { } line)
-				harmony.Patch(line, prefix: new HarmonyMethod(typeof(UirLineColourSpan), nameof(Plain)));
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Core.Theme:Label", args: [typeof(Rect), typeof(string), typeof(TextAnchor), typeof(Color), typeof(GameFont)]) is { } label)
+				harmony.Patch(label, prefix: new HarmonyMethod(typeof(UirLabelDrawRoom), nameof(Widen)));
 		}
 
-		static void Plain(ref string text, ref Color color, GameFont font)
+		static void Widen(ref Rect rect, TextAnchor anchor)
 		{
-			if (text == null || text.Length < 23 || text[0] != '<' || Event.current.type != EventType.Repaint) return;
-			var m = WholeSpan.Match(text);
-			if (!m.Success) return;
-			if (!logged)
+			if (Text.WordWrap) return;
+			switch ((int)anchor % 3)
 			{
-				logged = true;
-				var oldFont = Text.Font;
-				Text.Font = font;
-				var style = new GUIStyle(Text.CurFontStyle) { wordWrap = false, richText = true };
-				Log.Message($"[Harmony3StrictCompat] UIR colour span \"{m.Groups[2].Value}\": Text.CalcSize {Text.CalcSize(text).x:0.##} px, "
-					+ $"rich-text style.CalcSize {style.CalcSize(new GUIContent(text)).x:0.##} px (drawn plain from now on)");
-				Text.Font = oldFont;
+				case 0: rect.xMax += Room; break;
+				case 2: rect.xMin -= Room; break;
+				default: rect.xMin -= Room / 2f; rect.xMax += Room / 2f; break;
 			}
-			string hex = m.Groups[1].Value;
-			uint rgba = Convert.ToUInt32(hex, 16);
-			if (hex.Length == 6) rgba = (rgba << 8) | 0xFF;
-			color = new Color((rgba >> 24) / 255f, ((rgba >> 16) & 0xFF) / 255f, ((rgba >> 8) & 0xFF) / 255f, color.a);
-			text = m.Groups[2].Value;
 		}
 	}
 

@@ -1069,6 +1069,7 @@ namespace Harmony3StrictCompat
 			MineralScannerOff.Init(harmony);
 			SkyfallerKeepsUnplacedShuttle.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
+			MinifiedContentsIdle.Init(harmony);
 		}
 
 		// ---- UI Rethemed - Architect + Vanilla Plants Expanded: Tilled soil among the orders ----
@@ -5358,6 +5359,7 @@ namespace Harmony3StrictCompat
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
+			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
@@ -11048,6 +11050,26 @@ namespace Harmony3StrictCompat
 				default: rect.xMin -= Room / 2f; rect.xMax += Room / 2f; break;
 			}
 		}
+	}
+
+	// Vanilla 1.7: Thing.DoTick ticks the contents of every thing that holds others (ThingOwner.DoTick), and
+	// MinifiedThing (an uninstalled building's box) is such a holder. So a boxed building keeps ticking. Its comps
+	// still remember the power and fuel it had when it was uninstalled, and CompHeatPusher pushes heat at PositionHeld
+	// (the box's cell). Seen 2026-12-01: a storage room held at 32-36 C against a full-power AC by a boxed R.T.G.
+	// (Fortification Industrial - Nuclear Dawn, 30 heat/s, no cap) and boxed portable chemfuel generators (VFE Power,
+	// 6 heat/s); found with a temporary probe on RoomTempTracker.Temperature.
+	// Prefix on ThingOwner.DoTick: a box's container does not tick its contents (no heat, no fuel burn, no other comp
+	// work). A postfix on ThingOwnerUtility.ContentsSuspended did nothing in game: that 43-byte method is inlined
+	// into Thing.DoTick.
+	static class MinifiedContentsIdle
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Verse.ThingOwner:DoTick") is not { } doTick) return;
+			harmony.Patch(doTick, prefix: new HarmonyMethod(typeof(MinifiedContentsIdle), nameof(NotInBox)));
+		}
+
+		static bool NotInBox(ThingOwner __instance) => __instance.Owner is not MinifiedThing;
 	}
 
 	// Vanilla Skyfaller.SpawnThings places each thing it carries with GenPlace Near: within about 13 cells, under

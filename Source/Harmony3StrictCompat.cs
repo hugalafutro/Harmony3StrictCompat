@@ -11033,7 +11033,8 @@ namespace Harmony3StrictCompat
 	// does not test everything CanSpawnAt does, so a shuttle can pass both and still find no spot on impact. The
 	// shuttle then vanishes with every passenger and all cargo, without any log line (2026-12-01: TTSS cargo
 	// shuttle, two colonists lost on a gravship map). This postfix rescues a building or pawn that is still in the
-	// skyfaller: it spawns it on a spot that passes both checks, first within 40 cells, then anywhere on the map.
+	// skyfaller: it spawns it on the nearest spot (within 40 cells, then anywhere on the map) that passes CanSpawnAt and the
+	// landing-check cell rules, ignoring the skyfaller itself, which is still spawned on the impact cells.
 	// A shuttle spawned anywhere ends ShipJob_Arrive normally, and its unload job drops the passengers. With no
 	// spot at all, it drops the building's transporter contents at the impact cell; only the building is lost. Every
 	// rescue logs a warning naming the CanSpawnAt and landing-check result at the impact cell.
@@ -11057,10 +11058,42 @@ namespace Harmony3StrictCompat
 				if (thing is not Building && thing is not Pawn) continue;
 				Rot4 rot = thing.Rotation;
 				ThingDef def = thing.def;
-				string why = $"CanSpawnAt {GenSpawn.CanSpawnAt(def, at, map, rot)}, landing check \"{RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere(at, map, def, rot).Reason ?? "accepted"}\"";
-				bool Fits(IntVec3 c) => GenSpawn.CanSpawnAt(def, c, map, rot, canWipeEdifices: false)
-					&& (thing is Pawn || RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere(c, map, def, rot).Accepted);
-				if (CellFinder.TryFindRandomCellNear(at, map, 40, Fits, out IntVec3 cell) || CellFinder.TryFindRandomCell(map, Fits, out cell))
+				// The landing skyfaller is still spawned here, so ShuttleCanLandHere would refuse every cell under it
+				// ("Blocked by"). Its per-cell rules are repeated with the skyfaller itself ignored.
+				bool CellOk(IntVec3 c)
+				{
+					if (!c.InBounds(map) || c.Fogged(map) || !c.Walkable(map)) return false;
+					RoofDef roof = c.GetRoof(map);
+					if (roof != null && (roof.isNatural || roof.isThickRoof)) return false;
+					foreach (Thing t in c.GetThingList(map))
+						if (t != __instance && (t is IActiveTransporter || t is Skyfaller || (t.def.category == ThingCategory.Building && !t.def.building.isPowerConduit) || (t.def.plant?.IsTree ?? false)))
+							return false;
+					return true;
+				}
+				bool Fits(IntVec3 c)
+				{
+					if (!GenSpawn.CanSpawnAt(def, c, map, rot, canWipeEdifices: false)) return false;
+					if (thing is Pawn) return true;
+					foreach (IntVec3 o in GenAdj.OccupiedRect(c, rot, def.size)) if (!CellOk(o)) return false;
+					return !def.hasInteractionCell || CellOk(ThingUtility.InteractionCellWhenAt(def, c, rot, map));
+				}
+				var bad = new List<string>();
+				if (!def.CanSpawnAt(at, rot, map)) bad.Add("def.CanSpawnAt");
+				if (!at.Walkable(map)) bad.Add("centre not walkable");
+				if (at.GetThingList(map).Any(t => t != __instance && GenSpawn.SpawningWipes(def, t.def, ignoreDestroyable: true) && !t.def.destroyable)) bad.Add("indestructible thing at centre");
+				if (def.category == ThingCategory.Building && !GenConstruct.CanBuildOnTerrain(def, at, map, rot)) bad.Add("terrain");
+				if (def.HasSingleOrMultipleInteractionCells && !GenConstruct.InteractionCellStandable(def, at, rot, map)) bad.Add("interaction cell not standable");
+				if (!GenConstruct.NotBlockingAnyInteractionCells(def, at, rot, map)) bad.Add("blocks another building's interaction cell");
+				foreach (IntVec3 o in GenAdj.OccupiedRect(at, rot, def.size)) if (!o.InBounds(map)) { bad.Add("footprint out of bounds"); break; }
+				string why = "CanSpawnAt fails on: " + (bad.Count == 0 ? "nothing at centre (failed on every cell within 13 cells)" : string.Join(", ", bad));
+				IntVec3 cell = IntVec3.Invalid;
+				int radial = GenRadial.NumCellsInRadius(40f);
+				for (int k = 0; k < radial; k++)
+				{
+					IntVec3 c = at + GenRadial.RadialPattern[k];
+					if (c.InBounds(map) && Fits(c)) { cell = c; break; }
+				}
+				if (cell.IsValid || CellFinder.TryFindRandomCell(map, Fits, out cell))
 				{
 					inner.Remove(thing);
 					GenSpawn.Spawn(thing, cell, map, rot);

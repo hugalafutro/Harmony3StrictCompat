@@ -28,7 +28,6 @@
 - Better Workbench Management: its bill options no longer overlap the "Use global style" dropdown (vanilla classic mode or Style Change Anytime).
 - Better Workbench Management (personal tweak): previous/next bill arrows drawn 7 px higher, clear of the ingredient filter.
 - Biosculpter Pod and Neural Supercharger Resize + Vanilla Textures Expanded: a resized biosculpter pod shows its resized icon (not VTE's squeezed 3x2 one) on blueprints and the architect button.
-- Busywork + LTO Colony Groups: "Upper" job icons show on Colony Groups portraits (Busywork only hooked the vanilla colonist bar).
 - Catalog Tab + UI Rethemed: the "C" catalog button sits with the other header buttons in the themed inspect pane and info card, and its click works on the info card.
 - Character Development: the "live in a new settlement" want is fulfilled for the pawns who settle (gravship crew, the settling caravan), not for pawns left on other maps.
 - Sensible Bed Ownership: OwnedBed answers cached per pawn until bed ownership changes (was rescanning every bed hundreds of thousands of times a minute); spot-checked against SBO; also used by the parallel render threads, and SBO's bed list scan is locked (sleeping animals in animal beds halved FPS, render jobs threw "Collection was modified").
@@ -78,12 +77,12 @@
 - Dubs Apparel Tweaks + VFE Pirates: hidden apparel layers no longer hide warcasket armor, shoulders or helmet.
 - VFE Pirates: pawns in a Brute warcasket can beat out fires again instead of standing next to them.
 - Childhood Backstories + Altered Carbon 2: gestated sleeves no longer get a childhood backstory (and its skills) when they reach 13 in the vat.
-- Colony Manager Redux + MSS Tweaks and Fun: loading a save no longer counts as researching a tech, so it stops granting a free reformation point.
+- Colony Manager Redux: loading a save no longer re-finishes its starting research (each re-finish sent a research-completed signal).
 - Flourish + Muzzle Flash: no double flash; guns with Muzzle Flash art use it, every other gun uses Flourish's flash.
 - Leo - Events + Biomes! Caverns: the mineral seams cave gets a random Caverns biome.
 - Vanilla Expanded pipe networks: nothing is hauled onto taps (they hold only their own output, up to their max), and a drain whose tanks are full hands its items to ordinary storage.
 - VFE Farming: scarecrows no longer error on animals held inside buildings or containers.
-- Colony Groups and rituals: no more duplicate load ID errors when loading a save.
+- Rituals: no more duplicate load ID errors when loading a save.
 - UI Rethemed - Notifications (visual tweak): the top-left messages are drawn as rows in its bottom-right, middle-right or top-right notification stack, live 30 s, a hovered one stays and shows UI Rethemed's hover card, under a folding "Messages" heading.
 - UI Rethemed - Notifications + Satellite Minimap (personal tweak): the top-right notification column starts below the minimap instead of under it.
 - UI Rethemed - Notifications + Alpha Biomes (personal tweak): on the world map the top-right notification column starts below the "Features in this tile:" panel instead of under it.
@@ -112,11 +111,6 @@
 - Vanilla Races Expanded - Sanguophage: animalfeeders (strigoi) drink animal hemogen packs on their own, like regular packs, when no prisoner or regular pack is available.
 - Hospitality: Vending machines (personal tweak): the powered vending machine draws 100 W and keeps stored items frozen while powered.
 - Mod Settings Framework (VEF): slider settings reach every def their xpath matches, not just the first (ReBuild's grate speed slider now covers the sterile grate tile).
-- MSS Tweaks and Fun: haunt portraits no longer saved upside down on 1.7/Vulkan.
-- MSS Tweaks and Fun (Pondering Orb): its hologram no longer drains neural superchargers or sulks about wanting a supercharge or a body modification it can never get, and others do not think less of it for having no prosthetic.
-- MSS Tweaks and Fun: the AI core haul work giver no longer asks every colony building for an AI core on a map that has none.
-- MSS Tweaks and Fun: VFE Pirates Buckoneer culture patch remapped to the VFEP_Mercenaries faction.
-- MSS Tweaks and Fun: new Patreons factions (work site owners) get their own names instead of a second "The Patreons".
 - Hospitality: Casino: tables given Casino's vending comp by LocalTweaks (tongo, billiards) charge visitors once per game.
 - Hospitality: Casino: the inspect pane shows the pricing setting and the silver charged per game.
 - Hospitality: Casino, Vending Machines: the "withdraw earnings" work givers list vending machines without filtering every colony building.
@@ -193,7 +187,7 @@
 - VFE Factory: an end-of-line splitter no longer stops the line when the cell it faces holds a building (lamp); it picks a side output first.
 - VFE Factory + Kanban Stockpile: a conveyor fills the hopper or storage it ends at only up to that storage's Kanban max stack size.
 - VFE Factory + EPrime's Readouts: the readout also counts what rides on conveyors.
-- Vanilla colonist bar + LTO Colony Groups (personal tweak): no grey frame behind colonist-bar groups.
+- Vanilla colonist bar (personal tweak): no grey frame behind colonist-bar groups.
 - Vanilla Plants Expanded - Mushrooms + Biomes! Caverns (personal tweak): redcap, zapcap, foampuffer, toxpuff, lullabloom, glowcap and thermoregulus can be planted in fungiponics basins too.
 - WOWGAG's Performance Patch: its turret/pawn target reuse no longer asks the runtime for the validator's method on every search (about half of all turret tick time); a small table gives the same answer.
 - Alpha Books: ruined and burned books show in the reading policy dialog again, so a policy can allow them and colonists read them for recreation (Alpha Books hid them together with its single-use books).
@@ -210,6 +204,8 @@
 - Pawn generation (seen with Real Faction Guest): babies are generated without apparel, inventory or weapon.
 - Quest sites (seen with Alpha Books ruined library): no longer placed on a Vanilla Landmarks Expanded volcano tile, where the site burned inside the lava.
 - Vanilla Expanded Framework: auto-casting pawns no longer retry an ability every tick on a target it cannot affect (stream of "X is mentally broken." messages with the reject sound).
+- Vanilla Expanded Framework heavy weapons: no "tried to drop ... at invalid cell" errors when a world pawn is redressed for a raid.
+- Vanilla Traits Expanded: no Snob art-viewing error after the viewing job ends.
 - Hospitality: lordless friendly pawns only become guests on a player home map, not on quest sites or in the Anomaly labyrinth.
 - Vanilla Races Expanded - Hussars: a psycast-caused mental state blocked by the Dutiful gene is no longer replayed at undraft with the full default duration.
 - Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.

@@ -344,9 +344,6 @@ namespace Harmony3StrictCompat
 			if (svPrefix != null && svStayTimer != null)
 				harmony.Patch(svPrefix, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SvOnlyStayTimer)),
 					finalizer: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SvAskDone)));
-			var mssSave = Target("MSSFP.Utils.PawnGraphicUtils+<>c__DisplayClass4_0:<SaveTextureToFile>b__0");
-			if (mssSave != null)
-				harmony.Patch(mssSave, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(MssFlipHauntPng)));
 			var cfuLabel = Target("Caveworld_Flora_Unleashed.FruitingBody:get_LabelMouseover");
 			if (cfuLabel != null)
 				harmony.Patch(cfuLabel, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CfuGrowthInLabel)));
@@ -393,13 +390,6 @@ namespace Harmony3StrictCompat
 				harmony.Patch(lcBwm, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(LcBwmCountAway)));
 			if (bwmFilters != null && lcCountAway != null)
 				CountAwayNotForPerTag.Init(harmony, bwmFilters);
-			var bwUpper = Target("Busywork.Patch_ColonistBarColonistDrawer_DrawColonist:Postfix");
-			var ltoDraw = Target("TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawColonist");
-			if (bwUpper != null && ltoDraw != null)
-			{
-				bwUpperMark = (Action<ColonistBarColonistDrawer, Rect, Pawn>)bwUpper.CreateDelegate(typeof(Action<ColonistBarColonistDrawer, Rect, Pawn>));
-				harmony.Patch(ltoDraw, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(LtoBusyworkUpperMark)));
-			}
 			// Vanilla bug, found through Modern Needs Tab; its prefix is fingerprinted so an MNT update gets re-checked.
 			Target("ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix");
 			harmony.Patch(AccessTools.PropertyGetter(typeof(MinifiedThing), nameof(MinifiedThing.LabelNoCount)),
@@ -809,11 +799,10 @@ namespace Harmony3StrictCompat
 				eprBeltType = eprBelt;
 				harmony.Patch(eprAccumulate, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(EprCountBeltStock)));
 			}
-			// Personal tweak: no grey group frame behind colonist-bar groups. Vanilla and LTO Colony Groups draw one per
-			// group as soon as a second group exists (e.g. a caravan leaves). Only the drawing is skipped; frame clicks stay.
-			foreach (var groupFrame in new[] { Target("RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"), Target("TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawGroupFrame") })
-				if (groupFrame != null)
-					harmony.Patch(groupFrame, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SkipOriginal)));
+			// Personal tweak: no grey group frame behind colonist-bar groups. Vanilla draws one per group as soon as a
+			// second group exists (e.g. a caravan leaves). Only the drawing is skipped; frame clicks stay.
+			if (Target("RimWorld.ColonistBarColonistDrawer:DrawGroupFrame") is { } groupFrame)
+				harmony.Patch(groupFrame, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SkipOriginal)));
 			if (Target("Impact.ArmorDeflection:Prefix") is { } impactArmor)
 				harmony.Patch(impactArmor, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ImpactBreachNaturalArmor)));
 			if (Target("ColonyManagerRedux.Manager:FinalizeInit") is { } cmrInit)
@@ -845,9 +834,6 @@ namespace Harmony3StrictCompat
 				harmony.Patch(sdGetDesignation, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdVeinDesignation)));
 			harmony.Patch(AccessTools.Method(typeof(WildAnimalSpawner), "CommonalityOfAnimalNow"),
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(PocketMapAnimalCommonality)));
-			tgTaskForce = Harmony3StrictCompatMod.FieldByName("TacticalGroups.ColonistGroup:isTaskForce");
-			if (tgTaskForce != null && Target("TacticalGroups.ColonistGroup:GetUniqueLoadID") is { } tgLoadId)
-				harmony.Patch(tgLoadId, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(TgTaskForceLoadId)));
 			harmony.Patch(AccessTools.Method(typeof(Precept_Ritual), nameof(Precept_Ritual.ExposeData)),
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RitualSaveCompletedOnce)));
 			var uirRowDraw = Target("UIRethemed.Notifications.StatusRow:Draw");
@@ -1051,7 +1037,6 @@ namespace Harmony3StrictCompat
 			NoSampleOnEndedSustainer.Init(harmony);
 			NoZeroSeverityDamageHediffs.Init(harmony);
 			AcNoBirthInSleeveCasket.Init(harmony);
-			MssHoloNoBodyNeeds.Init(harmony);
 			IpCanUseStyleNoLists.Init(harmony);
 			CatalogButtonsInUir.Init(harmony);
 			NewSettlementWantForSettlers.Init(harmony);
@@ -1070,6 +1055,8 @@ namespace Harmony3StrictCompat
 			SkyfallerKeepsUnplacedShuttle.Init(harmony);
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 			MinifiedContentsIdle.Init(harmony);
+			VefHeavyWeaponUnspawnedDrop.Init(harmony);
+			VteSnobArtEndedJob.Init(harmony);
 		}
 
 		// ---- UI Rethemed - Architect + Vanilla Plants Expanded: Tilled soil among the orders ----
@@ -2020,17 +2007,6 @@ namespace Harmony3StrictCompat
 		{
 			if (__result == null && def == DesignationDefOf.Mine && DesignationDefOf.MineVein != null && b != null && map != null)
 				__result = map.designationManager.DesignationAt(b.Position, DesignationDefOf.MineVein);
-		}
-
-		// Colony Groups: the load ID is type name + groupID, but colony groups and task forces number separately (a
-		// task force for a second map, e.g. Leo's cave, is "1" next to "Colony 1"), so loading logged "An item with the
-		// same key has already been added. Key: TacticalGroups.ColonyGroup1". Nothing saves references to these groups,
-		// so giving task forces their own ID changes no saved data.
-		static FieldInfo tgTaskForce;
-		static void TgTaskForceLoadId(object __instance, ref string __result)
-		{
-			if ((bool)tgTaskForce.GetValue(__instance))
-				__result += "_TaskForce";
 		}
 
 		// A ritual's finished obligation can land in completedObligations twice (seen with VFE Tribals' advance-to-spacer
@@ -3993,16 +3969,6 @@ namespace Harmony3StrictCompat
 			if (t is Pawn pawn) pawn.despawnedTick = Find.TickManager.TicksGame;
 		}
 
-		// ---- Busywork "Upper" job icon on LTO Colony Groups portraits -------------------------------------------
-		// In Upper mode Busywork stops feeding its job icon to Useful Marks (so "Useful Marks in Colony Groups" has
-		// nothing to draw) and draws it itself: over the pawn's head on the map, and in the portrait's top-left corner
-		// via a postfix on vanilla ColonistBarColonistDrawer.DrawColonist. LTO Colony Groups replaces the colonist
-		// bar with its own drawer, so that postfix never runs. Run Busywork's own postfix from LTO's DrawColonist; it
-		// never touches its drawer argument, so null is fine, and the Upper-mode check, position and colours stay its own.
-		static Action<ColonistBarColonistDrawer, Rect, Pawn> bwUpperMark;
-
-		static void LtoBusyworkUpperMark(Rect rect, Pawn colonist) => bwUpperMark(null, rect, colonist);
-
 		// ---- TD Enhancement Pack skill gain arrows on the UI Rethemed colonist card ------------------------------
 		// Personal tweak: TD only transpiles the arrow into vanilla SkillUI.DrawSkill, which the card does not use. Its
 		// recording in SkillRecord.Learn runs regardless, so call TD's drawer for each card row. It draws at
@@ -4504,43 +4470,6 @@ namespace Harmony3StrictCompat
 			___cachedLabelMouseover = __result;
 		}
 
-		// ---- MSS Tweaks and Fun: haunt portraits saved upside down ---------------------------------------
-		// PawnGraphicUtils.SaveTextureToFile snapshots a pawn portrait for its haunt ghost: Blit to a temporary RT,
-		// AsyncGPUReadback, EncodeArrayToPNG into Config/Haunts/<guid>.png. On 1.7 (Vulkan) the readback rows come
-		// back top-down while EncodeArrayToPNG expects bottom-up, so every new haunt PNG is stored and drawn
-		// upside down (verified 2026-11-02 on both files). Swap the encode call for one that flips the rows first.
-		static readonly MethodInfo EncodePng = AccessTools.Method(typeof(ImageConversion), nameof(ImageConversion.EncodeArrayToPNG),
-			[typeof(Array), typeof(UnityEngine.Experimental.Rendering.GraphicsFormat), typeof(uint), typeof(uint), typeof(uint)]);
-		static IEnumerable<CodeInstruction> MssFlipHauntPng(IEnumerable<CodeInstruction> instructions)
-		{
-			int swapped = 0;
-			foreach (var ins in instructions)
-			{
-				if (ins.Calls(EncodePng))
-				{
-					swapped++;
-					yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Harmony3StrictCompatMod), nameof(EncodeFlippedPng)))
-						.WithLabels(ins.labels).WithBlocks(ins.blocks);
-				}
-				else yield return ins;
-			}
-			if (swapped != 1)
-				Log.Error($"[Harmony3StrictCompat] MSS haunt PNG flip: expected 1 EncodeArrayToPNG call, found {swapped}");
-		}
-
-		static byte[] EncodeFlippedPng(Array data, UnityEngine.Experimental.Rendering.GraphicsFormat format, uint width, uint height, uint rowBytes)
-		{
-			if (data is byte[] bytes && height > 1 && bytes.Length % height == 0)
-			{
-				int row = bytes.Length / (int)height;
-				var flipped = new byte[bytes.Length];
-				for (int y = 0; y < height; y++)
-					Buffer.BlockCopy(bytes, y * row, flipped, ((int)height - 1 - y) * row, row);
-				data = flipped;
-			}
-			return ImageConversion.EncodeArrayToPNG(data, format, width, height, rowBytes);
-		}
-
 		// ---- Hospitality: visitors in warcaskets re-geared on arrival ---------------------------------------
 		// SpawnGroupUtility.GenerateNewGearFor runs PawnGenerator.RedressPawn on every visitor, which destroys all worn
 		// apparel and rolls a fresh set from the pawn kind. For a warcasket kind that yields casket pieces plus whatever
@@ -5038,7 +4967,6 @@ namespace Harmony3StrictCompat
 			["HospitalityCasino.JobGiver_PlaySlotMachines:TryGiveJob"] = 0x886CDC4608E3C02D,                 // Casino 1.7, 2026-11-05
 			["HospitalityCasino.VendingMachineJobHelper:InsertCoin"] = 0xDD3ACDA377763174,                   // Casino 1.7, 2026-11-06
 			["HospitalityCasino.CompVendingMachine:CompInspectStringExtra"] = 0x4C16897C23044EC3,            // Casino 1.7, 2026-11-06
-			["MSSFP.Utils.PawnGraphicUtils+<>c__DisplayClass4_0:<SaveTextureToFile>b__0"] = 0x74BB94091AE6DBE4,  // MSS Tweaks and Fun 1.7, DLL of 2026-12-01 23:46
 			["Caveworld_Flora_Unleashed.FruitingBody:get_LabelMouseover"] = 0xB098C8B9BC3CE626,                 // Biomes! Caverns 1.7, 2026-10-20
 			["Caveworld_Flora_Unleashed.GenCaveFungusReproduction:TryGrowMycelium"] = 0x614612774F447421,         // Biomes! Caverns 1.7, 2026-10-20
 			["ilyvion.LoadingProgress.StartupImpact.ModInfoList:GetModInfoFor"] = 0x357F68C7E142FD4F,          // Loading Progress 1.7, 2026-10-21
@@ -5053,7 +4981,6 @@ namespace Harmony3StrictCompat
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01
 			["ModSettingsFramework.PatchOperationSliderFloat:ApplyWorker"] = 0x7D3F07C2C28B20A5,              // VEF 1.7 0ModSettingsFramework.dll, 2026-10-13
 			["ModSettingsFramework.PatchOperationSliderInt:ApplyWorker"] = 0x03DFA38BA62A830B,
-			["Busywork.Patch_ColonistBarColonistDrawer_DrawColonist:Postfix"] = 0x8671BDCBF4F254FC,          // Busywork 1.7, 2026-11-05
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
@@ -5061,7 +4988,6 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
-			["TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawColonist"] = 0x092B4F83C851CE01,     // LTO Colony Groups 1.6 build, 2026-11-05
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
 			["CommonSense.ThingMaker_MakeThing_CommonSensePatch:Postfix"] = 0xE351865A0EF38D39,             // Common Sense 1.6 build, 2026-11-05
 			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0x3736DE64D224E604,
@@ -5184,7 +5110,6 @@ namespace Harmony3StrictCompat
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:DetermineGraphic"] = 0x2F791A57EA0AD116, // VFE Factory 1.7, DLL of 2026-11-18 17:23
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x471514D91FC8D405,      // VFE Factory 1.7, DLL of 2026-11-18 17:23
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x0F86568EE0FEED33,                           // game 1.7.5014, 2026-11-21 (no group frame)
-			["TacticalGroups.TacticalGroups_ColonistBarColonistDrawer:DrawGroupFrame"] = 0x96ECDD94A5927A8F,      // LTO Colony Groups 1.6 build, 2026-11-21 (no group frame)
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:SelectNextOutput"] = 0x7647CECB91A642A7, // VFE Factory 1.7, DLL of 2026-11-18 17:23
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToStorage"] = 0x1FC90CACFD97663A, // VFE Factory 1.7, DLL of 2026-11-18 17:23 (Kanban max stack)
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:GetDumpCapability"] = 0xC18ADDF4A0F62508,
@@ -5197,7 +5122,6 @@ namespace Harmony3StrictCompat
 			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0xB00D151019996E8F,                           // EPrime's Readouts 1.7 DLLs, 2026-11-29 (belt stock; first 2026-11-21)
 			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
 			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x09D80ABDB9276A61,                               // Flourish - Combat Animations 2.1.5
-			["TacticalGroups.ColonistGroup:GetUniqueLoadID"] = 0x5F30AAACFB7C28AE,                      // Colony Groups 1.6 build
 			["SmartDeconstruct.SmartDeconstructMod:getDesignation"] = 0x53C1CCCAD3316AC2,               // Smart Deconstruct 1.7
 			["UIRethemed.Notifications.StatusRow:Draw"] = 0x359EFD8A8A62F930,                               // UI Rethemed - Notifications 1.7, 2026-11-17 12:21 (hover card and motion now in Core)
 			["UIRethemed.Notifications.StatusRow:WidthFor"] = 0x1D202367370CFEFE,
@@ -5278,7 +5202,6 @@ namespace Harmony3StrictCompat
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x9679A218365EE252,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0x43500D655759A688,
 			["Verse.Reachability:CanReach"] = 0x6E460F1A7B64CB54,
-			["MSSFP.AICore.WorkGiver_HaulToAICore:ShouldSkip"] = 0xDF6DA53B700B9A53,                 // MSS Tweaks and Fun 1.7 DLL of 2026-12-01 23:46 (work givers walking every building)
 			["HospitalityCasino.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xDBFC4DAEA453A8BB, // Hospitality: Casino 1.7, 2026-11-22
 			["VendingMachines.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xE1112F0CE73AFE00,   // Vending Machines 1.7, 2026-11-22
 			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xACF6A53DD19EF74E,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
@@ -5304,10 +5227,6 @@ namespace Harmony3StrictCompat
 			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0x1F363A7C98C45E8E,
 			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0x03587DCA01359F43,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
-			["RimWorld.CompNeuralSupercharger:CanAutoUse"] = 0x12EC01BA660D13A3,                       // game 1.7.5014, 2026-11-20 (MSS hologram: no supercharger, no body-need thoughts)
-			["RimWorld.ThoughtWorker_NeedNeuralSupercharge:ShouldHaveThought"] = 0x5F4BFB3BFE95D4D6,
-			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic:ShouldHaveThought"] = 0xD19EFA193CD20C0A,
-			["RimWorld.ThoughtWorker_Precept_HasNoProsthetic_Social:ShouldHaveThought"] = 0x0E003D7A22AE386B,
 			["RimWorld.StunHandler:Notify_DamageApplied"] = 0x0A200D625B82BD2E,                        // game 1.7.5014, 2026-11-20 ("Adapted" text once a second)
 			["Verse.Pawn_HealthTracker:PostApplyDamage"] = 0x3A723C20A71BCD47,                        // game 1.7.5014, 2026-11-21 (no zero-severity damage hediffs)
 			["Verse.Sound.SubSustainer:StartSample"] = 0x18CE2E57284ECF84,                             // game 1.7, 2026-11-24 (no sample on an ended sustainer)
@@ -5360,6 +5279,8 @@ namespace Harmony3StrictCompat
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
+			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0x1997625CC624E89E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
+			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
@@ -5927,26 +5848,11 @@ namespace Harmony3StrictCompat
 		static int xpathFixCount;
 		static readonly AccessTools.FieldRef<PatchOperationPathed, string> xpathRef =
 			AccessTools.FieldRefAccess<PatchOperationPathed, string>("xpath");
-		// ---- Exact xpath typos ----------------------------------------------------------------------------
-		//  - MSS Tweaks and Fun (3379574408) VFE Pirates compat, MSSFP_SuperiorBuckoneerCulture.xml: meant to swap
-		//    the VFEP_Mercenaries faction's Kriminul culture for MSS_BuckoneerCulture, but wrote the faction name as a
-		//    child node of VFEP_Junkers, so the required replace fails with a red error.
-		static readonly Dictionary<string, string> XpathTypos = new()
-		{
-			["Defs/FactionDef[defName=\"VFEP_Junkers\"]/VFEP_Mercenaries/li[text()=\"Kriminul\"]"] =
-				"Defs/FactionDef[defName=\"VFEP_Mercenaries\"]/allowedCultures/li[text()=\"Kriminul\"]",
-		};
 		static void FixXpathPrefix(PatchOperation __instance)
 		{
 			if (__instance is not PatchOperationPathed pathed) return;
 			ref var xpath = ref xpathRef(pathed);
 			if (xpath == null) return;
-			if (XpathTypos.TryGetValue(xpath.Trim(), out var fixedXpath))
-			{
-				Log.Message($"[Harmony3StrictCompat] fixed xpath typo: {fixedXpath}");
-				xpath = fixedXpath;
-				return;
-			}
 			var trimmed = xpath.TrimStart('/', ' ', '\t', '\r', '\n');
 			if (!trimmed.StartsWith(BrokenXpathPrefix, StringComparison.Ordinal)) return;
 			xpath = FixedXpathPrefix + trimmed.Substring(BrokenXpathPrefix.Length);
@@ -8731,18 +8637,15 @@ namespace Harmony3StrictCompat
 		}
 	}
 
-	// ---- Three mod work givers that walk every colony building on each turn ------------------------------------
+	// ---- Two mod work givers that walk every colony building on each turn --------------------------------------
 	// Reach probe 2026-11-22: about 1 ms per turn each, without a single reachability call, together a tenth of
 	// all work search time.
-	// MSS Tweaks and Fun, WorkGiver_HaulToAICore.ShouldSkip: asks every colony building for its AI core comp,
-	// also on a map without any AI core. Prefix: when no thing of a def that carries that comp is on the map,
-	// the answer is "skip", which is what the walk would find; otherwise the original runs.
 	// Hospitality: Casino and Vending Machines, VendingMachineJobHelper.GetActiveVendingMachines (same code in
 	// both): filters every colony building through IsVendingMachine. Prefix: only the player's things of defs
 	// that carry the mod's vending comp go through the mod's own IsVendingMachine. Same machines; the list is
 	// ordered by def instead of by building order, which only decides between two machines at exactly the same
 	// distance from the pawn.
-	// Both rest on comps coming from the def's comp list, as these mods' comps do.
+	// It rests on comps coming from the def's comp list, as these mods' comps do.
 	static class ModWorkGiverScans
 	{
 		sealed class Vending
@@ -8753,19 +8656,12 @@ namespace Harmony3StrictCompat
 
 		static readonly Dictionary<Type, ThingDef[]> defsWithComp = new();
 		static readonly Dictionary<Type, Vending> vending = new();
-		static Type coreComp;
-		static int coreCalls, coreSkips, listCalls, listCandidates;
-		static bool coreReported, listReported;
+		static int listCalls, listCandidates;
+		static bool listReported;
 
 		internal static void Init(Harmony harmony)
 		{
 			var me = typeof(ModWorkGiverScans);
-			if (Harmony3StrictCompatMod.Target("MSSFP.AICore.WorkGiver_HaulToAICore:ShouldSkip") is { } skip)
-			{
-				coreComp = AccessTools.TypeByName("MSSFP.Comps.CompTrueAICore");
-				if (coreComp != null) harmony.Patch(skip, prefix: new HarmonyMethod(me, nameof(NoCoreOnMap)));
-				else Log.Error("[Harmony3StrictCompat] MSSFP.Comps.CompTrueAICore no longer exists: its mod updated, remove or redo this fix");
-			}
 			foreach (var mod in new[] { "HospitalityCasino", "VendingMachines" })
 			{
 				if (Harmony3StrictCompatMod.Target($"{mod}.VendingMachineJobHelper:GetActiveVendingMachines") is not { } list) continue;
@@ -8791,24 +8687,6 @@ namespace Harmony3StrictCompat
 						.Where(d => d.comps != null && d.comps.Any(c => c.compClass != null && compClass.IsAssignableFrom(c.compClass))).ToArray();
 				return defs;
 			}
-		}
-
-		static bool NoCoreOnMap(Pawn pawn, ref bool __result)
-		{
-			var lister = pawn.Map.listerThings;
-			bool any = false;
-			foreach (var def in DefsWith(coreComp))
-				if (lister.ThingsOfDef(def).Count > 0) { any = true; break; }
-			coreCalls++;
-			if (!any) coreSkips++;
-			if (!coreReported && coreCalls >= 300)
-			{
-				coreReported = true;
-				Log.Message($"[Harmony3StrictCompat] AI core haul check: {coreSkips} of {coreCalls} turns answered without walking the colony's buildings (no AI core on the map)");
-			}
-			if (any) return true;
-			__result = true;
-			return false;
 		}
 
 		static bool ActiveMachines(Map map, ref List<Building> __result, MethodBase __originalMethod)
@@ -9532,48 +9410,6 @@ namespace Harmony3StrictCompat
 		static void NotACasket(Building_Bed bed, ref bool __result)
 		{
 			if (__result && casket.IsInstanceOfType(bed)) __result = false;
-		}
-	}
-
-	// ---- MSS Flavour Pack: the Pondering Orb's hologram and things only a body can do --------------------------
-	// The orb's hologram is a player-faction pawn with the colony's ideoligion. With the transhumanist meme it
-	// gets "wants neural supercharge" and "wants a body modification" like any believer, but MSS filters the
-	// hediffs a hologram can receive and no operation can be done on it. So it ran to the neural superchargers
-	// over and over, emptied each charge for nothing (the supercharge hediff never sticks) and kept both mood
-	// penalties for good. A hologram now never qualifies for supercharger auto-use and never gets those two
-	// thoughts, and other believers do not hold its lack of a prosthetic against it. MSSFPHoloUtil.IsHolo is the mod's own test (a pawn with a live holo projector).
-	static class MssHoloNoBodyNeeds
-	{
-		static Func<Pawn, bool> isHolo;
-
-		internal static void Init(Harmony harmony)
-		{
-			var holo = AccessTools.Method("MSSFP.Holo.MSSFPHoloUtil:IsHolo");
-			if (holo == null) return;
-			isHolo = (Func<Pawn, bool>)holo.CreateDelegate(typeof(Func<Pawn, bool>));
-			if (Harmony3StrictCompatMod.Target("RimWorld.CompNeuralSupercharger:CanAutoUse") is { } canUse)
-				harmony.Patch(canUse, postfix: new HarmonyMethod(typeof(MssHoloNoBodyNeeds), nameof(NotForHolo)));
-			foreach (string name in new[] { "RimWorld.ThoughtWorker_NeedNeuralSupercharge:ShouldHaveThought", "RimWorld.ThoughtWorker_Precept_HasNoProsthetic:ShouldHaveThought" })
-				if (Harmony3StrictCompatMod.Target(name) is { } thought)
-					harmony.Patch(thought, postfix: new HarmonyMethod(typeof(MssHoloNoBodyNeeds), nameof(NoThoughtForHolo)));
-			if (Harmony3StrictCompatMod.Target("RimWorld.ThoughtWorker_Precept_HasNoProsthetic_Social:ShouldHaveThought") is { } social)
-				harmony.Patch(social, postfix: new HarmonyMethod(typeof(MssHoloNoBodyNeeds), nameof(NoOpinionOfHolo)));
-		}
-
-		static void NotForHolo(Pawn pawn, ref bool __result)
-		{
-			if (__result && isHolo(pawn)) __result = false;
-		}
-
-		static void NoThoughtForHolo(Pawn p, ref ThoughtState __result)
-		{
-			if (__result.Active && isHolo(p)) __result = ThoughtState.Inactive;
-		}
-
-		// The social version: believers think less of anyone without a prosthetic. Not of a hologram.
-		static void NoOpinionOfHolo(Pawn otherPawn, ref ThoughtState __result)
-		{
-			if (__result.Active && isHolo(otherPawn)) __result = ThoughtState.Inactive;
 		}
 	}
 
@@ -11050,6 +10886,40 @@ namespace Harmony3StrictCompat
 				default: rect.xMin -= Room / 2f; rect.xMax += Room / 2f; break;
 			}
 		}
+	}
+
+	// Vanilla Traits Expanded: its Snob postfix on JobDriver_ViewArt.WaitTickAction reads pawn.CurJob.targetA.Thing.
+	// Vanilla's WaitTickAction, which runs first, may already have ended the job (JoyTickCheckEnd with EndJob), and the
+	// next job's target A is then not the art: "StatRequest for null thing" followed by "Exception in JobDriver tick for
+	// pawn Kale driver=JobDriver_ViewArt" (6 in one session, 2026-12-01). Prefix: the postfix runs only while the
+	// driver's own job is still current and its target is a building.
+	static class VteSnobArtEndedJob
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaTraitsExpanded.WaitTickAction_Patch:Postfix") is not { } snob) return;
+			harmony.Patch(snob, prefix: new HarmonyMethod(typeof(VteSnobArtEndedJob), nameof(JobStillCurrent)));
+		}
+
+		static bool JobStillCurrent(JobDriver_ViewArt __0) =>
+			__0?.pawn?.CurJob is { } job && job == __0.job && job.targetA.Thing is Building;
+	}
+
+	// Vanilla Expanded Framework: a heavy weapon (HeavyWeapon extension, e.g. VWE Frontier's handheld Gatling gun, which
+	// needs an exoframe) is dropped at pawn.Position by a postfix on Pawn_ApparelTracker.Notify_ApparelRemoved as soon
+	// as the apparel it needs comes off. PawnGenerator.RedressPawn destroys a world pawn's apparel one piece at a time
+	// when it reuses the pawn for a raid group; the pawn is not spawned, Position is invalid, and each piece logs a red
+	// "<pawn> tried to drop <weapon> at invalid cell" (5 for Shaath, 2026-12-01). The redress replaces the weapon
+	// anyway. Prefix: the drop runs only for a spawned pawn, as vanilla only drops gear on the map.
+	static class VefHeavyWeaponUnspawnedDrop
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix") is not { } drop) return;
+			harmony.Patch(drop, prefix: new HarmonyMethod(typeof(VefHeavyWeaponUnspawnedDrop), nameof(OnlySpawned)));
+		}
+
+		static bool OnlySpawned(Pawn_ApparelTracker __0) => __0?.pawn?.Spawned == true;
 	}
 
 	// Vanilla 1.7: Thing.DoTick ticks the contents of every thing that holds others (ThingOwner.DoTick), and

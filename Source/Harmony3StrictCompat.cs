@@ -402,6 +402,7 @@ namespace Harmony3StrictCompat
 			// Vanilla: CompShuttle evicts quest escorts whose last despawn is years old; fingerprinted so a vanilla change gets re-checked.
 			Target("RimWorld.CompShuttle:CompTick");
 			RechargeBarInside.Init(harmony);
+			SmyhKeepActiveTexture.Init(harmony);
 			GravshipLaunchKeptMapNoWarning.Init(harmony);
 			FleetHoldLetsLeaversGo.Init(harmony);
 			GravshipNonCrewLeave.Init(harmony);
@@ -5261,6 +5262,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
+			["ShowMeYourHands.HandDrawer:averageColorFromTexture"] = 0x38ECDA10D7C98931,                 // Show Me Your Hands 1.7 DLL, 2026-12-02 (UI blink: render texture left active)
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -6034,6 +6036,27 @@ namespace Harmony3StrictCompat
 				&& __instance.parent.RotatedSize.z == 1)
 				mote.offsetZ = -0.3f;
 		}
+	}
+
+	// ---- Show Me Your Hands: one frame of interface lost per newly seen glove ---------------------------------------
+	// HandDrawer.averageColorFromTexture blits the apparel texture into a temporary render texture and only then saves
+	// RenderTexture.active "to restore it". Graphics.Blit has already made the temporary one active, so the method
+	// leaves its own released texture active. It runs from the map draw (hand colour from a pawn's gloves, once per
+	// apparel item, also through Yayo Animation's hands layer), after FrameStart cleared the active texture, and the
+	// 1.7 GUI backend then draws that frame's whole interface into the texture: the UI blinks once for each pawn with
+	// hand apparel that first comes into view after a load. No error is logged. Found 2026-12-02 with a probe that
+	// named who left a texture active at the start of the GUI pass. Restored afterwards.
+	static class SmyhKeepActiveTexture
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ShowMeYourHands.HandDrawer:averageColorFromTexture") is { } average)
+				harmony.Patch(average, prefix: new HarmonyMethod(typeof(SmyhKeepActiveTexture), nameof(Keep)),
+					finalizer: new HarmonyMethod(typeof(SmyhKeepActiveTexture), nameof(Restore)));
+		}
+
+		static void Keep(out RenderTexture __state) => __state = RenderTexture.active;
+		static void Restore(RenderTexture __state) => RenderTexture.active = __state;
 	}
 
 	// ---- VQE The Generator: "Craft an ARC component" only sees the first thing in the target cell ------------------

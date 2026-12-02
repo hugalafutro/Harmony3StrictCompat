@@ -978,14 +978,6 @@ namespace Harmony3StrictCompat
 					harmony.Patch(uirccLaidOut, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccSeveralHeight)));
 				}
 			}
-			if (Target("UIRethemed.Architect.ArchitectData:ShownApart") is { } uirShownApart)
-			{
-				var entryType = AccessTools.TypeByName("UIRethemed.Architect.Entry");
-				uirEntryCategory = AccessTools.Field(entryType, "category");
-				uirEntryIsOrder = AccessTools.Field(entryType, "isOrder");
-				if (uirEntryCategory != null && uirEntryIsOrder != null)
-					harmony.Patch(uirShownApart, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirOrdersTogether)));
-			}
 			foreach (var inspectorPart in new[] { "OnGUI", "DrawRow", "DrawThingRow", "DrawHeader", "DrawDivider", "DrawMapInspector", "DrawWorldInspector" })
 				if (Target("Verse.CellInspectorDrawer:" + inspectorPart) is { } cellInspector)
 					harmony.Patch(cellInspector, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(WiderCellInspector)),
@@ -1058,20 +1050,6 @@ namespace Harmony3StrictCompat
 			MutatorIconsQuietLog.Init(harmony);
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
-		}
-
-		// ---- UI Rethemed - Architect + Vanilla Plants Expanded: Tilled soil among the orders ----
-		// UIR moves a category's orders (designators that place nothing) to its side Orders column whenever that category
-		// also has something to build (ArchitectData.ShownApart). VPE's Tilled soil is the only buildable in Orders, so
-		// it got a one-card "Orders" group of its own while Cancel, Mine, Haul and the rest sat in the column. Keep
-		// Orders' orders in the grid, one group with Tilled soil, as Zone shows its buttons.
-		static FieldInfo uirEntryCategory, uirEntryIsOrder;
-
-		static void UirOrdersTogether(object entry, ref bool __result)
-		{
-			if (__result && (bool)uirEntryIsOrder.GetValue(entry)
-				&& (uirEntryCategory.GetValue(entry) as DesignationCategoryDef)?.defName == "Orders")
-				__result = false;
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -5004,9 +4982,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x0A5CB3C4873A8762,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0xBB66A0B59145656F,                                    // UI Rethemed - Core 1.7, DLL of 2026-11-30 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0xDC2AAEADCDD365E5,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xEE98C0BA599358A2,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0xF1326618C10B1729,                                    // UI Rethemed - Core 1.7, DLL of 2026-11-30 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x7C35077F74F64E2F,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5055,16 +5033,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0xBF9A093B0B06C721,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x70FC712817F07229,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
 			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8DE93B879479F481,
 			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC6DF8B2BFFF7D1C9,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0xC866AED5CF7360D7,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7E9EC21952F90C13,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x9C58E433EBD1F341,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7D7F80FE7C2E97A6,
 			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x9F15F5E2344046E7,
-			["UIRethemed.Core.HoverCard:AddText"] = 0xD1A14DD9C08EA001,
-			["UIRethemed.Core.Theme:StatLine"] = 0xC4A1AAEBAA901D17,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0x49465EC0AA36DAF4,
+			["UIRethemed.Core.HoverCard:AddText"] = 0x14219733754B998B,
+			["UIRethemed.Core.Theme:StatLine"] = 0x30BC39675705855B,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0xF7FCA50D41E2F52C,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x469170BEE05CDF54,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xBEA710EEBA82CFE8,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xDC3E72DDC396B340,                 // gear hover card subtitle, 2026-11-16
@@ -5120,7 +5098,7 @@ namespace Harmony3StrictCompat
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TransferItemTo"] = 0x9021F8A2586BAA37,
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToTarget"] = 0xCCEABA6758BC961D,
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanStackWithAny"] = 0xBE40C866C491B523,
-			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0xB00D151019996E8F,                           // EPrime's Readouts 1.7 DLLs, 2026-11-29 (belt stock; first 2026-11-21)
+			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0x255B59E8018120AB,                           // EPrime's Readouts 1.7 DLLs, 2026-12-02 (belt stock; first 2026-11-21)
 			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
 			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x09D80ABDB9276A61,                               // Flourish - Combat Animations 2.1.5
 			["SmartDeconstruct.SmartDeconstructMod:getDesignation"] = 0x53C1CCCAD3316AC2,               // Smart Deconstruct 1.7
@@ -5129,10 +5107,10 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x68DED600BF24076B,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x0D46BB6DD857D20D,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
 			["UIRethemed.Core.HoverCard:Region"] = 0x72B150100E6E727E,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x79AF8FCFB0EAE77A,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xC5CACE92E5FF452E,
 			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x51CFC10FB9D337A4,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
@@ -5173,12 +5151,9 @@ namespace Harmony3StrictCompat
 			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x07C70C5643CB4461,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x6B4B6188302A4556,
 			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0x82A75E1C945FCFC7,
-			["UIRethemed.Architect.ArchitectData:ShownApart"] =0x5ACDBDDD5FF8FB5A,                  // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28
-			["UIRethemed.Architect.DetailsPanel:Header"] = 0xE960A861D26E369E,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (names on two lines)
-			["UIRethemed.Architect.DesignatorGrid:get_CardHeight"] = 0xB8237D3366CA6C97,
-			["UIRethemed.Architect.DesignatorGrid:LabelRect"] = 0xEA794A59EE25933A,
-			["UIRethemed.Architect.DesignatorGrid:Card"] = 0xD4150E0907DE465B,
-			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0F739581747159AB,                         // UI Rethemed - Architect 1.7, DLL of 2026-11-20 12:28 (groups folded on first open)
+			["UIRethemed.Architect.DetailsPanel:Header"] = 0xB8ADFB5DD960A78A,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
+			["UIRethemed.Architect.DesignatorGrid:Card"] = 0xA952DCC0EC4032F4,
+			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x229E037B106B7994,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
 			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x73B0A723AE25A2EE,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
@@ -9076,11 +9051,8 @@ namespace Harmony3StrictCompat
 
 	// ---- UI Rethemed - Architect: names on two lines (personal tweak) -----------------------------------------
 	// Long names were cut to one line with "..." in two places:
-	// 1. The cards of the designator grid. The label area under the icon is 31 px high, one line of the tiny
-	//    font; DesignatorGrid.CardHeight gives it 30 px on top of the icon size. It now gives it room for two
-	//    lines. UIR already wraps the label and cuts it to the area's height (GenText.TruncateHeight), so the
-	//    second line still ends in "..." when the name is longer than that. Grid and orders column both size
-	//    their rows from CardHeight.
+	// 1. The cards of the designator grid. Since the DLL of 2026-12-02 UIR gives the label two lines itself
+	//    (DesignatorGrid.LabelArea, unless its "compact labels" setting is on), so only point 3 is left there.
 	// 2. The name in the Details panel header (DetailsPanel.Header), a 24 px single line beside the info and
 	//    favourite buttons. When the name does not fit, the header (78 px in the column layout) grows by one line,
 	//    the category row and the chips under it move down by the same amount, and the name is drawn wrapped.
@@ -9098,11 +9070,7 @@ namespace Harmony3StrictCompat
 
 		internal static void Init(Harmony harmony)
 		{
-			var cardHeight = Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:get_CardHeight");
-			var labelRect = Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:LabelRect"); // its 31 px is assumed below
-			if (cardHeight != null && labelRect != null)
-				harmony.Patch(cardHeight, transpiler: new HarmonyMethod(typeof(UirArchitectTwoLineNames), nameof(CardLabelRoom)));
-			if (cardHeight != null && labelRect != null && Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:Card") is { } card)
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:Card") is { } card)
 				harmony.Patch(card, transpiler: new HarmonyMethod(typeof(UirArchitectTwoLineNames), nameof(CardLabelWholeWords)));
 			var header = Harmony3StrictCompatMod.Target("UIRethemed.Architect.DetailsPanel:Header");
 			var line = AccessTools.Method("UIRethemed.Core.CoreWidgets:Line", [typeof(Rect), typeof(string), typeof(Color), typeof(GameFont), typeof(TextAnchor)]);
@@ -9112,22 +9080,6 @@ namespace Harmony3StrictCompat
 			themeLabel = (Action<Rect, string, TextAnchor, Color, GameFont>)label.CreateDelegate(typeof(Action<Rect, string, TextAnchor, Color, GameFont>));
 			harmony.Patch(header, transpiler: new HarmonyMethod(typeof(UirArchitectTwoLineNames), nameof(HeaderTitleRoom)));
 		}
-
-		static IEnumerable<CodeInstruction> CardLabelRoom(IEnumerable<CodeInstruction> instructions)
-		{
-			var codes = instructions.ToList();
-			var thirty = codes.Where(c => c.opcode == OpCodes.Ldc_R4 && c.operand is float f && f == 30f).ToList();
-			if (thirty.Count != 1)
-			{
-				Log.Error($"[Harmony3StrictCompat] UIR Architect CardHeight has {thirty.Count} label heights instead of one, card names stay on one line");
-				return codes;
-			}
-			thirty[0].opcode = OpCodes.Call;
-			thirty[0].operand = AccessTools.Method(typeof(UirArchitectTwoLineNames), nameof(CardLabelHeight));
-			return codes;
-		}
-
-		static float CardLabelHeight() => 30f + Mathf.Max(0f, Mathf.Ceil(2f * Text.LineHeightOf(GameFont.Tiny) - 31f));
 
 		static IEnumerable<CodeInstruction> CardLabelWholeWords(IEnumerable<CodeInstruction> instructions)
 		{

@@ -5280,7 +5280,7 @@ namespace Harmony3StrictCompat
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
-			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons+<Regenerate>d__8:MoveNext"] = 0x953F71FC6F60CA9A, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
+			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
 			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0x1997625CC624E89E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
@@ -10890,7 +10890,7 @@ namespace Harmony3StrictCompat
 		}
 	}
 
-	// MutatorWorldIcons: WorldDrawLayer_MutatorWorldIcons.Regenerate logs "Tile N has multiple mutators: ..." with
+	// MutatorWorldIcons: WorldDrawLayer_MutatorWorldIcons.InitializeTileMaterialCache (run from Regenerate) logs "Tile N has multiple mutators: ..." with
 	// Log.Message for every world tile that has more than one mutator icon, a leftover debug line (318 lines, each with a
 	// stack trace, whenever the world layer is built on load). The mod has no setting for it. Transpiler: that one
 	// Log.Message call becomes a pop of its string; the icons are built as before.
@@ -10898,7 +10898,7 @@ namespace Harmony3StrictCompat
 	{
 		internal static void Init(Harmony harmony)
 		{
-			if (Harmony3StrictCompatMod.Target("MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons+<Regenerate>d__8:MoveNext") is not { } regen) return;
+			if (Harmony3StrictCompatMod.Target("MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache") is not { } regen) return;
 			harmony.Patch(regen, transpiler: new HarmonyMethod(typeof(MutatorIconsQuietLog), nameof(NoTileLog)));
 		}
 

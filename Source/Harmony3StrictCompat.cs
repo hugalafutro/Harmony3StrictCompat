@@ -5038,7 +5038,7 @@ namespace Harmony3StrictCompat
 			["HospitalityCasino.JobGiver_PlaySlotMachines:TryGiveJob"] = 0x886CDC4608E3C02D,                 // Casino 1.7, 2026-11-05
 			["HospitalityCasino.VendingMachineJobHelper:InsertCoin"] = 0xDD3ACDA377763174,                   // Casino 1.7, 2026-11-06
 			["HospitalityCasino.CompVendingMachine:CompInspectStringExtra"] = 0x4C16897C23044EC3,            // Casino 1.7, 2026-11-06
-			["MSSFP.Utils.PawnGraphicUtils+<>c__DisplayClass4_0:<SaveTextureToFile>b__0"] = 0x1918143CABB241A5,  // MSS Tweaks and Fun 1.7, 2026-11-15
+			["MSSFP.Utils.PawnGraphicUtils+<>c__DisplayClass4_0:<SaveTextureToFile>b__0"] = 0x74BB94091AE6DBE4,  // MSS Tweaks and Fun 1.7, DLL of 2026-12-01 23:46
 			["Caveworld_Flora_Unleashed.FruitingBody:get_LabelMouseover"] = 0xB098C8B9BC3CE626,                 // Biomes! Caverns 1.7, 2026-10-20
 			["Caveworld_Flora_Unleashed.GenCaveFungusReproduction:TryGrowMycelium"] = 0x614612774F447421,         // Biomes! Caverns 1.7, 2026-10-20
 			["ilyvion.LoadingProgress.StartupImpact.ModInfoList:GetModInfoFor"] = 0x357F68C7E142FD4F,          // Loading Progress 1.7, 2026-10-21
@@ -5278,7 +5278,7 @@ namespace Harmony3StrictCompat
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x9679A218365EE252,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0x43500D655759A688,
 			["Verse.Reachability:CanReach"] = 0x6E460F1A7B64CB54,
-			["MSSFP.AICore.WorkGiver_HaulToAICore:ShouldSkip"] = 0x0350B7DEC7D6189E,                 // MSS Tweaks and Fun 1.7 DLL, 2026-11-22 (work givers walking every building)
+			["MSSFP.AICore.WorkGiver_HaulToAICore:ShouldSkip"] = 0xDF6DA53B700B9A53,                 // MSS Tweaks and Fun 1.7 DLL of 2026-12-01 23:46 (work givers walking every building)
 			["HospitalityCasino.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xDBFC4DAEA453A8BB, // Hospitality: Casino 1.7, 2026-11-22
 			["VendingMachines.VendingMachineJobHelper:GetActiveVendingMachines"] = 0xE1112F0CE73AFE00,   // Vending Machines 1.7, 2026-11-22
 			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xACF6A53DD19EF74E,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)

@@ -5260,6 +5260,7 @@ namespace Harmony3StrictCompat
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
 			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0x1997625CC624E89E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
+			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
@@ -10918,7 +10919,9 @@ namespace Harmony3StrictCompat
 		static void DropNonCandidates(Dialog_BeginRitual __0)
 		{
 			if (__0 is not Dialog_BeginGravshipLaunch || assignments(__0) is not { } a) return;
-			foreach (var p in a.Participants.ToList())
+			// Not a.Participants: it only walks the pool, so it never lists these pawns.
+			var assigned = a.AllRolesForReading.SelectMany(r => a.AssignedPawns(r)).Concat(a.SpectatorsForReading).ToList();
+			foreach (var p in assigned)
 			{
 				if (a.AllCandidatePawns.Contains(p)) continue;
 				a.TryUnassignAnyRole(p); // may move it to the spectators

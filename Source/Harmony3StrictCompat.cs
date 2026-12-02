@@ -9056,6 +9056,8 @@ namespace Harmony3StrictCompat
 	// neural editor (and its compact Gravship variant) is such a table, but no recipe names it: its bills are
 	// created by its gizmos and are gone again when done, so the alert pointed at it permanently. Drop culprits
 	// whose def has no recipes at all; nobody can add a bill to those by hand.
+	// It also takes every map and ignores the owner, so campfires and benches in quest sites and settlements (under
+	// fog too) were listed (2026-12-02). Drop culprits the player does not own as well.
 	[StaticConstructorOnStartup]
 	static class TdEmptyWorkbenchNoRecipes
 	{
@@ -9069,7 +9071,7 @@ namespace Harmony3StrictCompat
 		static void DropBenchesWithoutRecipes(ref AlertReport __result)
 		{
 			if (__result.culpritsThings is not { Count: > 0 } benches) return;
-			benches.RemoveAll(bench => bench.def.AllRecipes.NullOrEmpty());
+			benches.RemoveAll(bench => bench.Faction != Faction.OfPlayer || bench.def.AllRecipes.NullOrEmpty());
 			if (benches.Count == 0) __result = AlertReport.Inactive;
 		}
 	}

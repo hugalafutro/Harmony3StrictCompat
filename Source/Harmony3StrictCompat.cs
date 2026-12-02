@@ -1051,6 +1051,7 @@ namespace Harmony3StrictCompat
 			MutatorIconsQuietLog.Init(harmony);
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
+			CrewManifestCandidatesOnly.Init(harmony);
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -10892,6 +10893,37 @@ namespace Harmony3StrictCompat
 			}
 			if (removed != 1)
 				Log.Error($"[Harmony3StrictCompat] MutatorWorldIcons tile log: expected 1 Log.Message call, found {removed}");
+		}
+	}
+
+	// Gravship Crew Manifest Saver: its PostOpen postfix on the gravship launch dialog clears the default assignments
+	// and puts the saved pilot, copilot and crew back with RitualRoleAssignments.TryAssign, which never checks the
+	// dialog's candidate pool. Vanilla's gravship filter (Precept_GravshipLaunch.GetRitualBeginWindow) leaves every
+	// pawn in a lord out of that pool, so saved crew at a party end up assigned anyway. The widget sizes each box from
+	// the pool's count: with 1 candidate the Crew box is one portrait wide, 4 crew stack down over "Not participating"
+	// and the drag hint (seen 2026-12-02, binge party on a gravjumper site). Postfix on that postfix: every participant
+	// outside the pool is unassigned again, as vanilla would never have offered it. A required pilot left empty is
+	// then picked by hand, as for any saved pawn the mod finds unavailable.
+	static class CrewManifestCandidatesOnly
+	{
+		static AccessTools.FieldRef<Dialog_BeginRitual, RitualRoleAssignments> assignments;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix") is not { } fill) return;
+			assignments = AccessTools.FieldRefAccess<Dialog_BeginRitual, RitualRoleAssignments>("assignments");
+			harmony.Patch(fill, postfix: new HarmonyMethod(typeof(CrewManifestCandidatesOnly), nameof(DropNonCandidates)));
+		}
+
+		static void DropNonCandidates(Dialog_BeginRitual __0)
+		{
+			if (__0 is not Dialog_BeginGravshipLaunch || assignments(__0) is not { } a) return;
+			foreach (var p in a.Participants.ToList())
+			{
+				if (a.AllCandidatePawns.Contains(p)) continue;
+				a.TryUnassignAnyRole(p); // may move it to the spectators
+				a.SpectatorsForReading.Remove(p); // not RemoveParticipant: that adds it to the pool
+			}
 		}
 	}
 

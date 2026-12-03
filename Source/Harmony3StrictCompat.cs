@@ -267,7 +267,7 @@ namespace Harmony3StrictCompat
 				harmony.Patch(hospRegear, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HospKeepWarcasketGear)));
 			var hcSlots = Target("HospitalityCasino.JobGiver_PlaySlotMachines:TryGiveJob");
 			if (hcSlots != null)
-				harmony.Patch(hcSlots, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcSlotsOnlyIdleVisitors)));
+				harmony.Patch(hcSlots, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HcSlotsOnlyCasinoVisitors)));
 			hcSlotDriver = AccessTools.TypeByName("HospitalityCasino.JobDriver_PlaySlotMachine");
 			// the slot machine's tick action: the caller whose JoyTickCheckEnd calls are answered below
 			if (hcSlotDriver != null && Target("HospitalityCasino.JobDriver_PlaySlotMachine+<>c__DisplayClass1_0:<MakeNewToils>b__1") != null)
@@ -4479,17 +4479,16 @@ namespace Harmony3StrictCompat
 		// node, for every friendly non-player pawn; it only skips Hospitality guests and LordToil_ExitMap. So it
 		// overrides any lord job: the bestower left the bestowing ceremony to gamble, guards boarding the shuttle
 		// (LordToil_EnterShuttleOrLeave) were pulled off it and the shuttle left pawns behind / stayed, and leaving
-		// trade caravans (LordToil_ExitMapAndEscortCarriers) ran back across the map. Only casino visitors and trade
-		// caravans waiting at their chill spot (LordToil_DefendTraderCaravan) may gamble now.
-		static bool HcSlotsOnlyIdleVisitors(Pawn pawn)
-		{
-			var lord = pawn?.GetLord();
-			return lord?.LordJob?.GetType().FullName == "HospitalityCasino.LordJob_CasinoVisit"
-				|| lord?.LordJob is LordJob_TradeWithColony && lord.CurLordToil?.GetType().Name == "LordToil_DefendTraderCaravan";
-		}
+		// trade caravans (LordToil_ExitMapAndEscortCarriers) ran back across the map. Only casino visitors may gamble
+		// now: the incident gives them 100 silver. Anyone else (trade caravans included) carries none, and InsertCoin
+		// then books a "virtual payment": silver made from nothing into the machine.
+		static bool HcSlotsOnlyCasinoVisitors(Pawn pawn) =>
+			pawn?.GetLord()?.LordJob?.GetType().FullName == "HospitalityCasino.LordJob_CasinoVisit";
 
 		// ---- Hospitality: Casino: a slot machine player without a recreation need restarts its job every tick ----
-		// Trade caravan pawns have no recreation need. The slot machine's tick action calls JoyUtility.JoyTickCheckEnd,
+		// Recreation is a colonist-only need: trade caravan pawns never have it (they played until the fix above shut
+		// them out), and a casino visitor loses the one its incident adds at the next needs refresh (any hediff
+		// change). The slot machine's tick action calls JoyUtility.JoyTickCheckEnd,
 		// and vanilla ends the job there (InterruptForced) for a pawn without that need. The job giver hands the same
 		// job out again at once (its random gate is seeded per pawn per 1024 ticks), so each such player ran a full job
 		// search every tick, the giver filtering every colony building each time: 5% of the tick with 8 players among
@@ -5258,7 +5257,7 @@ namespace Harmony3StrictCompat
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
-			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xAD7FFA502AC4219C,             // Fortified Features Framework 1.7, DLL of 2026-11-29
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x3D1D8E42962FCAFB,             // Fortified Features Framework 1.7, DLL of 2026-12-03
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)

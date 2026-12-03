@@ -65,6 +65,11 @@ namespace Harmony3StrictCompat
 					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(VpeUsableFocusNoLockLine)));
 			if (Target("VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel", args: [typeof(int), typeof(bool)]) is { } vpeChangeLevel)
 				harmony.Patch(vpeChangeLevel, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(VpePsylinkLetterOnlyPresentPawns)));
+			if (Target("TooManyMods.TMM_VPE_FirstPsylink_InitPatch:Postfix") is { } tmmFirstPsylink)
+				harmony.Patch(tmmFirstPsylink, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(TmmFirstPsylinkLetterOnlyPresentPawns)));
+			if (Target("Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation") != null
+				&& Target("RimWorld.AnomalyUtility:TryDuplicatePawn") is { } tryDuplicatePawn)
+				harmony.Patch(tryDuplicatePawn, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(GcoNoDuplicateRelationForHostileClone)));
 			if (Target("Verse.HediffComp_MessageBase:Message") is { } hediffMessage)
 				harmony.Patch(hediffMessage, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HediffMessageNeedsText)));
 			if (Target("KanbanStockpileContinue.WorkGiver_RemoveExcessFromKanban:HasJobOnThing") is { } ksHasJob
@@ -3988,6 +3993,49 @@ namespace Harmony3StrictCompat
 				sendLetter = false;
 		}
 
+		// Too Many Mods' "random path on first psylink" postfix on Hediff_PsycastAbilities.InitializeFromPsylink posts its
+		// own "Psylink level gained" letter, past the prefix above. GameComponent_PawnDuplicator.Duplicate copies the
+		// psylink onto the new pawn while it still has the original's faction and is not spawned; the duplicator obelisk
+		// makes it hostile only afterwards, so every hostile copy of a psycaster posted the letter (2026-12-03). Both
+		// ShouldSendNotificationAbout calls in that postfix also ask for a pawn in play, by the same test.
+		static IEnumerable<CodeInstruction> TmmFirstPsylinkLetterOnlyPresentPawns(IEnumerable<CodeInstruction> instructions)
+		{
+			var shouldSend = AccessTools.Method(typeof(PawnUtility), nameof(PawnUtility.ShouldSendNotificationAbout));
+			int swapped = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(shouldSend))
+				{
+					ins.operand = AccessTools.Method(typeof(Harmony3StrictCompatMod), nameof(NotifyAboutPresentPawn));
+					swapped++;
+				}
+				yield return ins;
+			}
+			if (swapped != 2)
+				Log.Error($"[Harmony3StrictCompat] TMM first psylink postfix: expected two ShouldSendNotificationAbout calls, replaced {swapped}");
+		}
+
+		static bool NotifyAboutPresentPawn(Pawn pawn) =>
+			PawnUtility.ShouldSendNotificationAbout(pawn) && (pawn.SpawnedOrAnyParentSpawned || pawn.IsCaravanMember());
+
+		// ---- Genderbending Corrupted Obelisk: no "duplicate" relation with a hostile copy -------------------------
+		// GCO's postfix on GameComponent_PawnDuplicator.Duplicate gives the original and every copy a blood-family
+		// "duplicate" relation (GCO_Duplicate*, one of five, seeded per pawn). Duplicate runs before
+		// AnomalyUtility.TryDuplicatePawn sets the Entities faction, so the copies an attacked duplicator obelisk sends
+		// to kill the colony are family too: killing one gave its original "my duplicate died" -15 and -50/-80 opinion
+		// of the colonist who shot it (2026-12-03). A copy that did not stay in the original's faction loses the
+		// relation, both directions, with the original and its other copies.
+		static void GcoNoDuplicateRelationForHostileClone(Pawn originalPawn, Pawn duplicatePawn)
+		{
+			if (duplicatePawn?.relations == null || duplicatePawn.Faction == originalPawn.Faction) return;
+			foreach (var relation in duplicatePawn.relations.DirectRelations.ToList())
+				if (relation.def.defName.StartsWith("GCO_Duplicate"))
+				{
+					duplicatePawn.relations.TryRemoveDirectRelation(relation.def, relation.otherPawn);
+					relation.otherPawn.relations.TryRemoveDirectRelation(relation.def, duplicatePawn);
+				}
+		}
+
 		// ---- Hediff message comps without message text ----------------------------------------------------------
 		// HediffComp_MessageBase.Message posts Props.message unconditionally. [FSF] Advanced Bionics Expansion adds a
 		// HediffCompProperties_RemoveIfOtherHediff without <message> to vanilla BrainShock (EMP shield implant), so an
@@ -5170,6 +5218,9 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded2.WarcomputerHelper:ApplyForcedMissRadiusBuffs"] = 0x7C5E4AA83043349A, // Vanilla Gravship Expanded - Chapter 2 1.7, 2026-11-22
 			["VanillaPsycastsExpanded.MeditationUtilities:CanUnlock"] = 0xFAD5A4F1EA4ACDD8,                 // VPE 1.7 DLL of 2026-11-26 15:51 (Dignified lock asks for next-title honor)
 			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x5048F945B3DE2802,         // (int, bool) overload, VPE 1.7 DLL of 2026-11-26 15:51 (no psylink letter for BGI's throwaway pawn)
+			["TooManyMods.TMM_VPE_FirstPsylink_InitPatch:Postfix"] = 0xA7A50097E719449A,                 // TMM PathUnlockOnFirstPsylink.dll of 2026-01-27 (no first-psylink letter for obelisk duplicates)
+			["Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation"] = 0x72F799B029B61B8A, // GCO 1.6 DLL of 2026-08-10 (fingerprint only: adds the relation before the copy turns hostile)
+			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xA4AB64F59EBA1DA8,                                      // Quiet Wonders, DLL of 2026-11-26 19:16 (room checks for awake pawns)
 			["QuietWonders.QWEffects:Moths"] = 0x18244016474684CB,                                             // Quiet Wonders, DLL of 2026-11-26 19:16 (no moths under vac barrier roofs)

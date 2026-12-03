@@ -409,6 +409,7 @@ namespace Harmony3StrictCompat
 			// Vanilla: CompShuttle evicts quest escorts whose last despawn is years old; fingerprinted so a vanilla change gets re-checked.
 			Target("RimWorld.CompShuttle:CompTick");
 			RechargeBarInside.Init(harmony);
+			ProgressBarMoteRespawn.Init(harmony);
 			SmyhKeepActiveTexture.Init(harmony);
 			GravshipLaunchKeptMapNoWarning.Init(harmony);
 			FleetHoldLetsLeaversGo.Init(harmony);
@@ -4964,6 +4965,7 @@ namespace Harmony3StrictCompat
 			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xB0C8AE510BAB01F1,
 			["RimWorld.CompShuttle:CompTick"] = 0x56C8C1DDC8B57032,
 			["RimWorld.CompRechargeable:CompTick"] = 0xA0A2C774C950AE66,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
+			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x7D6F588E13732D0C,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
 			["RimWorld.RestUtility:FindBedFor"] = 0x2DAEA552149CAE50,                                     // game 1.7.5014, 2026-11-25 (medical bed search for a carried baby)
 			["RimWorld.RaidStrategyWorker:CanUseWith"] = 0xB46BD7C995AC2133,                              // game 1.7.5014, 2026-11-25 (VRE Archon raid strategy for Archons only)
 			["RimWorld.RestUtility+<>c__DisplayClass14_1:<FindBedFor>b__0"] = 0x29F0E987BF1E78D1,
@@ -6107,6 +6109,27 @@ namespace Harmony3StrictCompat
 			if (___progressBar?.children is { Count: > 0 } children && children[0] is SubEffecter_ProgressBar { mote: { } mote }
 				&& __instance.parent.RotatedSize.z == 1)
 				mote.offsetZ = -0.3f;
+		}
+	}
+
+	// ---- Vanilla: long progress bars vanish after a game day --------------------------------------------------------
+	// Mote_ProgressBar has solidTime 999 s, so the mote destroys itself 59,940 ticks after it spawns. SubEffecter_ProgressBar
+	// only makes a mote while its field is null, and the field still holds the destroyed one, so the bar never comes back
+	// until the effecter is cleaned up. A biosculpter cycle runs for days: pawns more than a day into a cycle had no bar
+	// while newer ones did (2026-12-03). A save load showed the bars again because effecters are not saved. Prefix clears
+	// a destroyed mote, so the next tick makes a new one.
+	static class ProgressBarMoteRespawn
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Verse.SubEffecter_ProgressBar:SubEffectTick") is { } tick)
+				harmony.Patch(tick, prefix: new HarmonyMethod(typeof(ProgressBarMoteRespawn), nameof(DropDestroyed)));
+		}
+
+		static void DropDestroyed(SubEffecter_ProgressBar __instance)
+		{
+			if (__instance.mote is { Destroyed: true })
+				__instance.mote = null;
 		}
 	}
 

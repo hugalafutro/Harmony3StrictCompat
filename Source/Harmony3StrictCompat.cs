@@ -11298,4 +11298,122 @@ namespace Harmony3StrictCompat
 			weights[rejection] = Mathf.Max(0, weight);
 		}
 	}
+
+	// Vanilla Quests Expanded - Ancients: the pawn inside the archogen injector is never drawn. The class is built on
+	// the vanilla subcore scanner's pattern (same PawnDrawOffset formula, same sounds) but lacks the scanner's
+	// DynamicDrawPhaseAt override that draws the occupant; the mod's own Ancient Wonderdoc has it. A comp added to the
+	// def draws the pawn standing behind the pod's window (the mod's PawnDrawOffset of a third of a cell sideways does
+	// not match its art, so it is not used). To put the pawn inside the pod, the pod's own texture is drawn again above
+	// the pawn with the black window cut out: the png is read from the mod's folder, the window is flood-filled from a
+	// known point and made transparent. If that fails the pawn is drawn in front of the pod. Seen from the back
+	// (building facing north) the pod has no window and nothing is drawn. The pawn is drawn without the far-zoom pawn
+	// atlas (disableCache), because with it the pawn vanished when zoomed out. If the mod gives the class its own draw
+	// method, the comp is not added.
+	[StaticConstructorOnStartup]
+	static class VqeaInjectorPawn
+	{
+		static readonly MethodInfo preRender = AccessTools.Method(typeof(PawnRenderer), "ParallelGetPreRenderResults");
+		static readonly FieldInfo preRenderResults = AccessTools.Field(typeof(PawnRenderer), "results");
+		static readonly bool uncached;
+		static readonly object[] preRenderArgs = new object[4];
+		static readonly Material[] fronts = new Material[4];
+		static readonly bool[] frontTried = new bool[4];
+
+		static VqeaInjectorPawn()
+		{
+			var def = DefDatabase<ThingDef>.GetNamedSilentFail("VQEA_ArchogenInjector");
+			if (def?.thingClass == null || !typeof(IThingHolder).IsAssignableFrom(def.thingClass)) return;
+			if (AccessTools.DeclaredMethod(def.thingClass, "DynamicDrawPhaseAt") != null || AccessTools.DeclaredMethod(def.thingClass, "DrawAt") != null)
+			{
+				Log.Message("[Harmony3StrictCompat] VQE Ancients archogen injector now has its own draw method: occupant draw fix not applied, remove it");
+				return;
+			}
+			var parms = preRender?.GetParameters();
+			uncached = preRenderResults != null && parms?.Length == 4 && parms[3].ParameterType == typeof(bool) && preRender.ReturnType == preRenderResults.FieldType;
+			def.comps.Add(new CompProperties { compClass = typeof(CompDrawHeldPawn) });
+		}
+
+		internal static void Draw(ThingWithComps pod)
+		{
+			var rot = pod.Rotation;
+			if (rot == Rot4.North) return;
+			var held = ((IThingHolder)pod).GetDirectlyHeldThings();
+			Pawn pawn = null;
+			for (int i = 0; i < held.Count && pawn == null; i++) pawn = held[i] as Pawn;
+			if (pawn == null) return;
+
+			// South: window at the centre of the texture. West / east: narrow slanted window up and to the side.
+			var center = pod.DrawPos;
+			var loc = center + (rot == Rot4.South ? new Vector3(0f, 0f, -0.25f) : new Vector3(rot == Rot4.West ? -0.5f : 0.5f, 0f, 0.25f));
+			var renderer = pawn.Drawer.renderer;
+			if (uncached)
+			{
+				// RenderPawnAt uses a pre-render result that is already there; this one is made with disableCache.
+				renderer.EnsureGraphicsInitialized();
+				preRenderArgs[0] = loc; preRenderArgs[1] = rot; preRenderArgs[2] = true; preRenderArgs[3] = true;
+				preRenderResults.SetValue(renderer, preRender.Invoke(renderer, preRenderArgs));
+			}
+			renderer.RenderPawnAt(loc, rot, neverAimWeapon: true);
+
+			if (Front(pod, rot) is not { } front) return;
+			// A pawn's render layers reach one altitude step above its own layer, so the pod front goes above that.
+			var graphic = pod.Graphic;
+			var pos = center + graphic.DrawOffset(rot);
+			pos.y = AltitudeLayer.LayingPawn.AltitudeFor() + Altitudes.AltInc * 1.5f;
+			GenDraw.DrawMeshNowOrLater(graphic.MeshAt(rot), pos, Quaternion.identity, front, drawNow: false);
+		}
+
+		static Material Front(Thing pod, Rot4 rot)
+		{
+			int i = rot.AsInt;
+			if (frontTried[i]) return fronts[i];
+			frontTried[i] = true;
+			try { fronts[i] = MakeFront(pod, rot); }
+			catch (Exception e) { Log.Warning($"[Harmony3StrictCompat] archogen injector window mask ({rot.ToStringHuman()}) not made, occupant is drawn in front of the pod: {e.Message}"); }
+			return fronts[i];
+		}
+
+		static Material MakeFront(Thing pod, Rot4 rot)
+		{
+			string[] sides = rot == Rot4.South ? ["_south"] : rot == Rot4.West ? ["_west", "_east"] : ["_east", "_west"];
+			string file = sides.SelectMany(side => pod.def.modContentPack.foldersToLoadDescendingOrder
+				.Select(dir => Path.Combine(dir, "Textures", pod.def.graphicData.texPath + side + ".png"))).FirstOrDefault(File.Exists)
+				?? throw new FileNotFoundException("texture png not found");
+			var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+			if (!tex.LoadImage(File.ReadAllBytes(file))) throw new InvalidDataException("could not decode " + file);
+			int w = tex.width, h = tex.height;
+			var px = tex.GetPixels32();
+			bool Dark(int i) => px[i].a > 200 && px[i].r < 40 && px[i].g < 40 && px[i].b < 40;
+
+			// A point inside the window, as a fraction of the texture from its top left: south 255,190 of 512x384;
+			// west 125,190 of 384x512. Pixel rows come bottom-up; the other three corners' mirror points are tried
+			// too, in case the rows are top-down or the file is the mirrored side.
+			int sx = (int)(w * (rot == Rot4.South ? 0.498f : 0.326f)), sy = (int)(h * (rot == Rot4.South ? 0.495f : 0.371f));
+			int[] seeds = [(h - 1 - sy) * w + sx, sy * w + sx, (h - 1 - sy) * w + w - 1 - sx, sy * w + w - 1 - sx];
+			int seed = seeds.FirstOrFallback(Dark, -1);
+			if (seed < 0) throw new InvalidDataException("no window found in " + file);
+			var open = new Stack<int>();
+			open.Push(seed);
+			px[seed].a = 0;
+			int cut = 1;
+			while (open.Count > 0)
+			{
+				int i = open.Pop(), x = i % w;
+				foreach (int n in (int[])[i - w, i + w, x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1])
+					if (n >= 0 && n < px.Length && Dark(n)) { px[n].a = 0; cut++; open.Push(n); }
+			}
+			// South cuts about 4% of the texture, west about 1%. Far more means the fill leaked into the outline.
+			if (cut < 300 || cut > px.Length / 10) throw new InvalidDataException($"window fill cut {cut} of {px.Length} pixels in {file}");
+			tex.SetPixels32(px);
+			tex.Apply(true);
+			tex.name = Path.GetFileNameWithoutExtension(file) + "_WindowCut";
+			var baseMat = pod.Graphic.MatAt(rot, pod);
+			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
+		}
+	}
+
+	public class CompDrawHeldPawn : ThingComp
+	{
+		public override void PostDraw() => VqeaInjectorPawn.Draw(parent);
+	}
 }

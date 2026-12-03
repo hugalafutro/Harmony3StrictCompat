@@ -70,6 +70,8 @@ namespace Harmony3StrictCompat
 			if (Target("Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation") != null
 				&& Target("RimWorld.AnomalyUtility:TryDuplicatePawn") is { } tryDuplicatePawn)
 				harmony.Patch(tryDuplicatePawn, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(GcoNoDuplicateRelationForHostileClone)));
+			if (Target("LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor") is { } legendaryBossShowBar)
+				harmony.Patch(legendaryBossShowBar, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(LegendaryBossNoBarForCaptives)));
 			if (Target("Verse.HediffComp_MessageBase:Message") is { } hediffMessage)
 				harmony.Patch(hediffMessage, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HediffMessageNeedsText)));
 			if (Target("KanbanStockpileContinue.WorkGiver_RemoveExcessFromKanban:HasJobOnThing") is { } ksHasJob
@@ -4036,6 +4038,19 @@ namespace Harmony3StrictCompat
 				}
 		}
 
+		// ---- Legendary Boss: no enemy health bar on the colony's captives -----------------------------------------
+		// EnemyHealthBarManager calls a pawn an enemy when its faction is hostile to the player, prisoner or not, and shows
+		// the bar while any colonist "targets" it, which includes a leftover mindState.enemyTarget that nothing clears once
+		// the fight is over. A captured hostile obelisk duplicate (faction Entities) kept the red bar in its prison bed
+		// because a colonist at a scanner still had it as enemyTarget (2026-12-03). A pawn held by the colony gets no bar
+		// unless it is hostile itself (prison break, berserk).
+		static bool LegendaryBossNoBarForCaptives(Pawn pawn, ref bool __result)
+		{
+			if (pawn?.HostFaction != Faction.OfPlayer || pawn.HostileTo(Faction.OfPlayer)) return true;
+			__result = false;
+			return false;
+		}
+
 		// ---- Hediff message comps without message text ----------------------------------------------------------
 		// HediffComp_MessageBase.Message posts Props.message unconditionally. [FSF] Advanced Bionics Expansion adds a
 		// HediffCompProperties_RemoveIfOtherHediff without <message> to vanilla BrainShock (EMP shield implant), so an
@@ -5221,6 +5236,7 @@ namespace Harmony3StrictCompat
 			["TooManyMods.TMM_VPE_FirstPsylink_InitPatch:Postfix"] = 0xA7A50097E719449A,                 // TMM PathUnlockOnFirstPsylink.dll of 2026-01-27 (no first-psylink letter for obelisk duplicates)
 			["Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation"] = 0x72F799B029B61B8A, // GCO 1.6 DLL of 2026-08-10 (fingerprint only: adds the relation before the copy turns hostile)
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
+			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xA4AB64F59EBA1DA8,                                      // Quiet Wonders, DLL of 2026-11-26 19:16 (room checks for awake pawns)
 			["QuietWonders.QWEffects:Moths"] = 0x18244016474684CB,                                             // Quiet Wonders, DLL of 2026-11-26 19:16 (no moths under vac barrier roofs)

@@ -220,5 +220,6 @@
 - Show Me Your Hands: the whole interface no longer blinks for a frame shortly after a save load (once per pawn with gloves coming into view).
 - Gravship Crew Manifest Saver: the gravship launch window no longer breaks when saved crew are busy at a party; they are left out, as vanilla does.
 - Vanilla Psycasts Expanded + Too Many Mods: hostile duplicates from the duplicator obelisk no longer post "Psylink level gained" letters.
-- Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).</description>
+- Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).
+- Legendary Boss: prisoners and other pawns held by the colony no longer keep the red enemy health bar.</description>
 </ModMetaData>

@@ -1052,6 +1052,8 @@ namespace Harmony3StrictCompat
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
+			VqeaGeneChoicePawnName.Init(harmony);
+			VqeaRejectionOrderFree.Init(harmony);
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -4967,6 +4969,8 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
 			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x206157F9C7A6DDC0,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
+			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
+			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
@@ -11204,6 +11208,95 @@ namespace Harmony3StrictCompat
 			}
 			__result = false;
 			return false;
+		}
+	}
+	// Vanilla Quests Expanded - Ancients, personal tweak: the archogen injector's "Choose genes" window does not say whose
+	// genes they are. The window holds no pawn, only the callback the injector builds; that lambda captures the pawn, so
+	// the postfix finds it in the delegate's closure (one nested display class deep at most) and writes the pawn's short
+	// name at the right of the title row.
+	static class VqeaGeneChoicePawnName
+	{
+		static AccessTools.FieldRef<object, Delegate> callback;
+		static Window window;
+		static Pawn pawn;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents") is not { } draw) return;
+			callback = AccessTools.FieldRefAccess<object, Delegate>(AccessTools.Field(draw.DeclaringType, "onGenesSelected"));
+			harmony.Patch(draw, postfix: new HarmonyMethod(typeof(VqeaGeneChoicePawnName), nameof(DrawPawnName)));
+		}
+
+		static void DrawPawnName(Window __instance, Rect __0)
+		{
+			if (__instance != window)
+			{
+				window = __instance;
+				pawn = FindPawn(callback(__instance)?.Target, 2);
+			}
+			if (pawn == null) return;
+			Text.Font = GameFont.Medium;
+			Text.Anchor = TextAnchor.UpperRight;
+			GUI.color = ColorLibrary.SkyBlue;
+			Widgets.Label(new Rect(0f, 0f, __0.width, 40f), pawn.LabelShortCap.Truncate(__0.width / 2f));
+			GUI.color = Color.white;
+			Text.Anchor = TextAnchor.UpperLeft;
+			Text.Font = GameFont.Small;
+		}
+
+		static Pawn FindPawn(object closure, int depth)
+		{
+			if (closure == null || depth == 0) return null;
+			foreach (var f in closure.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+			{
+				var v = f.GetValue(closure);
+				if (v is Pawn p) return p;
+				if (f.FieldType.Name.Contains("DisplayClass") && FindPawn(v, depth - 1) is { } inner) return inner;
+			}
+			return null;
+		}
+	}
+	// Vanilla Quests Expanded - Ancients: the archogen injector's rejection chance depends on the order its lab equipment
+	// linked. ApplyFacilityModifiers adds each linked facility's rejectionWeightOffset and floors the weight at 0 after
+	// every one, so with 5 rejection buffer coils (-5 each) and 4 ENIACs (-10 each, Fortifications - Industrial) the
+	// weight is already 0 when the mutagen inhibitor core's +25 comes, and the injection shows 27% rejection; with the
+	// core earlier in the list the same lab shows 0% (seen 2026-12-03, 73% / 27% with every facility linked). The same
+	// method feeds both the window's odds and the real roll (CalculateOutcome). Postfix: the rejection weight becomes
+	// base + all offsets, floored once. Ideal patient (weight forced to 0 by the mod) is left alone.
+	static class VqeaRejectionOrderFree
+	{
+		static FieldInfo outcomeType, baseWeight, rejectionOffset;
+		static PropertyInfo occupant;
+		static Type extensionType;
+		static TraitDef idealPatient;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers") is not { } apply) return;
+			var outcomeDef = AccessTools.TypeByName("VanillaQuestsExpandedAncients.ArchiteInjectionOutcomeDef");
+			extensionType = AccessTools.TypeByName("VanillaQuestsExpandedAncients.ArchiteLabFacilityExtension");
+			outcomeType = AccessTools.Field(outcomeDef, "outcomeType");
+			baseWeight = AccessTools.Field(outcomeDef, "baseWeight");
+			rejectionOffset = AccessTools.Field(extensionType, "rejectionWeightOffset");
+			occupant = AccessTools.Property(apply.DeclaringType, "Occupant");
+			harmony.Patch(apply, postfix: new HarmonyMethod(typeof(VqeaRejectionOrderFree), nameof(SumRejection)));
+		}
+
+		static void SumRejection(Building __instance, object __0)
+		{
+			if (__0 is not IDictionary weights) return;
+			object rejection = null;
+			foreach (var key in weights.Keys)
+				if (outcomeType.GetValue(key).ToString() == "Rejection") { rejection = key; break; }
+			if (rejection == null) return;
+			idealPatient ??= DefDatabase<TraitDef>.GetNamedSilentFail("VQE_IdealPatient");
+			if (occupant.GetValue(__instance) is Pawn p && idealPatient != null && p.story?.traits?.HasTrait(idealPatient) == true) return;
+			int weight = (int)baseWeight.GetValue(rejection);
+			if (__instance.GetComp<CompAffectedByFacilities>() is { } links)
+				foreach (var facility in links.LinkedFacilitiesListForReading)
+					if (facility.def.modExtensions?.FirstOrDefault(extensionType.IsInstanceOfType) is { } ext)
+						weight += (int)rejectionOffset.GetValue(ext);
+			weights[rejection] = Mathf.Max(0, weight);
 		}
 	}
 }

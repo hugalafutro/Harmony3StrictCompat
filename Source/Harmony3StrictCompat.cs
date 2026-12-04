@@ -766,8 +766,6 @@ namespace Harmony3StrictCompat
 			}
 			if (Target("VFEF.CompScaresAnimals:ScareAnimals") is { } vfefScare)
 				harmony.Patch(vfefScare, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ScarecrowSpawnedOnly)));
-			if (Target("VanillaFurnitureExpandedFactory.Building_Conveyor:DetermineGraphic") is { } vfeConveyorGraphic)
-				harmony.Patch(vfeConveyorGraphic, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SplitterGraphicByFacing)));
 			if (Target("VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem") is { } vfeConveyorDump
 				&& Target("VanillaFurnitureExpandedFactory.Building_Conveyor:SelectNextOutput") is { } vfeSelectNext)
 			{
@@ -1478,33 +1476,6 @@ namespace Harmony3StrictCompat
 		{
 			if (!proj.IsFinished)
 				manager.FinishProject(proj, doCompletionDialog, researcher, doCompletionLetter);
-		}
-
-		// VFE Factory two-output splitter shows a red X ("Could not load Texture2D at ...ConveyorSplitter_NorthSouth_south"):
-		// DetermineGraphic names its texture <outputs>_<side> with the side from ForwardCell, but a splitter's ForwardCell
-		// is the output it is feeding right now (round-robin cachedSelectedOutput). The textures are named by facing
-		// (NorthSouth only _east/_west, EastWest only _north/_south). The graphic is cached, so it is only wrong when it was
-		// built while the splitter held an item: an end-of-line splitter facing east or west with exactly north + south
-		// outputs on a backed-up line draws a red X, other pairs a wrong-facing picture. The splitter branch (the first
-		// FromIntVec3 in the method) uses the splitter's Rotation instead; the merger branch is left as shipped.
-		static IEnumerable<CodeInstruction> SplitterGraphicByFacing(IEnumerable<CodeInstruction> instructions)
-		{
-			var codes = instructions.ToList();
-			var fromVec = AccessTools.Method(typeof(Rot4), nameof(Rot4.FromIntVec3));
-			int k = codes.FindIndex(c => c.Calls(fromVec));
-			if (k < 5 || !(codes[k - 4].operand is MethodInfo fwd && fwd.Name == "get_ForwardCell")
-				|| !(codes[k - 2].operand is FieldInfo pos && pos.Name == "cachedPos") || codes[k - 5].opcode != OpCodes.Ldarg_0)
-			{
-				Log.Error("[Harmony3StrictCompat] VFE Factory Building_Conveyor.DetermineGraphic shape changed, splitter picture fix not applied");
-				return codes;
-			}
-			var labels = codes[k - 5].labels;
-			codes.RemoveRange(k - 5, 6);
-			codes.InsertRange(k - 5, [
-				new CodeInstruction(OpCodes.Ldarg_0) { labels = labels },
-				new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.Rotation))),
-			]);
-			return codes;
 		}
 
 		// VFE Factory end-of-line splitter (belt in, outputs only to the sides) stops dead when the cell it faces holds a
@@ -4975,13 +4946,13 @@ namespace Harmony3StrictCompat
 			["RimWorld.QuestGen.QuestNode_Root_Mission_AncientComplex:TryGetRequiredColonistCount"] = 0xE2047C62B122924B,  // game 1.7.5014, 2026-11-29 (ancient complex mission asks for at most half the fighters)
 			["RimWorld.GravshipUtility:PreLaunchConfirmation"] = 0xB97FE6224A6B6212,                          // game 1.7.5014, 2026-11-24 (launch warning when VGE keeps the map)
 			["RimWorld.RitualOutcomeEffectWorker_GravshipLaunch:Apply"] = 0xD09FA442F6FAC626,
-			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:Prefix"] = 0x26BB4AA240F19EA4,              // VGE 1.7, DLL of 2026-10-20 17:20 (keeps the map when a colonist stays)
-			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:CanEverKeepThisMap"] = 0x479CE351B185A114,
-			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0x8AD816C302A0AD78,
+			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:Prefix"] = 0xAD4B699E06C29F70,              // VGE 1.7, DLL of 2026-12-04 (keeps the map when a colonist stays)
+			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:CanEverKeepThisMap"] = 0x39CC9942684F2E49,
+			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0xEA75BDCC26C6EAFF,
 			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
 			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0C28A21A6827CD5C,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
 			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xE4DE6EDAF33914EA,
-			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0xC2441200ED47772A, // VGE 1.7, DLL of 2026-10-20 17:20 (BAS gravship flag)
+			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0x3FABB39FA9536AE4, // VGE 1.7, DLL of 2026-12-04 (BAS gravship flag)
 			["BetterAbandonedSettlements.Patches:AbandonMapPrefix"] = 0xE694E2BEC4B5959B,                   // BAS 1.1.1, DLL of 2026-10-31 12:43
 			["BetterAbandonedSettlements.Patches:AbandonMapFinalizer"] = 0x80BD445544A465A2,
 			["VanillaQuestsExpandedTheGenerator.CompAbilityCraftAnARCComponent:Apply"] = 0xA99D1505A77AE8CC, // VQE The Generator 1.6 DLL of 2026-07-08 (finds the component in the cell)
@@ -4998,7 +4969,7 @@ namespace Harmony3StrictCompat
 			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x84176811F378C4DC,                           // StatDef overload
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs"] = 0xEBB2B7BE6E76805E,
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xA4DD7A2F7F4A707B,
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0x752583C28B1DF6E7,       // VEF 1.7, 2026-11-19 (NaN __state sentinel; still mutates shared range)
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0x5AF4AD067F1A7D9C,       // VEF 1.7, 2026-11-19 (NaN __state sentinel; still mutates shared range)
 			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x55B92979C2BF3DCD,
 			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0x55438039A644309A,                            // 1.6 build, 2026-11-01
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
@@ -5009,8 +4980,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.SpawnGroupUtility:GenerateNewGearFor"] = 0xC7A47125AA159971,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["Hospitality.Utilities.ItemUtility:PocketHeadgear"] = 0xEC7B03B8570A7845,                       // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["QuickFast.Source.H_ApparelPatches:ShouldHideApparel"] = 0x1CBEA167E2B1AAE0,               // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
-			["VEF.Apparels.CompShieldField:Draw"] = 0xB6D473E34EA6DEA2,                                  // VEF 1.7 VEF.dll, DLL of 2026-11-19 14:38
-			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x6F54E87C7896E27A,                    // VEF 1.7, 2026-11-19
+			["VEF.Apparels.CompShieldField:Draw"] = 0xF7655F88F56286EE,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-04
+			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0xCDB657D95BAE5284,                    // VEF 1.7, 2026-11-19
 			["ZCB.BackstoryReplacementPatch:Postfix"] = 0x09102092F88BEC1B,                                // Childhood Backstories 1.7 DLL of 2026-10-25 21:37
 			["ZCB.ZCBackstoryDef:IsAcceptable"] = 0x7D3BF4CD4DE2E581,
 			["AlteredCarbon.AC_Utils:IsEmptySleeve"] = 0x22D013499DE9F5AD,                                // Altered Carbon 2 1.6 DLL, 2026-10-29
@@ -5041,10 +5012,10 @@ namespace Harmony3StrictCompat
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
-			["CommonSense.ThingMaker_MakeThing_CommonSensePatch:Postfix"] = 0xE351865A0EF38D39,             // Common Sense 1.6 build, 2026-11-05
-			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0x3736DE64D224E604,
-			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0x61D455F6E62CAD49,
-			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0xC83F6DDEA821201F,
+			["CommonSense.ThingMaker_MakeThing_CommonSensePatch:Postfix"] = 0xAA5267A254BC1E16,             // Common Sense 1.7 build, 2026-12-04
+			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0xCDD024EFBB4AE30C,
+			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0x2EB7034D0BBFD1CB,
+			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0xCC6C00768A958EC4,
 			["HaulersDream.CompositableLoadoutsCompat:InitKeepApi"] = 0x3F15140E9ED2D991,                    // Hauler's Dream 1.6 build, 2026-11-05
 			["HaulersDream.CompositableLoadoutsCompat:LoadoutWantedUnits"] = 0x89C4B3F40C058F43,
 			["HaulersDream.InventoryShare:AddSharableStacksForBill"] = 0x787053FD33B7A5CC,                  // Hauler's Dream 1.6 build, 2026-11-18 (shares other pawns' inventory stacks that only its batch job can take)
@@ -5055,9 +5026,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0xEE98C0BA599358A2,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0xF1326618C10B1729,                                    // UI Rethemed - Core 1.7, DLL of 2026-11-30 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x7C35077F74F64E2F,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xB5C67977E6226CF1,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x2550DFA078B49CBE,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-04 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x64BBEBEA668E4336,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5091,8 +5062,8 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_1"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_2"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
-			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x189977C58FD30AFE,                  // VEF 1.7, 2026-11-16
-			["VEF.Weapons.TeslaProjectile:Impact"] = 0x37638DFE056D307B,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
+			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x6F0E88417864C2F7,                  // VEF 1.7, 2026-11-16
+			["VEF.Weapons.TeslaProjectile:Impact"] = 0x2877259552046754,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)
 			["PrisonerRealism.JobGiver_CleanCell:ShouldClean"] = 0x20D8FF9BEBF7F2F0,                          // Prisoner Realism 1.7, 2026-12-04 01:41 (pawn param + CanReserve added, still Home area only)
@@ -5106,16 +5077,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x70FC712817F07229,                             // UI Rethemed - Core 1.7, DLL of 2026-11-30
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8DE93B879479F481,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC6DF8B2BFFF7D1C9,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0xCA86011D6043930D,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0xA93FE678C1998197,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x0C4655D82782C70D,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x9C58E433EBD1F341,                        // UI Rethemed - Core 1.7, DLL of 2026-11-30 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7D7F80FE7C2E97A6,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x9F15F5E2344046E7,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x14219733754B998B,
-			["UIRethemed.Core.Theme:StatLine"] = 0x30BC39675705855B,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xF7FCA50D41E2F52C,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0xDE7AC2DD26937A1E,                        // UI Rethemed - Core 1.7, DLL of 2026-12-04 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0xEACD12C6F997F4DE,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x843B788EE6C4C254,
+			["UIRethemed.Core.HoverCard:AddText"] = 0xAA68563639E6F15D,
+			["UIRethemed.Core.Theme:StatLine"] = 0x64536D1696D1BBB0,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0xFF7D3C976439725B,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x469170BEE05CDF54,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xBEA710EEBA82CFE8,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xDC3E72DDC396B340,                 // gear hover card subtitle, 2026-11-16
@@ -5140,7 +5111,7 @@ namespace Harmony3StrictCompat
 			["SmartMedicine.FindBestMedicine:Find"] = 0x5C207A8C7B0E5F6A,                                        // Smart Medicine - Continued 1.7, 2026-11-12
 			["SmartMedicine.StockUpUtility:StockingUpOn"] = 0xE47440ED851F08C2,                                   // (Pawn, Thing) overload, Smart Medicine 1.7, 2026-11-09
 			["Unburned.Pretty_Patch:Prefix"] = 0xE153E3D01BE0AC50,                                                // Unburned 1.7, 2026-11-09
-			["VEF.Weapons.MeleeReachCombatUtility:IsVanillaMeleeAttack"] = 0x1CBD4E71734217C8,                    // VEF 1.7, 2026-11-16
+			["VEF.Weapons.MeleeReachCombatUtility:IsVanillaMeleeAttack"] = 0x84915C541E810137,                    // VEF 1.7, 2026-11-16
 			["SmarterVisitors.Trigger_TicksPassed_ActivateOn:Prefix"] = 0xEA4FA1B085907595,     // Smarter Visitors 1.7.0, 2026-11-08
 			["SmarterVisitors.SmarterVisitors:SetDelayValue"] = 0x08060C0803A87391,                 // Smarter Visitors 1.7.0 (visitor questions as letters)
 			["Hospitality.IncidentWorker_VisitorGroup:AskForSafety"] = 0x892BC7E79158842B,            // Hospitality 1.7, DLL of 2026-11-20 21:09 (visitor questions as letters)
@@ -5159,18 +5130,17 @@ namespace Harmony3StrictCompat
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,                           // Colony Manager Redux 1.7, DLL of 2026-11-16 10:44
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:DetermineGraphic"] = 0x2F791A57EA0AD116, // VFE Factory 1.7, DLL of 2026-11-18 17:23
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x471514D91FC8D405,      // VFE Factory 1.7, DLL of 2026-11-18 17:23
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x0F86568EE0FEED33,                           // game 1.7.5014, 2026-11-21 (no group frame)
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:SelectNextOutput"] = 0x7647CECB91A642A7, // VFE Factory 1.7, DLL of 2026-11-18 17:23
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToStorage"] = 0x1FC90CACFD97663A, // VFE Factory 1.7, DLL of 2026-11-18 17:23 (Kanban max stack)
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:GetDumpCapability"] = 0xC18ADDF4A0F62508,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:CompleteTransfer"] = 0x801B26B36B1A32BF,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryAdd"] = 0x496F782ACCE0E38D,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanAcceptItem"] = 0x5A27ECF8B10E3800,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:TransferItemTo"] = 0x9021F8A2586BAA37,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToTarget"] = 0xCCEABA6758BC961D,
-			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanStackWithAny"] = 0xBE40C866C491B523,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:SelectNextOutput"] = 0xFCECC192976FEFA2, // VFE Factory 1.7, DLL of 2026-12-04
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToStorage"] = 0xA0B0D1126A957813, // VFE Factory 1.7, DLL of 2026-12-04 (Kanban max stack)
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:GetDumpCapability"] = 0x5221A8F48555D567,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:CompleteTransfer"] = 0x8C6A7973D99EF09D,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryAdd"] = 0xE966BFAE8AC5F1CD,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanAcceptItem"] = 0xF3A7D36C6F9DC050,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:TransferItemTo"] = 0xCFDC43F2619681D5,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanTransferToTarget"] = 0x1E880860FD62572C,
+			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanStackWithAny"] = 0xFB49FAB0301CD932,
 			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0x255B59E8018120AB,                           // EPrime's Readouts 1.7 DLLs, 2026-12-02 (belt stock; first 2026-11-21)
 			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
 			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x09D80ABDB9276A61,                               // Flourish - Combat Animations 2.1.5
@@ -5180,11 +5150,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x0D46BB6DD857D20D,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0xE6E080E7A2BCBC7F,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
-			["UIRethemed.Core.HoverCard:Region"] = 0x72B150100E6E727E,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xC5CACE92E5FF452E,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x51CFC10FB9D337A4,
+			["UIRethemed.Core.HoverCard:Region"] = 0xCADE064211AC7131,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x50126E82BB65D70C,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xD00A0D55FFA2C406,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xAD16F82687E32083,
@@ -5235,9 +5205,9 @@ namespace Harmony3StrictCompat
 			["RimWorld.Bill_Production:ShouldDoNow"] = 0xE2D322F30F5BE116,                           // game 1.7.5014, 2026-11-20 (bill count cache)
 			["Inventory.BillUtility:Satisfied"] = 0xAC4273F963D8D1D6,                                // Loadout Compositing 1.7, 2026-11-22 (bill count cache, per-tag bills)
 			["Verse.Pawn:SpawnSetup"] = 0xF46351914F4F6F50,                                           // game 1.7.5014, 2026-11-23 (bill count cache dropped when colonists arrive)
-			["VanillaGravshipExpanded2.WarcomputerHelper:ApplyForcedMissRadiusBuffs"] = 0x7C5E4AA83043349A, // Vanilla Gravship Expanded - Chapter 2 1.7, 2026-11-22
-			["VanillaPsycastsExpanded.MeditationUtilities:CanUnlock"] = 0xFAD5A4F1EA4ACDD8,                 // VPE 1.7 DLL of 2026-11-26 15:51 (Dignified lock asks for next-title honor)
-			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x5048F945B3DE2802,         // (int, bool) overload, VPE 1.7 DLL of 2026-11-26 15:51 (no psylink letter for BGI's throwaway pawn)
+			["VanillaGravshipExpanded2.WarcomputerHelper:ApplyForcedMissRadiusBuffs"] = 0x59345DBD60F3518F, // Vanilla Gravship Expanded - Chapter 2 1.7, 2026-11-22
+			["VanillaPsycastsExpanded.MeditationUtilities:CanUnlock"] = 0xAAD297797DD98D60,                 // VPE 1.7 DLL of 2026-12-04 (Dignified lock asks for next-title honor)
+			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x577BD1D77EFCE296,         // (int, bool) overload, VPE 1.7 DLL of 2026-12-04 (no psylink letter for BGI's throwaway pawn)
 			["TooManyMods.TMM_VPE_FirstPsylink_InitPatch:Postfix"] = 0xA7A50097E719449A,                 // TMM PathUnlockOnFirstPsylink.dll of 2026-01-27 (no first-psylink letter for obelisk duplicates)
 			["Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation"] = 0x72F799B029B61B8A, // GCO 1.6 DLL of 2026-08-10 (fingerprint only: adds the relation before the copy turns hostile)
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
@@ -5245,9 +5215,9 @@ namespace Harmony3StrictCompat
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xA4AB64F59EBA1DA8,                                      // Quiet Wonders, DLL of 2026-11-26 19:16 (room checks for awake pawns)
 			["QuietWonders.QWEffects:Moths"] = 0x18244016474684CB,                                             // Quiet Wonders, DLL of 2026-11-26 19:16 (no moths under vac barrier roofs)
-			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
+			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
-			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
+			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
 			["GUIPerformancePatch.GppTls:Transpile"] = 0x747A165C42D057FF,                           // WOWGAG 1.7, DLL of 2026-12-04 05:32 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
 			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xB75CAFD7630AB8E2,
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x6B3C53A186A40ACC,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-04 05:32 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
@@ -5276,7 +5246,7 @@ namespace Harmony3StrictCompat
 			["Verse.AI.AttackTargetsCache:GetPotentialTargetsFor"] = 0x1638BBC83AA5FD94,
 			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x8DB1AE3A0555213E,
 			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xA266B4C48CCB556E,
-			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0x643CD7598E1EEAB4,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
+			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0xB821F080CCAD2303,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
 			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0x1F363A7C98C45E8E,
 			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0x03587DCA01359F43,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
@@ -5328,12 +5298,12 @@ namespace Harmony3StrictCompat
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
-			["VEF.Abilities.Ability:AICanUseOn"] = 0x134C80A796A7F563,                               // VEF 1.7 DLL of 2026-11-30
+			["VEF.Abilities.Ability:AICanUseOn"] = 0x6E33C676BF739B4C,                               // VEF 1.7 DLL of 2026-12-04
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x3D1D8E42962FCAFB,             // Fortified Features Framework 1.7, DLL of 2026-12-03
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
-			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0x1997625CC624E89E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
+			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0xA36E27F08AD91B1E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
 			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)

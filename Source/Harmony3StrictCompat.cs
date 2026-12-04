@@ -5214,8 +5214,8 @@ namespace Harmony3StrictCompat
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
-			["QuietWonders.QWLife:FindAsleepRooms"] = 0xA4AB64F59EBA1DA8,                                      // Quiet Wonders, DLL of 2026-11-26 19:16 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0x18244016474684CB,                                             // Quiet Wonders, DLL of 2026-11-26 19:16 (no moths under vac barrier roofs)
+			["QuietWonders.QWLife:FindAsleepRooms"] = 0x73D1FFDA7CFE3DB4,                                      // Quiet Wonders, DLL of 2026-12-04 19:45 (room checks for awake pawns)
+			["QuietWonders.QWEffects:Moths"] = 0x26EE2835F1E6A3FF,                                             // Quiet Wonders, DLL of 2026-12-04 19:45 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)

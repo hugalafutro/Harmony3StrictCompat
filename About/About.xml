@@ -223,5 +223,6 @@
 - Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).
 - Legendary Boss: prisoners and other pawns held by the colony no longer keep the red enemy health bar.
 - Vanilla: the biosculpter pod progress bar no longer disappears a game day into a cycle.
-- AutoExtractGenes + vanilla: deathresting pawns are no longer taken out of their casket into the gene extractor.</description>
+- AutoExtractGenes + vanilla: deathresting pawns are no longer taken out of their casket into the gene extractor.
+- Vanilla (Anomaly): the psychic ritual window puts back the invoker, chanters and defenders of the last cast (never the target; busy, downed or deathresting pawns are left out).</description>
 </ModMetaData>

@@ -1059,6 +1059,7 @@ namespace Harmony3StrictCompat
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
+			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 		}
@@ -5306,7 +5307,9 @@ namespace Harmony3StrictCompat
 			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0xA36E27F08AD91B1E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
-			["RimWorld.CompScanner:get_CanUseNow"] = 0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
+			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
+			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
+			["RimWorld.CompScanner:get_CanUseNow"] =0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
 			["ShowMeYourHands.HandDrawer:averageColorFromTexture"] = 0x38ECDA10D7C98931,                 // Show Me Your Hands 1.7 DLL, 2026-12-02 (UI blink: render texture left active)
@@ -11023,6 +11026,69 @@ namespace Harmony3StrictCompat
 				if (a.AllCandidatePawns.Contains(p)) continue;
 				a.TryUnassignAnyRole(p); // may move it to the spectators
 				a.SpectatorsForReading.Remove(p); // not RemoveParticipant: that adds it to the pool
+			}
+		}
+	}
+
+	// Vanilla (Anomaly): the psychic ritual window opens with every colonist under "Not participating", so the same
+	// invoker and chanters are dragged out of 20 portraits for every cast. Same idea as Gravship Crew Manifest Saver,
+	// which only handles Dialog_BeginGravshipLaunch (another class tree). Prefix on Dialog_BeginPsychicRitual.Start
+	// stores the pawns of each role, keyed by role def (Invoker, Chanter, ChanterAdvanced, Defender), so one choice
+	// serves every ritual that uses the role. Postfix on the dialog constructor puts them back. The ritual's target
+	// role is never stored: its rituals harm or change the target, so that pawn is picked by hand each time.
+	// Guards: the dialog's candidate pool (the lesson of CrewManifestCandidatesOnly), vanilla's own role check inside
+	// TryAssign (other lord such as a party, mental state, bleeding, no path, ideoligion, no psychic sensitivity), and
+	// two that vanilla lets through in the dialog: any downed pawn and a deathresting one (vanilla would wake it).
+	public class PsychicRitualLastCast : GameComponent
+	{
+		Dictionary<PsychicRitualRoleDef, List<Pawn>> last = new();
+		List<PsychicRitualRoleDef> keys;
+		List<List<Pawn>> values;
+
+		public PsychicRitualLastCast(Game game) { }
+
+		public override void ExposeData()
+		{
+			if (Scribe.mode == LoadSaveMode.Saving)
+				foreach (var pawns in last.Values) pawns.RemoveAll(p => p?.Discarded ?? true);
+			// Same call as PsychicRitualRoleAssignments.ExposeData uses for its role lists.
+			Scribe_Collections.Look(ref last, "last", LookMode.Def, LookMode.Reference, ref keys, ref values, logNullErrors: false, saveDestroyedKeys: false, saveDestroyedValues: true);
+			if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
+			last ??= new();
+			last.RemoveAll(kv => kv.Key == null || kv.Value == null);
+			foreach (var pawns in last.Values) pawns.RemoveAll(p => p == null);
+		}
+
+		internal static void Init(Harmony harmony)
+		{
+			// Game methods: read from the mod constructor, before anything patches them.
+			var ctor = AccessTools.DeclaredConstructor(typeof(Dialog_BeginPsychicRitual), [typeof(PsychicRitualDef), typeof(PsychicRitualCandidatePool), typeof(PsychicRitualRoleAssignments), typeof(Map)]);
+			Harmony3StrictCompatMod.Fingerprint("RimWorld.Dialog_BeginPsychicRitual:.ctor", ctor);
+			if (ctor == null || Harmony3StrictCompatMod.Target("RimWorld.Dialog_BeginPsychicRitual:Start") is not { } start) return;
+			harmony.Patch(ctor, postfix: new HarmonyMethod(typeof(PsychicRitualLastCast), nameof(PutBack)));
+			harmony.Patch(start, prefix: new HarmonyMethod(typeof(PsychicRitualLastCast), nameof(Remember)));
+		}
+
+		static PsychicRitualRoleDef TargetRole(PsychicRitualDef def) => (def as PsychicRitualDef_InvocationCircle)?.TargetRole;
+
+		static void Remember(PsychicRitualDef ___psychicRitualDef, PsychicRitualRoleAssignments ___assignments)
+		{
+			if (Current.Game?.GetComponent<PsychicRitualLastCast>() is not { } store) return;
+			var target = TargetRole(___psychicRitualDef);
+			foreach (var (role, pawns) in ___assignments.RoleAssignments)
+				if (role != target) store.last[role] = new List<Pawn>(pawns);
+		}
+
+		static void PutBack(PsychicRitualDef __0, PsychicRitualCandidatePool __1, PsychicRitualRoleAssignments __2)
+		{
+			if (__1 == null || __2 == null || Current.Game?.GetComponent<PsychicRitualLastCast>() is not { } store) return;
+			var target = TargetRole(__0);
+			foreach (var role in __2.RoleAssignments.Keys.ToList())
+			{
+				if (role == target || !store.last.TryGetValue(role, out var pawns)) continue;
+				foreach (var p in pawns)
+					if (p != null && __1.AllCandidatePawns.Contains(p) && !p.Downed && !p.Deathresting && !__2.PawnParticipating(p))
+						__2.TryAssign(p, role, out _);
 			}
 		}
 	}

@@ -5248,10 +5248,10 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xD992AE0993C5565E,       // VGE 1.7, DLL of 2026-10-20 17:20
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0xCE7EFB50ACFC94E1, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xC77BF2072FC32F74,                           // WOWGAG 1.7, DLL of 2026-11-30 18:36 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x2557C5DC1E4FC2B3,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xAC23B5FC3351380C,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-11-30 18:36 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x73DD24FEE383515A,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0x747A165C42D057FF,                           // WOWGAG 1.7, DLL of 2026-12-04 05:32 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xB75CAFD7630AB8E2,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x6B3C53A186A40ACC,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-04 05:32 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x2DBD9898DA355A0B,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x9679A218365EE252,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0x43500D655759A688,
 			["Verse.Reachability:CanReach"] = 0x6E460F1A7B64CB54,

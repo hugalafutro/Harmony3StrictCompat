@@ -222,5 +222,6 @@
 - Vanilla Psycasts Expanded + Too Many Mods: hostile duplicates from the duplicator obelisk no longer post "Psylink level gained" letters.
 - Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).
 - Legendary Boss: prisoners and other pawns held by the colony no longer keep the red enemy health bar.
-- Vanilla: the biosculpter pod progress bar no longer disappears a game day into a cycle.</description>
+- Vanilla: the biosculpter pod progress bar no longer disappears a game day into a cycle.
+- AutoExtractGenes + vanilla: deathresting pawns are no longer taken out of their casket into the gene extractor.</description>
 </ModMetaData>

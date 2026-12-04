@@ -410,6 +410,7 @@ namespace Harmony3StrictCompat
 			Target("RimWorld.CompShuttle:CompTick");
 			RechargeBarInside.Init(harmony);
 			ProgressBarMoteRespawn.Init(harmony);
+			GeneExtractorSkipsDeathrest.Init(harmony);
 			SmyhKeepActiveTexture.Init(harmony);
 			GravshipLaunchKeptMapNoWarning.Init(harmony);
 			FleetHoldLetsLeaversGo.Init(harmony);
@@ -4966,6 +4967,8 @@ namespace Harmony3StrictCompat
 			["RimWorld.CompShuttle:CompTick"] = 0x56C8C1DDC8B57032,
 			["RimWorld.CompRechargeable:CompTick"] = 0xA0A2C774C950AE66,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
 			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x7D6F588E13732D0C,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
+			["RimWorld.Building_GeneExtractor:CanAcceptPawn"] = 0x3ED99A71228606B2,                         // game 1.7.5028, 2026-12-04 (no deathresting pawn in the extractor)
+			["AutoExtractGenes.AutoExtractGenesAssignerComp:checkForInsertions"] = 0x6CE6C7A1EF70BC3B,   // AutoExtractGenes 1.7, DLL of 2026-11-08 (drop a pick that started deathrest)
 			["RimWorld.RestUtility:FindBedFor"] = 0x2DAEA552149CAE50,                                     // game 1.7.5014, 2026-11-25 (medical bed search for a carried baby)
 			["RimWorld.RaidStrategyWorker:CanUseWith"] = 0xB46BD7C995AC2133,                              // game 1.7.5014, 2026-11-25 (VRE Archon raid strategy for Archons only)
 			["RimWorld.RestUtility+<>c__DisplayClass14_1:<FindBedFor>b__0"] = 0x29F0E987BF1E78D1,
@@ -6130,6 +6133,35 @@ namespace Harmony3StrictCompat
 		{
 			if (__instance.mote is { Destroyed: true })
 				__instance.mote = null;
+		}
+	}
+
+	// ---- Vanilla + AutoExtractGenes: deathresting pawns pulled out of their casket -----------------------------------
+	// AutoExtractGenes skips deathresting colonists when it picks a pawn, but a pick made before the deathrest stays on
+	// the extractor. A deathresting pawn counts as downed, so vanilla WorkGiver_CarryToBuilding then carries the selected
+	// pawn into the extractor and the deathrest is interrupted. Building_GeneExtractor.CanAcceptPawn, which the carry work
+	// giver, the selection menu and AutoExtractGenes all ask, now refuses a deathresting pawn. AutoExtractGenes also
+	// drops a pick that is deathresting, so the extractor goes on to another pawn and takes this one after its deathrest.
+	static class GeneExtractorSkipsDeathrest
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Building_GeneExtractor:CanAcceptPawn") is { } accept)
+				harmony.Patch(accept, postfix: new HarmonyMethod(typeof(GeneExtractorSkipsDeathrest), nameof(RefuseDeathresting)));
+			if (Harmony3StrictCompatMod.Target("AutoExtractGenes.AutoExtractGenesAssignerComp:checkForInsertions") is { } check)
+				harmony.Patch(check, prefix: new HarmonyMethod(typeof(GeneExtractorSkipsDeathrest), nameof(DropDeathrestingPick)));
+		}
+
+		static void RefuseDeathresting(Pawn pawn, ref AcceptanceReport __result)
+		{
+			if (__result.Accepted && pawn.Deathresting)
+				__result = "CommandDisabledDeathresting".Translate(pawn);
+		}
+
+		static void DropDeathrestingPick(ThingComp __instance)
+		{
+			if (__instance.parent is Building_GeneExtractor { SelectedPawn.Deathresting: true } extractor && extractor.innerContainer.Count == 0)
+				extractor.SelectedPawn = null;
 		}
 	}
 

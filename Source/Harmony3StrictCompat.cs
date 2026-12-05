@@ -1018,6 +1018,7 @@ namespace Harmony3StrictCompat
 			}
 			VfeFactoryNoInsertHopperNotBetterStorage.Init(harmony);
 			WppFightTargetCheapValidatorMethod.Init(harmony);
+			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
 			ModWorkGiverScans.Init(harmony);
 			VanillaWorkSearchScans.Init(harmony);
@@ -5223,6 +5224,9 @@ namespace Harmony3StrictCompat
 			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x774DD9931956F730,
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xA9CD18F104EF8FA0,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-04 21:44 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
 			["GUIPerformancePatch.GppFightTarget:Post"] = 0x80ED1239B4B9BABD,
+			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
+			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
+			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0x9679A218365EE252,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0x43500D655759A688,
 			["Verse.Reachability:CanReach"] = 0x6E460F1A7B64CB54,
@@ -7296,6 +7300,56 @@ namespace Harmony3StrictCompat
 				reported = true;
 				Log.Message($"[Harmony3StrictCompat] Factory hoppers with inserting off: {refused} haul-list checks no longer count one as a better storage");
 			}
+		}
+	}
+
+	// ---- Show Me Your Tools + PAWN DEPTH ORDER: tool height follows the pawn's real draw height ------------------
+	// SMYT puts the tool, hands and arms at the bare Pawn altitude plus a body layer (90 = over the body, -10 = under
+	// it when facing north). The pawn itself is not drawn at the bare Pawn altitude: the game adds a fixed per-pawn
+	// offset of up to one altitude step (Pawn_DrawTracker.SeededYOffset), and PAWN DEPTH ORDER replaces that offset
+	// in a DrawPos postfix with its own, +0.1 for a pawn standing alone (273 body layers) and -0.26..+0.55 in a
+	// crowd. So with that mod every "over the body" tool sat under the whole pawn. Seen 2026-12-05 on every worker
+	// facing south; with SMYT's "tools match pawn depth" off (mote altitude, +0.18) the tool showed again. Every
+	// "Pawn altitude" SMYT reads in these three methods gets the distance from there to the pawn's DrawPos added.
+	static class SmytToolsAtPawnHeight
+	{
+		internal static void Init(Harmony harmony)
+		{
+			var add = new HarmonyMethod(typeof(SmytToolsAtPawnHeight), nameof(AddOwnOffset));
+			foreach (var name in new[] { "JobEffects.ToolAnimator:SetDrawAltitudes", "JobEffects.ToolAnimator:DrawHolster", "JobEffects.ArmRenderer:DrawArms" })
+				if (Harmony3StrictCompatMod.Target(name) is { } method)
+					harmony.Patch(method, transpiler: add);
+		}
+
+		static IEnumerable<CodeInstruction> AddOwnOffset(IEnumerable<CodeInstruction> instructions, MethodBase original)
+		{
+			var altitudeFor = AccessTools.Method(typeof(Altitudes), nameof(Altitudes.AltitudeFor), new[] { typeof(AltitudeLayer) });
+			// All three are static, so the parameter index is the argument index.
+			int pawnArg = original.IsStatic ? Array.FindIndex(original.GetParameters(), p => p.ParameterType == typeof(Pawn)) : -1;
+			int added = 0;
+			CodeInstruction previous = null;
+			foreach (var code in instructions)
+			{
+				yield return code;
+				if (pawnArg >= 0 && code.Calls(altitudeFor) && previous != null && previous.LoadsConstant((long)AltitudeLayer.Pawn))
+				{
+					yield return new CodeInstruction(OpCodes.Ldarg, pawnArg);
+					yield return CodeInstruction.Call(typeof(SmytToolsAtPawnHeight), nameof(OwnOffset));
+					yield return new CodeInstruction(OpCodes.Add);
+					added++;
+				}
+				previous = code;
+			}
+			if (added == 0)
+				Log.Error($"[Harmony3StrictCompat] {original.DeclaringType?.Name}.{original.Name} reads no Pawn altitude any more: Show Me Your Tools updated, redo the tool height fix");
+		}
+
+		static float OwnOffset(Pawn pawn)
+		{
+			if (pawn == null)
+				return 0f;
+			// DrawPos tweens from the map position, so an unspawned pawn (SMYT's settings preview) keeps the seeded offset.
+			return pawn.Spawned ? pawn.DrawPos.y - AltitudeLayer.Pawn.AltitudeFor() : pawn.Drawer.SeededYOffset;
 		}
 	}
 

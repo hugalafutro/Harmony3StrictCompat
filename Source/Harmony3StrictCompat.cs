@@ -5213,7 +5213,7 @@ namespace Harmony3StrictCompat
 			["VanillaPsycastsExpanded.MeditationUtilities:CanUnlock"] = 0xAAD297797DD98D60,                 // VPE 1.7 DLL of 2026-12-04 (Dignified lock asks for next-title honor)
 			["VanillaPsycastsExpanded.Hediff_PsycastAbilities:ChangeLevel"] = 0x577BD1D77EFCE296,         // (int, bool) overload, VPE 1.7 DLL of 2026-12-04 (no psylink letter for BGI's throwaway pawn)
 			["TooManyMods.TMM_VPE_FirstPsylink_InitPatch:Postfix"] = 0xA7A50097E719449A,                 // TMM PathUnlockOnFirstPsylink.dll of 2026-01-27 (no first-psylink letter for obelisk duplicates)
-			["Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation"] = 0x72F799B029B61B8A, // GCO 1.6 DLL of 2026-08-10 (fingerprint only: adds the relation before the copy turns hostile)
+			["Genderbending_CorruptedObelisk.GenderedPawnDuplicatorUtility:TryAddBloodRelation"] = 0x8A810DEE09B6EF86, // GCO DLL of 2026-12-05 (fingerprint only: adds the relation before the copy turns hostile; new EnableDuplicateRelation setting, still no faction check)
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)

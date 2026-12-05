@@ -419,6 +419,8 @@ namespace Harmony3StrictCompat
 			VqeArcComponentFindsComponent.Init(harmony);
 			VqeArcCalibrationTimerReset.Init(harmony);
 			VqeArcOverdriveCooldownLoad.Init(harmony);
+			Vfem2ContractedRecipePaste.Init(harmony);
+			ReplaceStuffSameDefInteractionSpot.Init(harmony);
 			harmony.Patch(AccessTools.Method(typeof(CompTransporter), nameof(CompTransporter.Notify_ThingAdded)),
 				postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShuttleClockStartsAtBoarding)));
 			foreach (var csClean in new[] { "CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0", "CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1" })
@@ -4964,6 +4966,9 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Tick"] = 0xBBE5A78F0E593CC7,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Signal_FuelRodCalibrationStarted"] = 0x226F3DB2D29984C3,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
+			["VFEMedieval.RecipePatches:ContractedRecipe"] = 0x136DBCCAEF38BCED,                               // VFE Medieval 2 1.6 DLL, 2026-12-05 (new clone per call)
+			["ImprovedWorkbenches.BillCopyPaste:DoPasteInto"] = 0x53836C026B542BFA,                            // BWM 1.7 Waylith, 2026-12-05 (workbench overload)
+			["RimWorld.PlaceWorker_PreventInteractionSpotOverlap:AllowsPlacing"] = 0x5A21A36FE6BF75E6,          // game 1.7, 2026-12-05 (Replace Stuff same-def swap)
 			["RimWorld.Selector:SelectUnderMouse"] = 0xAD3DBA54362C0CE9,                                    // game 1.7.5013, 2026-11-18
 			["RimWorld.Selector+<>c:<SelectUnderMouse>b__45_0"] = 0x1EF550DF9A8BDED4,
 			["Verse.GizmoGridDrawer:DrawGizmoGrid"] = 0xC221AD22DE62FDD6,
@@ -6249,6 +6254,94 @@ namespace Harmony3StrictCompat
 		{
 			if (Scribe.mode == LoadSaveMode.LoadingVars && (___overdrive || ___overdriveCanBeReUsedTimer > 0))
 				___overdriveCanBeReUsed = false;
+		}
+	}
+
+	// ---- VFE Medieval 2 mannequin stand + Better Workbench Management: bills cannot be pasted ------------------------
+	// A workbench linked to a mannequin stand gets "contracted" recipes (90% ingredients). RecipePatches.ContractedRecipe
+	// makes a new RecipeDef clone on every call and keeps no original-to-clone map, and while the bills tab is open the
+	// bench's AllRecipes is swapped to a separate list of clones. BWM's paste check (BillCopyPaste.CanWorkTableDoRecipeNow)
+	// is AllRecipes.Contains(bill.recipe), an identity test a clone never passes, so no paste button shows once a
+	// copied bill comes from, or goes to, a mannequin-linked bench (seen 2026-12-05 on steel electric tailor benches).
+	// ContractedRecipe now returns one clone per recipe; BWM's check takes whichever form of the copied recipe (original
+	// or clone) the bench lists; after a BWM paste into a bench without a mannequin its bills get the original recipe
+	// back, so the 90% clone does not leak (a bench with a mannequin is re-contracted by VFE Medieval 2's AddBill postfix).
+	static class Vfem2ContractedRecipePaste
+	{
+		static readonly Dictionary<RecipeDef, RecipeDef> clones = new(), originals = new();
+		static ThingDef mannequin;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VFEMedieval.RecipePatches:ContractedRecipe") is not { } contract) return;
+			harmony.Patch(contract, prefix: new HarmonyMethod(typeof(Vfem2ContractedRecipePaste), nameof(ReuseClone)),
+				postfix: new HarmonyMethod(typeof(Vfem2ContractedRecipePaste), nameof(RecordClone)));
+			if (Harmony3StrictCompatMod.Target("ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow") is { } canDo)
+				harmony.Patch(canDo, prefix: new HarmonyMethod(typeof(Vfem2ContractedRecipePaste), nameof(MatchBenchRecipe)));
+			if (Harmony3StrictCompatMod.Target("ImprovedWorkbenches.BillCopyPaste:DoPasteInto", args: new[] { typeof(Building_WorkTable), typeof(bool) }) is { } paste)
+				harmony.Patch(paste, postfix: new HarmonyMethod(typeof(Vfem2ContractedRecipePaste), nameof(RestoreOriginals)));
+		}
+
+		static bool ReuseClone(RecipeDef recipe, ref RecipeDef __result)
+		{
+			if (recipe == null || !clones.TryGetValue(recipe, out var clone)) return true;
+			__result = clone;
+			return false;
+		}
+
+		static void RecordClone(RecipeDef recipe, RecipeDef __result)
+		{
+			if (recipe == null || __result == null || __result == recipe || clones.ContainsKey(recipe)) return;
+			clones[recipe] = __result;
+			originals[__result] = recipe;
+		}
+
+		static void MatchBenchRecipe(Building_WorkTable workTable, ref RecipeDef recipe)
+		{
+			if (recipe == null || clones.Count == 0) return;
+			var original = originals.TryGetValue(recipe, out var o) ? o : recipe;
+			var all = workTable.def.AllRecipes;
+			if (all == null || all.Contains(recipe) || !clones.TryGetValue(original, out var clone)) return;
+			if (all.Contains(original)) recipe = original;
+			else if (all.Contains(clone)) recipe = clone;
+		}
+
+		static void RestoreOriginals(Building_WorkTable workTable)
+		{
+			if (originals.Count == 0 || workTable?.BillStack == null) return;
+			mannequin ??= DefDatabase<ThingDef>.GetNamedSilentFail("VFEM2_MannequinStand");
+			if (workTable.GetComp<CompAffectedByFacilities>()?.LinkedFacilitiesListForReading.Any(f => f.def == mannequin) == true) return;
+			foreach (var bill in workTable.BillStack.Bills)
+				if (bill.recipe != null && originals.TryGetValue(bill.recipe, out var original)) bill.recipe = original;
+		}
+	}
+
+	// ---- Replace Stuff: a bench cannot be replaced by the same bench in another material ------------------------------
+	// Vanilla benches with PlaceWorker_PreventInteractionSpotOverlap (electric and hand tailoring bench, butcher table,
+	// most others) reject a steel blueprint over a wooden one: the old bench's interaction spot is the new one's.
+	// Replace Stuff's IgnoreInteractionSpotOverlap only skips the old thing for a new-def replacement (NewThing.CanReplace
+	// is false for the same built def), not for its own same-def stuff swap. Benches without this placeworker (VFE electric
+	// butcher table) were never affected. When the check fails and a building of the same def stands at the same cell and
+	// rotation, the check runs again ignoring that building, so other overlaps still block placement.
+	static class ReplaceStuffSameDefInteractionSpot
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (AccessTools.TypeByName("Replace_Stuff.NewThing.IgnoreInteractionSpotOverlap") == null) return;
+			if (Harmony3StrictCompatMod.Target("RimWorld.PlaceWorker_PreventInteractionSpotOverlap:AllowsPlacing") is { } allows)
+				harmony.Patch(allows, postfix: new HarmonyMethod(typeof(ReplaceStuffSameDefInteractionSpot), nameof(IgnoreReplacedBuilding)));
+		}
+
+		static void IgnoreReplacedBuilding(PlaceWorker_PreventInteractionSpotOverlap __instance, ref AcceptanceReport __result,
+			BuildableDef checkingDef, IntVec3 loc, Rot4 rot, Map map, Thing thingToIgnore, Thing thingToPlace)
+		{
+			if (__result.Accepted || thingToIgnore != null || map == null || checkingDef is not ThingDef { MadeFromStuff: true } def) return;
+			foreach (var old in loc.GetThingList(map))
+				if (old.def == def && old.Position == loc && old.Rotation == rot)
+				{
+					__result = __instance.AllowsPlacing(checkingDef, loc, rot, map, old, thingToPlace);
+					return;
+				}
 		}
 	}
 

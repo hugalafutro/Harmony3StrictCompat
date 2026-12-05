@@ -418,6 +418,7 @@ namespace Harmony3StrictCompat
 			BasGravshipFlagForVge.Init(harmony);
 			VqeArcComponentFindsComponent.Init(harmony);
 			VqeArcCalibrationTimerReset.Init(harmony);
+			VqeArcOverdriveCooldownLoad.Init(harmony);
 			harmony.Patch(AccessTools.Method(typeof(CompTransporter), nameof(CompTransporter.Notify_ThingAdded)),
 				postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShuttleClockStartsAtBoarding)));
 			foreach (var csClean in new[] { "CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0", "CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1" })
@@ -4962,6 +4963,7 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithCalibration:Signal_CalibrationStarted"] = 0xE048083040DDCFA9,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Tick"] = 0xBBE5A78F0E593CC7,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Signal_FuelRodCalibrationStarted"] = 0x226F3DB2D29984C3,
+			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
 			["RimWorld.Selector:SelectUnderMouse"] = 0xAD3DBA54362C0CE9,                                    // game 1.7.5013, 2026-11-18
 			["RimWorld.Selector+<>c:<SelectUnderMouse>b__45_0"] = 0x1EF550DF9A8BDED4,
 			["Verse.GizmoGridDrawer:DrawGizmoGrid"] = 0xC221AD22DE62FDD6,
@@ -6224,6 +6226,29 @@ namespace Harmony3StrictCompat
 		static void ResetFuelRods(ref int ___fuelRodCalibrationTimer)
 		{
 			if (___fuelRodCalibrationTimer > 60000) ___fuelRodCalibrationTimer = 0;
+		}
+	}
+
+	// ---- VQE The Generator: overdrive cooldown is lost on every load -----------------------------------------------
+	// Building_GenetronOverdrive.ExposeData scribes the field overdrive twice, the second time under the label
+	// "overdriveCanBeReUsed"; the field overdriveCanBeReUsed itself is never saved and comes back as true (its
+	// initializer) after every load. The "ARC overdrive" gizmo is then clickable during an overdrive or its 30-day
+	// cooldown, the cooldown timer (saved, but only counted while the flag is false) stands still, and a load on
+	// cooldown allows a new overdrive at once (seen 2026-12-05 on an Isotopic ARC). The flag is false exactly while
+	// an overdrive runs or the cooldown timer has started (Signal_OverdriveOffCooldown sets both back), so rebuild
+	// it from those two saved fields after loading; no extra save data.
+	static class VqeArcOverdriveCooldownLoad
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData") is { } expose)
+				harmony.Patch(expose, postfix: new HarmonyMethod(typeof(VqeArcOverdriveCooldownLoad), nameof(RestoreFlag)));
+		}
+
+		static void RestoreFlag(bool ___overdrive, int ___overdriveCanBeReUsedTimer, ref bool ___overdriveCanBeReUsed)
+		{
+			if (Scribe.mode == LoadSaveMode.LoadingVars && (___overdrive || ___overdriveCanBeReUsedTimer > 0))
+				___overdriveCanBeReUsed = false;
 		}
 	}
 

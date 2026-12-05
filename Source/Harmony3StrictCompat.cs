@@ -10886,6 +10886,9 @@ namespace Harmony3StrictCompat
 	//    every map whose world object is not a player home; suspended jobs are ignored by the alert and can be
 	//    resumed from the Overview tab. Jobs created before this fix are suspended when their map loads (the
 	//    Power tab is disabled on a map without a powered manager building, so the player cannot reach them).
+	//    "Player home" means a player Settlement (2026-12-05): the first test (player faction + canBePlayerHome)
+	//    also passed for every claimed space map, since vanilla ClaimableSpace (all asteroids) can be a player
+	//    home, so a second gravship (Gravship Fleet) parked at an asteroid field kept an active Power job.
 	//  - Every launch confirmation carried "no manager database on the ship: jobs of this map will not be brought
 	//    over" whenever the launch map had any job, that Power job included. Not bringing jobs along is what the
 	//    user wants; the mod has no switch for the line. Removed.
@@ -10918,7 +10921,7 @@ namespace Harmony3StrictCompat
 				harmony.Patch(launchText, prefix: new HarmonyMethod(me, nameof(NoLaunchLine)));
 		}
 
-		static bool Home(Map map) => map.Parent is { } parent && parent.Faction == Faction.OfPlayer && parent.def.canBePlayerHome;
+		static bool Home(Map map) => map.Parent is Settlement settlement && settlement.Faction == Faction.OfPlayer;
 
 		static void SuspendAwayFromHome(MapComponent __0, object __result)
 		{

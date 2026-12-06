@@ -420,6 +420,7 @@ namespace Harmony3StrictCompat
 			VqeArcCalibrationTimerReset.Init(harmony);
 			VqeArcOverdriveCooldownLoad.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
+			GravEngineNoNestedSubstructureUpdate.Init(harmony);
 			Vfem2ContractedRecipePaste.Init(harmony);
 			ReplaceStuffSameDefInteractionSpot.Init(harmony);
 			harmony.Patch(AccessTools.Method(typeof(CompTransporter), nameof(CompTransporter.Notify_ThingAdded)),
@@ -4944,6 +4945,7 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,        // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
+			["RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded"] = 0x8DC3453F14154319,               // 1.7.5028 (nested flood fill with two engines on a map)
 			["VFEMedieval.RecipePatches:ContractedRecipe"] = 0x136DBCCAEF38BCED,                               // VFE Medieval 2 1.6 DLL, 2026-12-05 (new clone per call)
 			["ImprovedWorkbenches.BillCopyPaste:DoPasteInto"] = 0x53836C026B542BFA,                            // BWM 1.7 Waylith, 2026-12-05 (workbench overload)
 			["RimWorld.PlaceWorker_PreventInteractionSpotOverlap:AllowsPlacing"] = 0x5A21A36FE6BF75E6,          // game 1.7, 2026-12-05 (Replace Stuff same-def swap)
@@ -6263,6 +6265,44 @@ namespace Harmony3StrictCompat
 			foreach (object o in Find.Selector.SelectedObjectsListForReading)
 				if (barrierType.IsInstanceOfType(o)) { first = o; break; }
 			lastFrame.SetValue(null, first == __instance ? -1 : Time.frameCount);
+		}
+	}
+
+	// ---- Vanilla Odyssey, two grav engines on one map (Gravship Fleet, VGE gravjumper): nested flood fill ---------------
+	// Building_GravEngine.UpdateSubstructureIfNeeded flood-fills from the engine; the pass check calls
+	// GravshipUtility.InsideFootprint, which asks every footprint maker CompGravshipFacility.CanBeActive, which reads
+	// the substructure of that part's engine. With one engine that read is a no-op (its dirty flag is already cleared).
+	// With a second engine that is dirty too, the read starts a second fill on the map's one FloodFiller: the game logs
+	// "Nested FloodFill calls are not allowed", the inner fill empties the shared open queue, and the outer engine
+	// keeps a cut-short substructure until it is dirtied again (66 errors on 2026-12-05/06 with a gravship and a VGE
+	// gravjumper on the home map; a second route starts from the hull layers regenerated at the end of an update).
+	// While one engine's update runs, a dirty other engine now skips its update and answers from its last
+	// substructure; it stays dirty and updates on its own next read (its power comp reads it every tick).
+	// ponytail: the outer engine sees the other ship's parts as of that ship's last update; only matters for a cell
+	// that just the other ship's part covers. Update all engines in dependency order if that ever shows.
+	static class GravEngineNoNestedSubstructureUpdate
+	{
+		static int depth;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded") is { } update)
+				harmony.Patch(update, prefix: new HarmonyMethod(typeof(GravEngineNoNestedSubstructureUpdate), nameof(OneAtATime)),
+					finalizer: new HarmonyMethod(typeof(GravEngineNoNestedSubstructureUpdate), nameof(Done)));
+		}
+
+		static bool OneAtATime(Building_GravEngine __instance, ref bool __state)
+		{
+			if (!__instance.substructureDirty) return true;
+			if (depth > 0) return false;
+			depth++;
+			__state = true;
+			return true;
+		}
+
+		static void Done(bool __state)
+		{
+			if (__state) depth--;
 		}
 	}
 

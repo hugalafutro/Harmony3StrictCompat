@@ -419,6 +419,7 @@ namespace Harmony3StrictCompat
 			VqeArcComponentFindsComponent.Init(harmony);
 			VqeArcCalibrationTimerReset.Init(harmony);
 			VqeArcOverdriveCooldownLoad.Init(harmony);
+			VgeVacBarrierColorGizmos.Init(harmony);
 			Vfem2ContractedRecipePaste.Init(harmony);
 			ReplaceStuffSameDefInteractionSpot.Init(harmony);
 			harmony.Patch(AccessTools.Method(typeof(CompTransporter), nameof(CompTransporter.Notify_ThingAdded)),
@@ -4941,6 +4942,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Tick"] = 0xBBE5A78F0E593CC7,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Signal_FuelRodCalibrationStarted"] = 0x226F3DB2D29984C3,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
+			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,        // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
+			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
 			["VFEMedieval.RecipePatches:ContractedRecipe"] = 0x136DBCCAEF38BCED,                               // VFE Medieval 2 1.6 DLL, 2026-12-05 (new clone per call)
 			["ImprovedWorkbenches.BillCopyPaste:DoPasteInto"] = 0x53836C026B542BFA,                            // BWM 1.7 Waylith, 2026-12-05 (workbench overload)
 			["RimWorld.PlaceWorker_PreventInteractionSpotOverlap:AllowsPlacing"] = 0x5A21A36FE6BF75E6,          // game 1.7, 2026-12-05 (Replace Stuff same-def swap)
@@ -6228,6 +6231,38 @@ namespace Harmony3StrictCompat
 		{
 			if (Scribe.mode == LoadSaveMode.LoadingVars && (___overdrive || ___overdriveCanBeReUsedTimer > 0))
 				___overdriveCanBeReUsed = false;
+		}
+	}
+
+	// ---- Vanilla Gravship Expanded: vac barrier color buttons flicker ------------------------------------------------
+	// Building_VacBarrier_Recolorable.GetGizmos yields "Change color", "Copy color" and "Paste color" only on the first
+	// GetGizmos call of a frame (static LastBarrierGizmoUpdateFrameCount = Time.frameCount), meant to show them once for
+	// a multi-selection. Vanilla's gizmo grid gathers once per frame, but any other caller earlier in the same frame
+	// (a mod's hotkey or selection helper, the bridge) uses up that call, so the grid of that frame has no color buttons
+	// and "Build copy" moves left; the bar flickers between the two layouts, also while paused (seen 2026-12-06).
+	// Set the field before each call instead: the first selected recolorable barrier always yields them (its
+	// ExtraSelectedBarriers covers the whole selection), every other barrier never does.
+	static class VgeVacBarrierColorGizmos
+	{
+		static Type barrierType;
+		static FieldInfo lastFrame;
+
+		internal static void Init(Harmony harmony)
+		{
+			Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"); // fingerprint only: the frame check
+			if (Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos") is not { } gizmos) return;
+			barrierType = gizmos.DeclaringType;
+			lastFrame = AccessTools.Field(barrierType, "LastBarrierGizmoUpdateFrameCount");
+			if (lastFrame == null) { Log.Error("[Harmony3StrictCompat] VGE vac barrier: LastBarrierGizmoUpdateFrameCount not found"); return; }
+			harmony.Patch(gizmos, prefix: new HarmonyMethod(typeof(VgeVacBarrierColorGizmos), nameof(FirstSelectedYields)));
+		}
+
+		static void FirstSelectedYields(Thing __instance)
+		{
+			object first = null;
+			foreach (object o in Find.Selector.SelectedObjectsListForReading)
+				if (barrierType.IsInstanceOfType(o)) { first = o; break; }
+			lastFrame.SetValue(null, first == __instance ? -1 : Time.frameCount);
 		}
 	}
 

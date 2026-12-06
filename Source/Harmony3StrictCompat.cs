@@ -497,6 +497,10 @@ namespace Harmony3StrictCompat
 				harmony.Patch(raidInfo, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(FriendlyRaidDressedForCold)));
 			// Smarter Visitors' leave dialog gets Event Image Popup's visitor picture; both mods fingerprinted.
 			var eipAdd = Target("EventImagePopup.Patch_WindowStackAdd:Prefix");
+			if (Target("StylishDialogs.DialogCollagePatch:Place") != null
+				&& Target("EventImagePopup.Patch_StylishDialogsCompat:SizePostfix") != null)
+				harmony.Patch(AccessTools.Method(typeof(Window), "SetInitialSizeAndPosition"),
+					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdKeepGrownHeight)) { after = ["costel.stylishdialogs"] });
 			if (Target("StylishDialogs.CollageLayout:Decoration") != null && Target("StylishDialogs.DialogCollagePatch:Place") != null
 				&& Target("StylishDialogs.DialogCollagePatch:Get") is { } sdGet)
 			{
@@ -3781,6 +3785,25 @@ namespace Harmony3StrictCompat
 			__instance.windowRect.x = Math.Max(0f, __instance.windowRect.x - shift);
 		}
 
+		// ---- Stylish Dialogs x Event Image Popup: picture letters squash the options to half a line ------------------
+		// Event Image Popup puts its picture above the heading of a Stylish dialog: it moves the heading down by the
+		// banner height and makes the window that much taller through a postfix on Dialog_NodeTree.InitialSize. Since
+		// 2026-12-06 Stylish Dialogs sets the window rect itself (DialogCollagePatch.Place, its size/offset setting)
+		// and ignores InitialSize, so the window stays 500 px tall while the heading still moves down: body and
+		// options get the few pixels left (options half a line tall, scrolled; with a tall picture "Jump to" and the
+		// rest are off the panel). Give the window back the height InitialSize asks for, growing it equally up and
+		// down from where Stylish placed it and kept on screen. Event Image Popup reads the real height when it draws.
+		static void SdKeepGrownHeight(Window __instance)
+		{
+			var type = __instance.GetType();
+			if (type != typeof(Dialog_NodeTree) && type != typeof(Dialog_NodeTreeWithFactionInfo)) return;
+			ref var rect = ref __instance.windowRect;
+			float want = Math.Min(__instance.InitialSize.y, UI.screenHeight);
+			if (want <= rect.height + 0.5f) return;
+			rect.y = Mathf.Clamp(Mathf.Round(rect.y - (want - rect.height) / 2f), 0f, UI.screenHeight - want);
+			rect.height = want;
+		}
+
 		// ---- Smarter Visitors x Event Image Popup: "visitors are about to leave" has no picture --------------------
 		// Event Image Popup only decorates a Dialog_NodeTree opened while a letter or an incident is in scope. Smarter
 		// Visitors asks "they are afraid to leave (temperature ...), may they stay?" with a Dialog_MessageBox from a
@@ -4898,6 +4921,7 @@ namespace Harmony3StrictCompat
 			["StylishDialogs.CollageLayout:Decoration"] = 0x7438EC06C7138239,                              // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (centre the panel)
 			["StylishDialogs.DialogCollagePatch:Get"] = 0xFCCFA9377143C1D8,
 			["StylishDialogs.DialogCollagePatch:Place"] = 0x79D5DA341847107C,
+			["EventImagePopup.Patch_StylishDialogsCompat:SizePostfix"] = 0x29D92AD102BD2DAB,               // Event Image Popup, DLL of 2026-11-23 (grows InitialSize for the banner; Stylish Place ignores it)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils"] = 0x98754CD024471CA6,               // VFE Pirates 1.7 + Shelf Stack Logistics, 2026-11-21 (welding uses the pickup point)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils/MoveNext"] = 0x8E5A0D6D7B3FDABF,
 			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x4F41E4AC2D5CEB22,

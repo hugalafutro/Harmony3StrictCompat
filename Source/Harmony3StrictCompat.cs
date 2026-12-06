@@ -1036,7 +1036,6 @@ namespace Harmony3StrictCompat
 			BbRequestOnStockedMap.Init(harmony);
 			UirArchitectTwoLineNames.Init(harmony);
 			UirArchitectFoldedOnFirstOpen.Init(harmony);
-			UirSocialRowsPerPawn.Init(harmony);
 			UirLabelDrawRoom.Init(harmony);
 			AdaptedTextOncePerSecond.Init(harmony);
 			NoSampleOnEndedSustainer.Init(harmony);
@@ -2852,9 +2851,9 @@ namespace Harmony3StrictCompat
 		// body part, so such items fall into Extra ("headgear" covering no head part) and the Hands/Feet cells stay
 		// empty. Items on Overhead/EyeCover that cover hands or feet and no head, torso or leg group go to those cells.
 		static Type uirDollSlot;
-		static bool UirHandsFeetSlot(Apparel ap, ref object __result)
+		static bool UirHandsFeetSlot(ThingDef def, ref object __result)
 		{
-			var props = ap.def.apparel;
+			var props = def.apparel;
 			var layers = props.layers;
 			if (layers == null || !(layers.Contains(ApparelLayerDefOf.Overhead) || layers.Contains(ApparelLayerDefOf.EyeCover)))
 				return true;
@@ -4961,7 +4960,7 @@ namespace Harmony3StrictCompat
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xA4DD7A2F7F4A707B,
 			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0x173C12F536150C0E,       // VEF 1.7, 2026-12-05 (NaN __state sentinel; still mutates shared range)
 			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x55B92979C2BF3DCD,
-			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0x55438039A644309A,                            // 1.6 build, 2026-11-01
+			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0xC0C2E8626AE0A3CB,                            // Triumphant Research, DLL of 2026-12-06 03:58 (Debug build)
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
 			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
 			["GiddyUp.Jobs.JobDriver_Mounted:RiderShouldDismount"] = 0xD640A3387DDD8D48,                          // Giddy-Up 2 Continued 2.2.5, 2026-11-25 (parking re-path to a building's centre cell)
@@ -4980,7 +4979,7 @@ namespace Harmony3StrictCompat
 			["HospitalityCasino.CompVendingMachine:CompInspectStringExtra"] = 0x4C16897C23044EC3,            // Casino 1.7, 2026-11-06
 			["Caveworld_Flora_Unleashed.FruitingBody:get_LabelMouseover"] = 0xB098C8B9BC3CE626,                 // Biomes! Caverns 1.7, 2026-10-20
 			["Caveworld_Flora_Unleashed.GenCaveFungusReproduction:TryGrowMycelium"] = 0x614612774F447421,         // Biomes! Caverns 1.7, 2026-10-20
-			["ilyvion.LoadingProgress.StartupImpact.ModInfoList:GetModInfoFor"] = 0x357ECDB8A7CA4051,          // Loading Progress 1.7, 2026-12-03
+			["ilyvion.LoadingProgress.StartupImpact.ModInfoList:GetModInfoFor"] = 0xEA20C86AE52A4742,          // Loading Progress 1.7 (0.21.3), 2026-12-06
 			["Inventory.BWM_DoWindowContentsPatch_Patch:Transpiler"] = 0x1208A46933A47D41,                     // Loadout Compositing 1.7, 2026-10-28
 			["Inventory.BWM_DoWindowContentsPatch_Patch:ShouldCountAway"] = 0xA22693055B6314E7,                // Loadout Compositing 1.7, 2026-10-28
 			["Inventory.LoadoutManager+<>c__DisplayClass26_0:<PawnsFor>b__0"] = 0x38A0852441BA634B,            // Loadout Compositing 1.7, 2026-12-01
@@ -5016,9 +5015,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x360757FEE983D6C6,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0xEEC1A32EEAD6C0B0,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-04 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x1017058514D22B59,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0x7D11C9A91E3AB006,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0xBC8567413AA20062,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-04 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x6E390250E76E7160,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5067,23 +5066,23 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x4BFDC54C58E19B01,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0xD0B390966F9AECA9,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x7CDE4FECC57C035F,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x8D3C0AE3666ACE9F,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x697D888452505D0D,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x16CBB73FF7C597F1,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x65CA018C7A4085EE,                        // UI Rethemed - Core 1.7, DLL of 2026-12-04 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x9E9F403BF3F07780,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xECDBC7C29EEE91D7,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x154AF5BFCDFE76BA,
-			["UIRethemed.Core.Theme:StatLine"] = 0x25F7349FF7055F4F,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0x2E8304721F23FACB,
-			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x9DF8A87855DBD094,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
-			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x1B70BD67E5248E8E,
-			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x1A06D0F2FCFA1F72,                 // gear hover card subtitle, 2026-11-16
-			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x56093342126C6035,
-			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0xBBF12F373800645A,
-			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0xFCCED12AC721E5D5,             // compare side colours, 2026-11-20
-			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0xDA2ADC2579708947,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0xD0969CF69C00ADD1,                        // UI Rethemed - Core 1.7, DLL of 2026-12-04 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x5858ADB5A81AA230,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xA87C46E5E4F3BCC9,
+			["UIRethemed.Core.HoverCard:AddText"] = 0x8886F730D15D4BB7,
+			["UIRethemed.Core.Theme:StatLine"] = 0x3DE0E7D875D2A08A,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0xE18DC5B528B00B0F,
+			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0xD71EA960F496659D,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x73446219F5DFF0EA,
+			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x6D5973E72364DC85,                 // gear hover card subtitle, 2026-11-16
+			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x40DEBBCA9F14B81E,
+			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0x8918709FC47BFF39,
+			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0x9CF45E1341CA11A6,             // compare side colours, 2026-11-20
+			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0xE9CEEF74FA50EC8B,
 			["SmartMedicine.Dialog_StockUp:<DoWindowContents>b__10_0"] = 0x287F2659618CDD5B,        // Smart Medicine - Continued 1.7, 2026-11-08 (DLL of 2026-11-02)
 			["Verse.AI.HaulAIUtility:PawnCanAutomaticallyHaul"] = 0x3571B35AE202D2A4,                            // game 1.7.5011, 2026-11-16
 			["RimWorld.JobGiver_DropUnusedInventory:Drop"] = 0xB5B8F612693B34DE,                                  // game 1.7.5000, 2026-11-09
@@ -5115,8 +5114,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
-			["UIRethemed.InspectorTabs.SocialTab:Recache"] = 0x257391A15AE5A18E,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-29 17:11 (Social rows per pawn)
-			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x13EDFFF1F807D4DF,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x9E95A396A084D0C8,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,                           // Colony Manager Redux 1.7, DLL of 2026-11-16 10:44
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
@@ -5140,11 +5138,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0xA4ACEDBBA3C29EEE,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x36C2A27BE8F45151,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
-			["UIRethemed.Core.HoverCard:Region"] = 0xAB67E2C5756E7BF2,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x310EAE54B24D2535,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xD587EDA2E237C61A,
+			["UIRethemed.Core.HoverCard:Region"] = 0xCC349B219C82FA16,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x2B27BCC9B5726E47,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x4D955D72C9077C4B,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xAD16F82687E32083,
@@ -5177,15 +5175,15 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0xED9E022B9869D83B,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
 			["DOORAJP.ColonyKit.InfoButtons:DrawInspect"] = 0x2A14F07E5859D192,                                   // Colony Tabs Framework 1.7, DLL of 2026-11-29 13:50 (Catalog "C" button)
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
-			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x5F5F9D5CAFCF963F,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
-			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0xD26943316A2109F1,
+			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x6D5D5720E96E2B62,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
+			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x41AE7C8472A0087F,
 			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x025874E22D61CDAE,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
 			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x4BBE9AAED487013E,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,
 			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xBB72D73E45026B1E,
-			["UIRethemed.Architect.DetailsPanel:Header"] = 0xB8ADFB5DD960A78A,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
-			["UIRethemed.Architect.DesignatorGrid:Card"] = 0xA952DCC0EC4032F4,
-			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x229E037B106B7994,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
+			["UIRethemed.Architect.DetailsPanel:Header"] = 0x12D421B95D45D167,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
+			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x229D34DBC7DF4468,
+			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EEB78D1A9EEFDFA,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
 			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x73B0A723AE25A2EE,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
@@ -5202,15 +5200,15 @@ namespace Harmony3StrictCompat
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0xA78F36D58DDE3B40,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
-			["QuietWonders.QWLife:FindAsleepRooms"] = 0x73D1FFDA7CFE3DB4,                                      // Quiet Wonders, DLL of 2026-12-04 19:45 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0x26EE2835F1E6A3FF,                                             // Quiet Wonders, DLL of 2026-12-04 19:45 (no moths under vac barrier roofs)
+			["QuietWonders.QWLife:FindAsleepRooms"] = 0x5F7DB6FE6688276A,                                      // Quiet Wonders, DLL of 2026-12-06 (room checks for awake pawns)
+			["QuietWonders.QWEffects:Moths"] = 0x87AB6855D6D884CD,                                             // Quiet Wonders, DLL of 2026-12-06 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0x269239B4C06BBAE8,                           // WOWGAG 1.7, DLL of 2026-12-04 21:44 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x774DD9931956F730,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xA9CD18F104EF8FA0,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-04 21:44 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x80ED1239B4B9BABD,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xCF47660F4FF9FBA3,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x619C1728E23A6645,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xFCB9738524BC3A2F,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x8F3A9CE7D4034E95,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
@@ -9419,8 +9417,9 @@ namespace Harmony3StrictCompat
 	//    Whether it fits is measured where the name is drawn and applied from the next frame on. The strip
 	//    layout (details across the bottom), whose header height is not its own, keeps the single line.
 	// 3. With two lines available, a single word wider than the card ("Matterweaver") wrapped in the middle of
-	//    the word ("Matterweave" / "r"). DesignatorGrid.Card now gets its label from CardLabel: a word that does
-	//    not fit the card's width is cut with "..." on its own, then the whole label is cut to the two lines.
+	//    the word ("Matterweave" / "r"). Since the DLL of 2026-12-06 every grid name (below the icon and over it,
+	//    "names over icon") is cut in DesignatorGrid.FitName, which now gets its label from CardLabel: a word that
+	//    does not fit the card's width is cut with "..." on its own, then the whole label is cut to the two lines.
 	static class UirArchitectTwoLineNames
 	{
 		static Action<Rect, string, Color, GameFont, TextAnchor> oneLine;                 // CoreWidgets.Line
@@ -9430,8 +9429,8 @@ namespace Harmony3StrictCompat
 
 		internal static void Init(Harmony harmony)
 		{
-			if (Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:Card") is { } card)
-				harmony.Patch(card, transpiler: new HarmonyMethod(typeof(UirArchitectTwoLineNames), nameof(CardLabelWholeWords)));
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Architect.DesignatorGrid:FitName") is { } fitName)
+				harmony.Patch(fitName, transpiler: new HarmonyMethod(typeof(UirArchitectTwoLineNames), nameof(CardLabelWholeWords)));
 			var header = Harmony3StrictCompatMod.Target("UIRethemed.Architect.DetailsPanel:Header");
 			var line = AccessTools.Method("UIRethemed.Core.CoreWidgets:Line", [typeof(Rect), typeof(string), typeof(Color), typeof(GameFont), typeof(TextAnchor)]);
 			var label = AccessTools.Method("UIRethemed.Core.Theme:Label", [typeof(Rect), typeof(string), typeof(TextAnchor), typeof(Color), typeof(GameFont)]);
@@ -9448,7 +9447,7 @@ namespace Harmony3StrictCompat
 			var calls = codes.Where(c => c.Calls(truncate)).ToList();
 			if (calls.Count != 1)
 			{
-				Log.Error($"[Harmony3StrictCompat] UIR Architect DesignatorGrid.Card cuts {calls.Count} labels instead of one, long words may still split");
+				Log.Error($"[Harmony3StrictCompat] UIR Architect DesignatorGrid.FitName cuts {calls.Count} labels instead of one, long words may still split");
 				return codes;
 			}
 			calls[0].operand = AccessTools.Method(typeof(UirArchitectTwoLineNames), nameof(CardLabel));
@@ -9564,44 +9563,6 @@ namespace Harmony3StrictCompat
 			done = true;
 			foreach (object group in (System.Collections.IEnumerable)groups.Invoke(null, null))
 				collapsed.SetValue(group, true);
-		}
-	}
-
-	// ---- UI Rethemed - Inspector Tabs: Social tab rows left over from before a save load ----------------------
-	// SocialTab keeps one static row list (entries) and reuses it from pawn to pawn: Recache finds a row by pawn
-	// object (RecacheEntry, ==) and then drops the rows whose pawn is not in the new pawn's set
-	// (tmpToCache.Contains). After a save is loaded in the same launch every pawn is a new object with its old
-	// id. Seen live on 2026-11-29 (three loads in one launch): the rows built before the load were never found
-	// again, so never refreshed, and the ones whose colonist the shown pawn also knows were not dropped either.
-	// They stayed under every pawn with the relation and opinions they had for the pawn shown before the load:
-	// a second mother and father, colonists listed twice. Hovering such a row hands the old game's pawn to the
-	// new game ("Faction X has null relation with X" from OpinionOf), clicking it selects a pawn that is not
-	// there. Why Contains keeps a pawn object of the old game is not explained (plain .NET 10 compares
-	// HashSet<Pawn> members by object); the fix does not depend on it: the list is emptied whenever Recache
-	// runs for another pawn object. Every row is rebuilt for the new pawn there anyway.
-	static class UirSocialRowsPerPawn
-	{
-		static FieldInfo cachedFor, entries;            // SocialTab.cachedForPawn, SocialTab.entries
-
-		// Only looks the fields up. Reading a static field of SocialTab here would run its static constructor in
-		// the mod constructor, i.e. on the loading thread, where its icons cannot load (27 "Tried to get a
-		// resource ... from a different thread" errors on 2026-11-29). The values are read in the prefix.
-		internal static void Init(Harmony harmony)
-		{
-			if (Harmony3StrictCompatMod.Target("UIRethemed.InspectorTabs.SocialTab:Recache") is not { } recache) return;
-			cachedFor = Harmony3StrictCompatMod.FieldByName("UIRethemed.InspectorTabs.SocialTab:cachedForPawn");
-			entries = Harmony3StrictCompatMod.FieldByName("UIRethemed.InspectorTabs.SocialTab:entries");
-			if (cachedFor == null || entries == null || !typeof(System.Collections.IList).IsAssignableFrom(entries.FieldType))
-			{
-				Log.Error("[Harmony3StrictCompat] UIR Inspector Tabs SocialTab.cachedForPawn or entries not found, Social tab rows can outlive a save load");
-				return;
-			}
-			harmony.Patch(recache, prefix: new HarmonyMethod(typeof(UirSocialRowsPerPawn), nameof(DropOtherPawnsRows)));
-		}
-
-		static void DropOtherPawnsRows(Pawn pawn)
-		{
-			if (!ReferenceEquals(cachedFor.GetValue(null), pawn)) ((System.Collections.IList)entries.GetValue(null)).Clear();
 		}
 	}
 

@@ -419,6 +419,8 @@ namespace Harmony3StrictCompat
 			VqeArcComponentFindsComponent.Init(harmony);
 			VqeArcCalibrationTimerReset.Init(harmony);
 			VqeArcOverdriveCooldownLoad.Init(harmony);
+			VqeGenetronGraphicsRefill.Init(harmony);
+			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
 			GravEngineNoNestedSubstructureUpdate.Init(harmony);
 			Vfem2ContractedRecipePaste.Init(harmony);
@@ -4949,6 +4951,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Tick"] = 0xBBE5A78F0E593CC7,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronWithFuelRodCalibration:Signal_FuelRodCalibrationStarted"] = 0x226F3DB2D29984C3,
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
+			["VanillaQuestsExpandedTheGenerator.Building_Genetron:StoreGraphics"] = 0x6D648A86F697A7C5,           // same DLL (overlay list refilled on a second spawn)
+			["VanillaGravshipExpanded.CompResourceTrader_AstrofuelSynthesizer:Notify_LinkRemoved"] = 0x851CBD985DF79C9A, // VGE 1.7 DLL of 2026-12-04 (unlink without a pipe net breaks the launch)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,        // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
 			["RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded"] = 0x8DC3453F14154319,               // 1.7.5028 (nested flood fill with two engines on a map)
@@ -6263,6 +6267,65 @@ namespace Harmony3StrictCompat
 		{
 			if (Scribe.mode == LoadSaveMode.LoadingVars && (___overdrive || ___overdriveCanBeReUsedTimer > 0))
 				___overdriveCanBeReUsed = false;
+		}
+	}
+
+	// ---- Vanilla Quests Expanded - The Generator: overlay list refilled on a second spawn ------------------------------
+	// Building_Genetron.SpawnSetup queues StoreGraphics, which Adds every overlay graphic to the building's own
+	// cachedGraphics dictionary and never clears it. A gravship landing spawns the same building object a second time
+	// in one session, the first Add meets its own key and throws "An item with the same key has already been added"
+	// as a red "Could not execute post-long-event action", once per genetron on the ship at every landing (seen
+	// 2026-12-06). The list was already complete, so nothing was lost; empty it before the refill.
+	static class VqeGenetronGraphicsRefill
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaQuestsExpandedTheGenerator.Building_Genetron:StoreGraphics") is { } store)
+				harmony.Patch(store, prefix: new HarmonyMethod(typeof(VqeGenetronGraphicsRefill), nameof(ClearFirst)));
+		}
+
+		static void ClearFirst(Dictionary<Graphic_Single, Tuple<bool, Vector2>> ___cachedGraphics) => ___cachedGraphics?.Clear();
+	}
+
+	// ---- Vanilla Gravship Expanded: astrofuel synthesizer breaks the gravship launch ----------------------------------
+	// CompResourceTrader_AstrofuelSynthesizer.Notify_LinkRemoved starts with PipeNet.producersDirty = true. When the
+	// synthesizer itself despawns, its pipe comp (earlier in the comp list) has already left the net and PipeNet is
+	// null, so the unlink from CompAffectedByFacilities.PostDeSpawn throws. In a gravship launch that exception leaves
+	// GravshipUtility.GenerateGravship half way: Gravship Fleet lifts the rest ("launch of ... threw while generating
+	// the gravship"), but the source map keeps a full copy of the hull's substructure, floors, roofs and Build roof
+	// area, and the synthesizer's cells keep a dead edifice entry (dark rectangle until a reload). Seen 2026-12-06 on
+	// both launches of a ship with a synthesizer linked to an astropurifier. Without a net there is nothing to mark
+	// dirty: do the rest of the method and skip the original.
+	static class VgeSynthesizerUnlinkWithoutNet
+	{
+		static MethodInfo pipeNet, setBaseConsumption;
+		static FieldInfo astropurifier, consumptionPerTick;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.CompResourceTrader_AstrofuelSynthesizer:Notify_LinkRemoved") is not { } removed) return;
+			var type = removed.DeclaringType;
+			pipeNet = AccessTools.PropertyGetter(type, "PipeNet");
+			setBaseConsumption = AccessTools.PropertySetter(type, "BaseConsumption");
+			astropurifier = AccessTools.Field(type, "astropurifier");
+			consumptionPerTick = AccessTools.Field(AccessTools.TypeByName("PipeSystem.CompProperties_ResourceTrader"), "consumptionPerTick");
+			if (pipeNet == null || setBaseConsumption == null || astropurifier == null || consumptionPerTick == null)
+			{
+				Log.Error("[Harmony3StrictCompat] astrofuel synthesizer: PipeNet, BaseConsumption, astropurifier or consumptionPerTick no longer exists: its mod updated, remove or redo this fix");
+				return;
+			}
+			harmony.Patch(removed, prefix: new HarmonyMethod(typeof(VgeSynthesizerUnlinkWithoutNet), nameof(UnlinkWithoutNet)));
+		}
+
+		static bool UnlinkWithoutNet(ThingComp __instance, object __0)
+		{
+			if (pipeNet.Invoke(__instance, null) != null) return true;
+			if (astropurifier.GetValue(__instance) == __0)
+			{
+				astropurifier.SetValue(__instance, null);
+				setBaseConsumption.Invoke(__instance, [consumptionPerTick.GetValue(__instance.props)]);
+			}
+			return false;
 		}
 	}
 

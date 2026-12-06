@@ -6276,33 +6276,45 @@ namespace Harmony3StrictCompat
 	// "Nested FloodFill calls are not allowed", the inner fill empties the shared open queue, and the outer engine
 	// keeps a cut-short substructure until it is dirtied again (66 errors on 2026-12-05/06 with a gravship and a VGE
 	// gravjumper on the home map; a second route starts from the hull layers regenerated at the end of an update).
-	// While one engine's update runs, a dirty other engine now skips its update and answers from its last
-	// substructure; it stays dirty and updates on its own next read (its power comp reads it every tick).
-	// ponytail: the outer engine sees the other ship's parts as of that ship's last update; only matters for a cell
-	// that just the other ship's part covers. Update all engines in dependency order if that ever shows.
+	// The nested update now runs on a spare FloodFiller (Map.floodFiller is swapped for its duration), so both fills
+	// finish and the order of work is as before. A first try (c1152df) skipped the nested update and left the second
+	// engine dirty; the game then froze for tens of seconds after loading (2026-12-06, user report; suspected: Gravship
+	// Fleet's ShipResolver floods on its own for every dirty engine). Do not leave an engine dirty.
 	static class GravEngineNoNestedSubstructureUpdate
 	{
 		static int depth;
+		static FloodFiller spare;
+		static Map spareMap;
 
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded") is { } update)
-				harmony.Patch(update, prefix: new HarmonyMethod(typeof(GravEngineNoNestedSubstructureUpdate), nameof(OneAtATime)),
+				harmony.Patch(update, prefix: new HarmonyMethod(typeof(GravEngineNoNestedSubstructureUpdate), nameof(OwnFillerWhenNested)),
 					finalizer: new HarmonyMethod(typeof(GravEngineNoNestedSubstructureUpdate), nameof(Done)));
 		}
 
-		static bool OneAtATime(Building_GravEngine __instance, ref bool __state)
+		// __state: null = not counted, the engine's map = counted, a FloodFiller = counted and that filler must go back.
+		static void OwnFillerWhenNested(Building_GravEngine __instance, ref object __state)
 		{
-			if (!__instance.substructureDirty) return true;
-			if (depth > 0) return false;
-			depth++;
-			__state = true;
-			return true;
+			Map map = __instance.Map;
+			if (!__instance.substructureDirty || map == null) return;
+			__state = map;
+			if (depth++ == 0) return;
+			__state = map.floodFiller;
+			if (depth == 2)
+			{
+				if (spareMap != map) { spare = new FloodFiller(map); spareMap = map; }
+				map.floodFiller = spare;
+			}
+			else
+				map.floodFiller = new FloodFiller(map);
 		}
 
-		static void Done(bool __state)
+		static void Done(Building_GravEngine __instance, object __state)
 		{
-			if (__state) depth--;
+			if (__state == null) return;
+			depth--;
+			if (__state is FloodFiller outer && __instance.Map is { } map) map.floodFiller = outer;
 		}
 	}
 

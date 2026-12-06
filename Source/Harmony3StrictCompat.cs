@@ -493,14 +493,15 @@ namespace Harmony3StrictCompat
 				harmony.Patch(raidInfo, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(FriendlyRaidDressedForCold)));
 			// Smarter Visitors' leave dialog gets Event Image Popup's visitor picture; both mods fingerprinted.
 			var eipAdd = Target("EventImagePopup.Patch_WindowStackAdd:Prefix");
-			if (Target("StylishDialogs.CollageLayout:Decoration") != null && Target("StylishDialogs.DialogCollagePatch:Get") is { } sdGet)
+			if (Target("StylishDialogs.CollageLayout:Decoration") != null && Target("StylishDialogs.DialogCollagePatch:Place") != null
+				&& Target("StylishDialogs.DialogCollagePatch:Get") is { } sdGet)
 			{
 				sdGetDialog = sdGet;
 				sdPortrait = AccessTools.Property(AccessTools.TypeByName("StylishDialogs.CollageDialog"), "Portrait");
 				sdArt = AccessTools.Property(AccessTools.TypeByName("StylishDialogs.CollagePortrait"), "Art");
 				if (sdPortrait != null && sdArt != null)
 					harmony.Patch(AccessTools.Method(typeof(Window), "SetInitialSizeAndPosition"),
-						postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdCenterPanel)));
+						postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdCenterPanel)) { after = ["costel.stylishdialogs"] });
 				else
 					Log.Error("[Harmony3StrictCompat] Stylish Dialogs CollageDialog.Portrait / CollagePortrait.Art changed: dialog panel not centred");
 			}
@@ -3760,7 +3761,9 @@ namespace Harmony3StrictCompat
 		// (CollageLayout.Decoration, portrait width min(430, 0.42 * width)). The game centres that whole window, so the
 		// panel sits about 195 px right of the screen centre. Shift the window left by half the difference between
 		// the panel's left and right gaps; the portrait then hangs off the left of a centred panel. Only when the
-		// dialog has a portrait (no portrait: the panel already fills the window).
+		// dialog has a portrait (no portrait: the panel already fills the window). Since 2026-12-06 Stylish Dialogs sets
+		// the window rect itself (DialogCollagePatch.Place, its size/offset setting) in a postfix that registers after
+		// this one, so this postfix is ordered after it and shifts the rect Stylish chose.
 		static MethodInfo sdGetDialog;
 		static PropertyInfo sdPortrait, sdArt;
 
@@ -4888,8 +4891,9 @@ namespace Harmony3StrictCompat
 			["LevelUp.Patcher:DirtyAptitudesPostfix"] = 0xE6A4CB86C9A72804,                                   // Level Up! 1.6 DLL, 2026-11-17 (no announcements for unspawned pawns)
 			["LevelUp.Patcher:LearnPostfix"] = 0x425B4856BEAB93EA,
 			["Verse.HediffComp_MessageBase:Message"] = 0x42DC92EC04D0E5D8,                                     // game 1.7.5011, 2026-11-18 (no post without message text)
-			["StylishDialogs.CollageLayout:Decoration"] = 0xDAE1569EF4A2CD37,                              // Stylish Dialogs 1.7, 2026-11-21 (centre the panel)
-			["StylishDialogs.DialogCollagePatch:Get"] = 0xD912B11A385DBBC4,
+			["StylishDialogs.CollageLayout:Decoration"] = 0x7438EC06C7138239,                              // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (centre the panel)
+			["StylishDialogs.DialogCollagePatch:Get"] = 0xFCCFA9377143C1D8,
+			["StylishDialogs.DialogCollagePatch:Place"] = 0x79D5DA341847107C,
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils"] = 0x98754CD024471CA6,               // VFE Pirates 1.7 + Shelf Stack Logistics, 2026-11-21 (welding uses the pickup point)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils/MoveNext"] = 0x8E5A0D6D7B3FDABF,
 			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x4F41E4AC2D5CEB22,
@@ -5001,10 +5005,10 @@ namespace Harmony3StrictCompat
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
-			["CommonSense.ThingMaker_MakeThing_CommonSensePatch:Postfix"] = 0xAA5267A254BC1E16,             // Common Sense 1.7 build, 2026-12-04
-			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0xCDD024EFBB4AE30C,
-			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0x2EB7034D0BBFD1CB,
-			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0xCC6C00768A958EC4,
+			["CommonSense.Patches.ThingMaker_MakeThing_CommonSensePatch:Postfix"] = 0x72C182F75A5407C1,     // Common Sense 1.7 build, 2026-12-06 21:04 (patches moved to CommonSense.Patches)
+			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0x856FAADAD8B68971,
+			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0xE986308FE0DF7FD8,
+			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0x9206B1590133AC68,
 			["HaulersDream.CompositableLoadoutsCompat:InitKeepApi"] = 0x3F15140E9ED2D991,                    // Hauler's Dream 1.6 build, 2026-11-05
 			["HaulersDream.CompositableLoadoutsCompat:LoadoutWantedUnits"] = 0x89C4B3F40C058F43,
 			["HaulersDream.InventoryShare:AddSharableStacksForBill"] = 0x787053FD33B7A5CC,                  // Hauler's Dream 1.6 build, 2026-11-18 (shares other pawns' inventory stacks that only its batch job can take)
@@ -5108,7 +5112,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.IncidentWorker_VisitorGroup:MaybeRevisit"] = 0x23996E30E276751D,
 			["Hospitality.IncidentWorker_VisitorGroup:GetSpawnDirection"] = 0x8A0B1B4B83F5FB7D,
 			["Hospitality.Hospitality_MapComponent:RefuseGuestsUntilWeHaveBeds"] = 0x261DB3C7B0ACC899,
-			["StylishDialogs.CollageSettings:OpensOnArrival"] = 0x058896B2F5255633,                  // Stylish Dialogs 1.7, DLL of 2026-11-19 03:43 (Notice category gates visitor question letters)
+			["StylishDialogs.CollageSettings:OpensOnArrival"] = 0x31D947C90CF84EF9,                  // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (Notice category gates visitor question letters)
 			["UIRethemed.MainBar.MenuWindow:Face"] = 0x051A44C45ED9CAB2,                               // UI Rethemed - Main Bar 1.7, Face and ReadoutFace from the DLL of 2026-11-29 15:30 (token shift only), the rest 2026-11-19 14:17
 			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0x8567C675F5D95B2E,
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
@@ -9743,7 +9747,7 @@ namespace Harmony3StrictCompat
 
 		static CommonSenseUncraftableFood()
 		{
-			var postfix = Harmony3StrictCompatMod.Target("CommonSense.ThingMaker_MakeThing_CommonSensePatch:Postfix");
+			var postfix = Harmony3StrictCompatMod.Target("CommonSense.Patches.ThingMaker_MakeThing_CommonSensePatch:Postfix");
 			if (postfix == null) return;
 			foreach (var recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
 				if (!recipe.ingredients.NullOrEmpty() && recipe.products != null)

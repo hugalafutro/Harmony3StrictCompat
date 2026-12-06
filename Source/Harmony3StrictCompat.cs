@@ -430,6 +430,8 @@ namespace Harmony3StrictCompat
 					harmony.Patch(csToil, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsFilthGone)));
 			if (Target("CommonSense.OpportunisticTasks:Cleaning_Opportunity") is { } csOpportunity)
 				harmony.Patch(csOpportunity, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsNoSweepBeforeMedicalRest)));
+			if (Target("CommonSense.OpportunisticTasks:MakeCleaningJob") is { } csMakeClean)
+				harmony.Patch(csMakeClean, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsCleanWhenFilth)));
 			var prClean = Target("PrisonerRealism.JobGiver_CleanCell:ShouldClean");
 			var carArea = Target("CleaningAreaRelaunched.CleaningAreaRelaunched_Util:GetCleanArea");
 			if (prClean != null && carArea != null)
@@ -5009,6 +5011,7 @@ namespace Harmony3StrictCompat
 			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0x856FAADAD8B68971,
 			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0xE986308FE0DF7FD8,
 			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0x9206B1590133AC68,
+			["CommonSense.OpportunisticTasks:MakeCleaningJob"] = 0xFF1979CC0F8C2B74,                  // Common Sense 2026-12-06 21:04 (inverted Any check)
 			["HaulersDream.CompositableLoadoutsCompat:InitKeepApi"] = 0x3F15140E9ED2D991,                    // Hauler's Dream 1.6 build, 2026-11-05
 			["HaulersDream.CompositableLoadoutsCompat:LoadoutWantedUnits"] = 0x89C4B3F40C058F43,
 			["HaulersDream.InventoryShare:AddSharableStacksForBill"] = 0x787053FD33B7A5CC,                  // Hauler's Dream 1.6 build, 2026-11-18 (shares other pawns' inventory stacks that only its batch job can take)
@@ -5795,6 +5798,29 @@ namespace Harmony3StrictCompat
 			}
 			codes[hits[0]].operand = smEvalThing;
 			codes.Insert(hits[0] + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Harmony3StrictCompatMod), nameof(SmGroundTiles))));
+			return codes;
+		}
+
+		// ---- Common Sense: opportunistic cleaning queues nothing when there is filth -----------------------------
+		// The 2026-12-06 build rewrote MakeCleaningJob's "no filth found" check from `Count() == 0` to `Any()` without
+		// negating it: it returns null when filth exists and an empty Clean job (succeeds at once) when there is none.
+		// That kills clean before working, clean after tending and doctor cleaning. Flip the branch after the Any call.
+		// The fingerprint flags the method once Common Sense ships its own fix; then drop this.
+		static IEnumerable<CodeInstruction> CsCleanWhenFilth(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			int flipped = 0;
+			for (int i = 0; i < codes.Count - 1; i++)
+				if (codes[i].operand is MethodInfo { Name: "Any" } m && m.DeclaringType == typeof(Enumerable) && m.GetParameters().Length == 1)
+				{
+					var br = codes[i + 1];
+					if (br.opcode == OpCodes.Brfalse_S) br.opcode = OpCodes.Brtrue_S;
+					else if (br.opcode == OpCodes.Brfalse) br.opcode = OpCodes.Brtrue;
+					else continue;
+					flipped++;
+				}
+			if (flipped != 1)
+				Log.Error($"[Harmony3StrictCompat] Common Sense MakeCleaningJob: expected one Any() + brfalse, flipped {flipped}: redo the cleaning fix");
 			return codes;
 		}
 

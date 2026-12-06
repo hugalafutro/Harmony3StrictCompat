@@ -1064,6 +1064,7 @@ namespace Harmony3StrictCompat
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
+			CrewManifestPerShip.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
@@ -5297,6 +5298,7 @@ namespace Harmony3StrictCompat
 			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0xA36E27F08AD91B1E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
+			["GravshipCrewManifestSaver.Patch_RitualBehaviorWorker_GravshipLaunch_TryExecuteOn:Postfix"] = 0xAA153C75F655BC0C, // same DLL (one manifest per ship)
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
 			["RimWorld.CompScanner:get_CanUseNow"] =0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
@@ -11263,6 +11265,102 @@ namespace Harmony3StrictCompat
 				a.TryUnassignAnyRole(p); // may move it to the spectators
 				a.SpectatorsForReading.Remove(p); // not RemoveParticipant: that adds it to the pool
 			}
+		}
+	}
+
+	// Gravship Crew Manifest Saver keeps one manifest per world (WorldComponent_CrewManifest). With two gravships
+	// (Gravship Fleet) each launch window offers the crew of whichever ship launched last, and when none of those
+	// pawns is on the launching ship's map the mod still clears vanilla's default picks, so the window opens empty.
+	// This component keeps a copy of the manifest per grav engine (key: the engine's thingIDNumber). After a launch
+	// the mod's manifest is copied to the engine's entry (postfix on vanilla TryExecuteOn, Priority.Last = after the
+	// mod's own postfix there). Before the mod fills a launch window (prefix on its PostOpen postfix) the engine's
+	// entry is copied back into the mod's component. The mod's fill is skipped, which leaves vanilla's defaults,
+	// when another ship has an entry and this ship has none, or when no saved pawn is a colonist or slave on the
+	// ship's map. A save from before this fix has no entries: the mod's single manifest serves until the first launch.
+	// Entries of destroyed engines are never removed (a few pawn references each).
+	public class CrewManifestPerShip : GameComponent
+	{
+		class Manifest : IExposable
+		{
+			public Pawn pilot, copilot, researcher, engineer;
+			public List<Pawn> crew = new();
+			public bool visitors = true, animals = true, mechs = true;
+
+			public void ExposeData()
+			{
+				Scribe_References.Look(ref pilot, "pilot");
+				Scribe_References.Look(ref copilot, "copilot");
+				Scribe_References.Look(ref researcher, "researcher");
+				Scribe_References.Look(ref engineer, "engineer");
+				Scribe_Collections.Look(ref crew, "crew", LookMode.Reference);
+				Scribe_Values.Look(ref visitors, "visitors", true);
+				Scribe_Values.Look(ref animals, "animals", true);
+				Scribe_Values.Look(ref mechs, "mechs", true);
+				if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
+				crew ??= new();
+				crew.RemoveAll(p => p == null);
+			}
+
+			public IEnumerable<Pawn> Pawns => crew.Append(pilot).Append(copilot).Append(researcher).Append(engineer).Where(p => p != null);
+		}
+
+		Dictionary<int, Manifest> ships = new();
+
+		public CrewManifestPerShip(Game game) { }
+
+		public override void ExposeData()
+		{
+			Scribe_Collections.Look(ref ships, "ships", LookMode.Value, LookMode.Deep);
+			if (Scribe.mode == LoadSaveMode.PostLoadInit) ships ??= new();
+		}
+
+		static Type componentType;
+		// lastPilot, lastCopilot, lastGravtechResearcher, lastGravtechEngineer, lastCrew, then the three checkboxes
+		static FieldInfo[] fields;
+		static AccessTools.FieldRef<Dialog_BeginRitual, TargetInfo> dialogTarget;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix") is not { } fill
+				|| Harmony3StrictCompatMod.Target("GravshipCrewManifestSaver.Patch_RitualBehaviorWorker_GravshipLaunch_TryExecuteOn:Postfix") == null // fingerprint only: saves the manifest
+				|| Harmony3StrictCompatMod.Target("RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn") is not { } execute) return;
+			componentType = AccessTools.TypeByName("GravshipCrewManifestSaver.WorldComponent_CrewManifest");
+			fields = new[] { "lastPilot", "lastCopilot", "lastGravtechResearcher", "lastGravtechEngineer", "lastCrew", "forceVisitorsToLeave", "boardColonyAnimals", "boardColonyMechs" }
+				.Select(n => componentType == null ? null : AccessTools.Field(componentType, n)).ToArray();
+			if (fields.Any(f => f == null)) { Log.Error("[Harmony3StrictCompat] Crew manifest per ship: WorldComponent_CrewManifest fields not found"); return; }
+			dialogTarget = AccessTools.FieldRefAccess<Dialog_BeginRitual, TargetInfo>("target");
+			harmony.Patch(fill, prefix: new HarmonyMethod(typeof(CrewManifestPerShip), nameof(LoadShip)));
+			harmony.Patch(execute, postfix: new HarmonyMethod(typeof(CrewManifestPerShip), nameof(SaveShip)) { priority = Priority.Last });
+		}
+
+		static object Component => Find.World?.components.Find(c => c.GetType() == componentType);
+		static Building_GravEngine Engine(TargetInfo console) => console.Thing?.TryGetComp<CompPilotConsole>()?.engine;
+
+		static void SaveShip(TargetInfo target)
+		{
+			if (Current.Game?.GetComponent<CrewManifestPerShip>() is not { } store || Component is not { } c || Engine(target) is not { } engine) return;
+			store.ships[engine.thingIDNumber] = new Manifest
+			{
+				pilot = (Pawn)fields[0].GetValue(c), copilot = (Pawn)fields[1].GetValue(c),
+				researcher = (Pawn)fields[2].GetValue(c), engineer = (Pawn)fields[3].GetValue(c),
+				crew = new List<Pawn>((List<Pawn>)fields[4].GetValue(c) ?? new()),
+				visitors = (bool)fields[5].GetValue(c), animals = (bool)fields[6].GetValue(c), mechs = (bool)fields[7].GetValue(c),
+			};
+		}
+
+		// False = the mod's fill does not run and vanilla's default assignments stay.
+		static bool LoadShip(Dialog_BeginRitual __0)
+		{
+			if (__0 is not Dialog_BeginGravshipLaunch || Current.Game?.GetComponent<CrewManifestPerShip>() is not { } store
+				|| Component is not { } c || Engine(dialogTarget(__0)) is not { } engine) return true;
+			if (!store.ships.TryGetValue(engine.thingIDNumber, out var m)) return store.ships.Count == 0;
+			var here = engine.Map?.mapPawns;
+			if (here == null || !m.Pawns.Any(p => here.FreeColonistsSpawned.Contains(p) || here.SlavesOfColonySpawned.Contains(p))) return false;
+			fields[0].SetValue(c, m.pilot); fields[1].SetValue(c, m.copilot);
+			fields[2].SetValue(c, m.researcher); fields[3].SetValue(c, m.engineer);
+			fields[4].SetValue(c, new List<Pawn>(m.crew));
+			fields[5].SetValue(c, m.visitors); fields[6].SetValue(c, m.animals); fields[7].SetValue(c, m.mechs);
+			return true;
 		}
 	}
 

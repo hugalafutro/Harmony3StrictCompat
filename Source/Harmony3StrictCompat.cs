@@ -422,6 +422,7 @@ namespace Harmony3StrictCompat
 			VqeGenetronGraphicsRefill.Init(harmony);
 			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
 			GravshipTakesItsAreas.Init(harmony);
+			AirtightCheckCardinalOnly.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
 			GravEngineNoNestedSubstructureUpdate.Init(harmony);
 			Vfem2ContractedRecipePaste.Init(harmony);
@@ -4961,7 +4962,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_Genetron:StoreGraphics"] = 0x6D648A86F697A7C5,           // same DLL (overlay list refilled on a second spawn)
 			["VanillaGravshipExpanded.CompResourceTrader_AstrofuelSynthesizer:Notify_LinkRemoved"] = 0x851CBD985DF79C9A, // VGE 1.7 DLL of 2026-12-04 (unlink without a pipe net breaks the launch)
 			["RimWorld.Planet.Gravship:CopyAreas"] = 0xAE45C3AD158AE09F,                                     // game 1.7.5028, 2026-12-07 (ship's cells leave the old map's areas)
-			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,       // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
+			["Verse.VacuumUtility:IsRoomAirtight"] = 0x579476C06B0A724B,                                     // game 1.7.5028, 2026-12-07 (airtight launch warning reads cardinal border cells)
+			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,      // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
 			["RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded"] = 0x8DC3453F14154319,               // 1.7.5028 (nested flood fill with two engines on a map)
 			["VFEMedieval.RecipePatches:ContractedRecipe"] = 0x136DBCCAEF38BCED,                               // VFE Medieval 2 1.6 DLL, 2026-12-05 (new clone per call)
@@ -5311,7 +5313,7 @@ namespace Harmony3StrictCompat
 			["Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight"] = 0x376A289BCBB28AC0,
 			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
-			["UIRethemed.Assign.AssignColumns:Layout"] = 0xB18D3B5F356F243E,                              // UI Rethemed - Assign 1.7, 2026-12-07 (wider apparel policy column)
+			["UIRethemed.Assign.AssignColumns:Layout"] = 0xF98442AA42E1ED04,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
 			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x9DB6C9A1F2941487,
@@ -6370,6 +6372,35 @@ namespace Harmony3StrictCompat
 			foreach (var area in __0.areaManager.AllAreas)
 				foreach (var cell in __2)
 					area[cell] = false;
+		}
+	}
+
+	// ---- Vanilla Odyssey: "not airtight" launch warning from a diagonal neighbour ------------------------------------
+	// VacuumUtility.IsRoomAirtight (only caller: Building_GravEngine.GetOrbitalWarnings) walks Room.BorderCells, which
+	// yields all 8 neighbours of every room cell. Any edifice there that is not airtight by def and has a neighbour in
+	// an open room fails the room, also when it is no part of the room's shell: a building in an unroofed bay or
+	// outside the hull that touches an indoor cell only corner to corner, through a wall corner. Seen 2026-12-07: an
+	// AC compressor in the unroofed shuttle bay, diagonal to a cell of the room behind the bay's corner, gave "Some
+	// exterior walls or doors are not airtight" on every launch of a sealed ship. Rooms exchange air through cardinal
+	// neighbours only, so read Room.BorderCellsCardinal instead.
+	static class AirtightCheckCardinalOnly
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Verse.VacuumUtility:IsRoomAirtight") is { } airtight)
+				harmony.Patch(airtight, transpiler: new HarmonyMethod(typeof(AirtightCheckCardinalOnly), nameof(CardinalBorder)));
+		}
+
+		static IEnumerable<CodeInstruction> CardinalBorder(IEnumerable<CodeInstruction> instructions)
+		{
+			var all = AccessTools.PropertyGetter(typeof(Room), nameof(Room.BorderCells));
+			var codes = instructions.ToList();
+			var calls = codes.Where(c => c.Calls(all)).ToList();
+			if (calls.Count != 1)
+				Log.Error($"[Harmony3StrictCompat] airtight check: expected one Room.BorderCells call in VacuumUtility.IsRoomAirtight, found {calls.Count}");
+			else
+				calls[0].operand = AccessTools.PropertyGetter(typeof(Room), nameof(Room.BorderCellsCardinal));
+			return codes;
 		}
 	}
 

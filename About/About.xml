@@ -142,6 +142,7 @@
 - Vanilla Gravship Expanded: the color buttons of a selected vac barrier no longer flicker in and out of the gizmo bar.
 - Vanilla Gravship Expanded: a gravship with an astrofuel synthesizer linked to an astropurifier launches cleanly; no copy of the hull stays on the map it left.
 - Vanilla Odyssey (seen with Cleaning Area Relaunched): a launched gravship takes its cells out of the home, clean and allowed areas of the map it leaves; no zone footprint stays behind or doubles up after landing elsewhere on the same map.
+- Vanilla Odyssey: no false "Some exterior walls or doors are not airtight" launch warning from a building that only touches an indoor cell corner to corner (e.g. a machine in an unroofed shuttle bay behind a wall corner).
 - Vanilla Odyssey with two grav engines on one map (Gravship Fleet): no more "Nested FloodFill" errors and cut-short substructure; a substructure update started inside another one gets its own flood filler.
 - Gravship Fleet: visitors inside the ship when a launch ritual starts walk off it instead of being held aboard ("cannot exit").
 - Better Abandoned Settlements + Vanilla Gravship Expanded: "Keep the maps a gravship leaves behind" turned off now also covers maps VGE abandons after takeoff.

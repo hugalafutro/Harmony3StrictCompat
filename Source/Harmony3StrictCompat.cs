@@ -1076,6 +1076,7 @@ namespace Harmony3StrictCompat
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
+			HospitalityBedThoughtsPassedBed.Init(harmony);
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -5012,6 +5013,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
 			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
+			["RimWorld.Toils_LayDown:ApplyBedThoughts"] = 0x84D0C45619923A68,                              // game 1.7, 2026-12-07
+			["Hospitality.Patches.Toils_LayDown_Patch+ApplyBedThoughts:Replacement"] = 0xD9D1F434E55858E9, // Hospitality 1.7, 2026-12-07
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
@@ -12109,6 +12112,50 @@ namespace Harmony3StrictCompat
 				if (f.FieldType.Name.Contains("DisplayClass") && FindPawn(v, depth - 1) is { } inner) return inner;
 			}
 			return null;
+		}
+	}
+	// Hospitality: colonists get "Slept on ground" when they leave a medical bed (after surgery, or once healed). The
+	// LayDown toil's finish actions run in order: FailOnBedNoLongerUsable first kicks the pawn out of a bed that is no
+	// longer usable (a medical bed once the pawn needs no medical rest), which clears the in-bed posture, then
+	// FinalizeLayingJob calls ApplyBedThoughts(actor, bed). Vanilla uses the bed it is passed. Hospitality's prefix
+	// replaces the whole method and asks actor.CurrentBed() instead, which is null after the kick. A first-priority
+	// prefix on the game method keeps the passed bed, and a transpiler makes Hospitality's replacement use it.
+	static class HospitalityBedThoughtsPassedBed
+	{
+		static Building_Bed passedBed;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Hospitality.Patches.Toils_LayDown_Patch+ApplyBedThoughts:Replacement") is not { } replacement) return;
+			if (Harmony3StrictCompatMod.Target("RimWorld.Toils_LayDown:ApplyBedThoughts") is not { } apply) return;
+			harmony.Patch(apply, prefix: new HarmonyMethod(typeof(HospitalityBedThoughtsPassedBed), nameof(KeepBed)) { priority = Priority.First });
+			harmony.Patch(replacement, transpiler: new HarmonyMethod(typeof(HospitalityBedThoughtsPassedBed), nameof(UsePassedBed)));
+		}
+
+		static void KeepBed(Building_Bed __1) => passedBed = __1;
+
+		static Building_Bed Bed(Pawn actor)
+		{
+			var bed = passedBed ?? actor.CurrentBed();
+			passedBed = null;
+			return bed;
+		}
+
+		static IEnumerable<CodeInstruction> UsePassedBed(IEnumerable<CodeInstruction> instructions)
+		{
+			var currentBed = AccessTools.Method(typeof(RestUtility), nameof(RestUtility.CurrentBed), new[] { typeof(Pawn) });
+			int found = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(currentBed))
+				{
+					found++;
+					ins.opcode = OpCodes.Call;
+					ins.operand = AccessTools.Method(typeof(HospitalityBedThoughtsPassedBed), nameof(Bed));
+				}
+				yield return ins;
+			}
+			if (found != 1) Log.Error($"[Harmony3StrictCompat] Hospitality bed thoughts: expected 1 CurrentBed call, found {found}");
 		}
 	}
 	// Vanilla Quests Expanded - Ancients: the archogen injector's rejection chance depends on the order its lab equipment

@@ -5010,7 +5010,7 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
-			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0xCAD0A836BCA0AEDA,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x582F1E9189E3DC0F,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
 			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
@@ -5036,9 +5036,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0xBAC6338B00854B28,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0x1265486DCDD3D54D,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x3ADB353B80169C05,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0x1A34F04343B9B6EC,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x9796418766A59E3F,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x279896CE8DDD570F,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5087,16 +5087,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x6335DF45D37F3759,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x6AAB3D6CAFB80E55,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
 			["UIRethemed.Core.CoreWidgets:Icon"] = 0x7840DD98234D03C1,
 			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC4CD5A5D02C8F130,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x257A42E55ED7CB0D,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x00DD98EFBD91E7E4,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x610F28FAAE1D1FF7,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x123D3F9B2BDA7AB0,
 			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xF9BE7A1C7D2A8180,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x70FC46FD184B314D,
-			["UIRethemed.Core.Theme:StatLine"] = 0x0BFEF8B91106684C,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0x14C8DF94DCFEF472,
+			["UIRethemed.Core.HoverCard:AddText"] = 0xC5D7960E23E2926B,
+			["UIRethemed.Core.Theme:StatLine"] = 0xC2D5A6CC208E0C53,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x841C45795D01094B,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0xD71EA960F496659D,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x73446219F5DFF0EA,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x6D5973E72364DC85,                 // gear hover card subtitle, 2026-11-16
@@ -5159,10 +5159,10 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0xDA8BC11E8ADB8204,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0xEE3C3AABED78810A,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
 			["UIRethemed.Core.HoverCard:Region"] = 0x07273E2DA89E9ADE,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xCBD7C30611FEB841,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x809C00C49001D305,
 			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x763DADA8FC9A9ADF,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
@@ -5179,7 +5179,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.FoodReadout:Read"] = 0x4AF3C373D4873712,                          // UIR Notifications 1.7, 2026-11-17
 			["UIRethemed.Notifications.FoodReadout:Draw"] = 0xACA4A6451E388627,
 			["UIRethemed.ColonistCard.InfoList:Defer"] = 0x9B568349FBAF24BC,                            // UIR Colonist Card 1.7, DLL of 2026-11-30
-			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x0BAEE0A80844B487,                          // UIR Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x89E4A2A0D0C37937,                          // UIR Colonist Card 1.7, DLL of 2026-11-30
 			["AutoCastSpecialistCommands.AutoCastToilInjector:Inject"] = 0x68EDEC90F35FF797,             // Auto-Cast Specialist Commands 1.7, 2026-10-12
 			["AutoCastSpecialistCommands.Patch_JobDriver_Mine_MakeNewToils:Postfix"] = 0x9FAC641C9EE82C39,
 			["AutoCastSpecialistCommands.Patch_Pawn_GetGizmos:GizmoOnGUIPrefix"] = 0xDA6444EC5E5D0564,
@@ -5198,8 +5198,8 @@ namespace Harmony3StrictCompat
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x6D5D5720E96E2B62,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
 			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x41AE7C8472A0087F,
-			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x025874E22D61CDAE,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
-			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x4BBE9AAED487013E,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
+			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x20F90038D24C3E8B,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x2CACE817E3D39587,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,
 			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xBB72D73E45026B1E,
 			["UIRethemed.Architect.DetailsPanel:Header"] = 0x12D421B95D45D167,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
@@ -5309,7 +5309,7 @@ namespace Harmony3StrictCompat
 			["Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight"] = 0x376A289BCBB28AC0,
 			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
-			["UIRethemed.Assign.AssignColumns:Layout"] = 0xF8660F9711C6EF47,                              // UI Rethemed - Assign 1.7, 2026-12-07 (wider apparel policy column)
+			["UIRethemed.Assign.AssignColumns:Layout"] = 0xB18D3B5F356F243E,                              // UI Rethemed - Assign 1.7, 2026-12-07 (wider apparel policy column)
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
 			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x9DB6C9A1F2941487,
@@ -11309,9 +11309,11 @@ namespace Harmony3StrictCompat
 	}
 
 	// ---- Compositable Loadouts x UI Rethemed - Assign: loadout column in the themed Assign table --------------
-	// UIR's Assign table has no drawing of its own for other mods' columns: it calls the column worker's DoHeader
-	// and DoCell. Compositable Loadouts' "current loadout" column so shows vanilla buttons in the themed table, and
-	// its 65 px header makes the whole heading strip taller than the "Manage" row. The user does not use loadout
+	// UIR's Assign table calls the column worker's DoHeader and DoCell for other mods' columns. Since 2026-12-07 it
+	// restyles vanilla text buttons, image buttons and bars drawn there, but Compositable Loadouts' "current loadout"
+	// column still has its per-pawn state dropdown, and its 65 px header makes the whole heading strip taller than
+	// the "Manage" row. These prefixes skip CL's drawing and never call base.DoHeader, so UIR adds no heading of its
+	// own (it does only when base.DoHeader runs). The user does not use loadout
 	// states (2026-12-07). While UIR's Assign tab is on:
 	//  - heading: CL's "Edit Loadout States" as a green UIR button "States" on the "Manage" row, "Loadout" under it;
 	//  - cell: no per-pawn state dropdown; copy, paste (greyed until something is copied) and edit (pencil) as UIR

@@ -421,6 +421,7 @@ namespace Harmony3StrictCompat
 			VqeArcOverdriveCooldownLoad.Init(harmony);
 			VqeGenetronGraphicsRefill.Init(harmony);
 			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
+			GravshipTakesItsAreas.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
 			GravEngineNoNestedSubstructureUpdate.Init(harmony);
 			Vfem2ContractedRecipePaste.Init(harmony);
@@ -4959,7 +4960,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_GenetronOverdrive:ExposeData"] = 0x847A9B0CA89A1B26,         // same DLL (overdrive cooldown flag never saved)
 			["VanillaQuestsExpandedTheGenerator.Building_Genetron:StoreGraphics"] = 0x6D648A86F697A7C5,           // same DLL (overlay list refilled on a second spawn)
 			["VanillaGravshipExpanded.CompResourceTrader_AstrofuelSynthesizer:Notify_LinkRemoved"] = 0x851CBD985DF79C9A, // VGE 1.7 DLL of 2026-12-04 (unlink without a pipe net breaks the launch)
-			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,        // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
+			["RimWorld.Planet.Gravship:CopyAreas"] = 0xAE45C3AD158AE09F,                                     // game 1.7.5028, 2026-12-07 (ship's cells leave the old map's areas)
+			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,       // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
 			["RimWorld.Building_GravEngine:UpdateSubstructureIfNeeded"] = 0x8DC3453F14154319,               // 1.7.5028 (nested flood fill with two engines on a map)
 			["VFEMedieval.RecipePatches:ContractedRecipe"] = 0x136DBCCAEF38BCED,                               // VFE Medieval 2 1.6 DLL, 2026-12-05 (new clone per call)
@@ -6344,6 +6346,30 @@ namespace Harmony3StrictCompat
 				setBaseConsumption.Invoke(__instance, [consumptionPerTick.GetValue(__instance.props)]);
 			}
 			return false;
+		}
+	}
+
+	// ---- Vanilla Odyssey: a launched gravship leaves its areas behind ------------------------------------------------
+	// Gravship.CopyAreas copies the hull's cells of every area into the ship, and GravshipUtility.GenerateGravship then
+	// clears only Build roof and No roof on the map it leaves. Home, snow/sand clear, pollution clear and every allowed
+	// area keep the ship's footprint. Vanilla seldom shows it (the map is usually abandoned), but with a kept map the
+	// ship lands back on it, CopyAreasIntoMap adds the footprint at the new spot to the area of the same label, and the
+	// old footprint stays: seen 2026-12-07 with Cleaning Area Relaunched (its clean area is an Area_Allowed), the
+	// ship's cleaning zone stayed where it took off and overlapped after a landing a few cells off. The ship carries
+	// its areas, so take its cells out of every area of the old map once they are copied.
+	static class GravshipTakesItsAreas
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
+				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
+		}
+
+		static void ClearOldMap(Map __0, HashSet<IntVec3> __2)
+		{
+			foreach (var area in __0.areaManager.AllAreas)
+				foreach (var cell in __2)
+					area[cell] = false;
 		}
 	}
 

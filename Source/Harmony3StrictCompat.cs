@@ -643,6 +643,8 @@ namespace Harmony3StrictCompat
 				smIsStocked = (Func<Pawn, Thing, bool>)smStockingUp.CreateDelegate(typeof(Func<Pawn, Thing, bool>));
 				harmony.Patch(dropUnused, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SmKeepStockedItem)));
 			}
+			if (Target("SmartMedicine.JobGiver_StockUp+<>c__DisplayClass0_0:<Skip>b__1") is { } smSkipSurgery)
+				harmony.Patch(smSkipSurgery, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SmStockUpDespiteStalledSurgery)));
 			if (Target("SmartMedicine.FindBestMedicine:Find") is { } smFind)
 			{
 				var evaluator = AccessTools.Inner(smFind.DeclaringType, "MedicineEvaluator");
@@ -2934,6 +2936,25 @@ namespace Harmony3StrictCompat
 		static Func<Pawn, Thing, bool> smIsStocked;
 		static bool SmKeepStockedItem(Pawn pawn, Thing thing) => !smIsStocked(pawn, thing);
 
+		// JobGiver_StockUp.Skip gives a pawn with Doctor work no Stock Up job while any reachable pawn that is lying down
+		// has an unsuspended operation, whether or not the operation can start. An Altered Carbon empty sleeve lies in
+		// its casket forever, so one operation without its ingredient kept every doctor's Stock Up list empty. Vanilla
+		// WorkGiver_DoBill marks a bill whose ingredient search failed (nextTickToSearchForIngredients, 500-600 ticks);
+		// such a bill no longer counts. Postfix on Skip's surgery lambda; the tending lambda is untouched.
+		static bool smStalledSurgeryLogged;
+		static void SmStockUpDespiteStalledSurgery(Pawn p, ref bool __result)
+		{
+			if (!__result) return;
+			int now = Find.TickManager.TicksGame;
+			var bills = p.BillStack;
+			for (int i = 0; i < bills.Count; i++)
+				if (bills[i].ShouldDoNow() && now > bills[i].nextTickToSearchForIngredients) return;
+			__result = false;
+			if (smStalledSurgeryLogged) return;
+			smStalledSurgeryLogged = true;
+			Log.Message($"[Harmony3StrictCompat] Smart Medicine: {p.LabelShort}'s queued operation ({bills.Bills.Find(b => b.ShouldDoNow())?.Label}) is waiting for ingredients and no longer keeps doctors from stocking up");
+		}
+
 		// ---- UI Rethemed - Quests x Quality Colors: reward tiles and their tooltip titles ----------------
 		// Reward labels reach the tiles without Quality Colors' tag, and the hover card strips tags from its title. A
 		// postfix on the tile builder finds each tile's item through its click closure and wraps the quality word of
@@ -5124,6 +5145,7 @@ namespace Harmony3StrictCompat
 			["Verse.BookUtility:TryGetRandomBookToRead"] = 0x4049CF3E359AFC41,                                    // game 1.7.5014, 2026-11-23
 			["SmartMedicine.FindBestMedicine:Find"] = 0x5C207A8C7B0E5F6A,                                        // Smart Medicine - Continued 1.7, 2026-11-12
 			["SmartMedicine.StockUpUtility:StockingUpOn"] = 0xE47440ED851F08C2,                                   // (Pawn, Thing) overload, Smart Medicine 1.7, 2026-11-09
+			["SmartMedicine.JobGiver_StockUp+<>c__DisplayClass0_0:<Skip>b__1"] = 0x9F855ED928B8B31C,              // Smart Medicine - Continued 1.7, 2026-12-07 (surgery clause of Skip)
 			["Unburned.Pretty_Patch:Prefix"] = 0xE153E3D01BE0AC50,                                                // Unburned 1.7, 2026-11-09
 			["VEF.Weapons.MeleeReachCombatUtility:IsVanillaMeleeAttack"] = 0x84915C541E810137,                    // VEF 1.7, 2026-11-16
 			["SmarterVisitors.Trigger_TicksPassed_ActivateOn:Prefix"] = 0xEA4FA1B085907595,     // Smarter Visitors 1.7.0, 2026-11-08

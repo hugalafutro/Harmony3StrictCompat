@@ -234,5 +234,6 @@
 - Vanilla: the biosculpter pod progress bar no longer disappears a game day into a cycle.
 - AutoExtractGenes + vanilla: deathresting pawns are no longer taken out of their casket into the gene extractor.
 - Hospitality: colonists no longer get "Slept on ground" when they leave a medical bed (after surgery, or once healed).
-- Vanilla (Anomaly): the psychic ritual window puts back the invoker, chanters and defenders of the last cast (never the target; busy, downed or deathresting pawns are left out).</description>
+- Vanilla (Anomaly): the psychic ritual window puts back the invoker, chanters and defenders of the last cast (never the target; busy, downed or deathresting pawns are left out).
+- Facial Animation: no hediff face pieces (bionic eyes, psylink "third eye" and other Prothesis Texture head parts) on races and xenotypes turned off in Facial Animation (faceless heads such as Kosmians).</description>
 </ModMetaData>

@@ -1077,6 +1077,7 @@ namespace Harmony3StrictCompat
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
+			FacelessHeadHediffNodes.Init(harmony);
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -5015,6 +5016,8 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
 			["RimWorld.Toils_LayDown:ApplyBedThoughts"] = 0x84D0C45619923A68,                              // game 1.7, 2026-12-07
 			["Hospitality.Patches.Toils_LayDown_Patch+ApplyBedThoughts:Replacement"] = 0xD9D1F434E55858E9, // Hospitality 1.7, 2026-12-07
+			["Verse.PawnRenderTree:ShouldAddNodeToTree"] = 0x7B2D14633DCF1DD9,                            // game 1.7, 2026-12-07 (face hediffs on FA-off races)
+			["FacialAnimation.FacialAnimationModSettings:ShouldDrawRaceXenoType"] = 0x2A786E6D0038E663,   // Facial Animation 1.7, 2026-12-07 (called, not patched)
 			["SkilledRefueling.HarmonyPatches:GetRefuelDuration"] = 0xFE59863C2B492B65,                    // Skilled Refueling 1.7, DLL of 2026-11-09
 			["SkilledRefueling.RefuelingUtility:RefuelingSpeedForPawn"] = 0x302D7899D7E9DF65,
 			["ModernNeedsTab.Patch_Pawn_JobTracker_EndCurrentJob:Prefix"] = 0xDD06E10633A7F9FC,             // Modern Needs Tab, 2026-11-05
@@ -12156,6 +12159,49 @@ namespace Harmony3StrictCompat
 				yield return ins;
 			}
 			if (found != 1) Log.Error($"[Harmony3StrictCompat] Hospitality bed thoughts: expected 1 CurrentBed call, found {found}");
+		}
+	}
+	// Facial Animation: hediffs draw face pieces on the head of every humanlike: vanilla bionic and archotech eyes,
+	// void-touched gray eyes, and Prothesis Texture's psylink "third eye", neurocalculator, mindscrew and the like. On a
+	// race or xenotype turned off in Facial Animation's settings (Kosmians: a blank, faceless head) they float on an
+	// empty head. A postfix on PawnRenderTree.ShouldAddNodeToTree, which runs only while the render tree is built,
+	// drops every hediff render node whose parent tag is Head for pawns that Facial Animation's own
+	// ShouldDrawRaceXenoType rejects. Same race/xenotype keys as the FA settings list, so ticking a race back on in FA
+	// brings them back at the pawn's next render tree rebuild.
+	static class FacelessHeadHediffNodes
+	{
+		static FieldInfo settingsField;
+		static MethodInfo shouldDraw;
+		static HashSet<PawnRenderNodeProperties> headHediffNodes;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("FacialAnimation.FacialAnimationModSettings:ShouldDrawRaceXenoType") is not { } should) return;
+			// Only the FieldInfo here: FA's Settings is set in its own Mod constructor, which may not have run yet.
+			if (Harmony3StrictCompatMod.FieldByName("FacialAnimation.FacialAnimationMod:Settings") is not { } field) return;
+			if (Harmony3StrictCompatMod.Target("Verse.PawnRenderTree:ShouldAddNodeToTree") is not { } add) return;
+			shouldDraw = should;
+			settingsField = field;
+			harmony.Patch(add, postfix: new HarmonyMethod(typeof(FacelessHeadHediffNodes), nameof(SkipOnFacelessHead)));
+		}
+
+		// Built on the first call: defs are loaded by the time any render tree is.
+		static HashSet<PawnRenderNodeProperties> HeadHediffNodes()
+		{
+			if (headHediffNodes != null) return headHediffNodes;
+			var set = new HashSet<PawnRenderNodeProperties>(); // filled before it is published: render trees may build off the main thread
+			foreach (var def in DefDatabase<HediffDef>.AllDefsListForReading)
+				if (def.HasDefinedGraphicProperties)
+					foreach (var props in def.RenderNodeProperties)
+						if (props.parentTagDef == PawnRenderNodeTagDefOf.Head) set.Add(props);
+			return headHediffNodes = set;
+		}
+
+		static void SkipOnFacelessHead(PawnRenderTree __instance, PawnRenderNodeProperties props, ref bool __result)
+		{
+			if (!__result || !HeadHediffNodes().Contains(props)) return;
+			if (settingsField.GetValue(null) is { } settings && !(bool)shouldDraw.Invoke(settings, new object[] { __instance.pawn }))
+				__result = false;
 		}
 	}
 	// Vanilla Quests Expanded - Ancients: the archogen injector's rejection chance depends on the order its lab equipment

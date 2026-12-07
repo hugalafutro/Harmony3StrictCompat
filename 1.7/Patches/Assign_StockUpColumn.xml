@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Smart Medicine + UI Rethemed - Assign (personal tweak): the Assign tab's vanilla Carry column is replaced by
+       a Stock Up column (Defs/Assign_StockUpColumn.xml). Only with both mods active: the column draws with UIR's
+       buttons and calls Smart Medicine. -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>Smart Medicine - Continued</li>
+    </mods>
+    <match Class="PatchOperationFindMod">
+      <mods>
+        <li>[LFS] UI Rethemed - Assign</li>
+      </mods>
+      <match Class="PatchOperationReplace">
+        <xpath>Defs/PawnTableDef[defName="Assign"]/columns/li[text()="Carry"]</xpath>
+        <value>
+          <li>Harmony3StrictCompat_StockUp</li>
+        </value>
+      </match>
+    </match>
+  </Operation>
+</Patch>

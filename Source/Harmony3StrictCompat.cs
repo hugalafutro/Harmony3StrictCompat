@@ -1059,6 +1059,10 @@ namespace Harmony3StrictCompat
 			BdcLabyrinthExitAfterLoad.Init(harmony);
 			ColonyManagerGravshipNags.Init(harmony);
 			LoadoutNotDuringRitual.Init(harmony);
+			UirAssign.Init();
+			LoadoutColumnThemed.Init(harmony);
+			PawnColumnWorker_StockUp.Init(harmony);
+			AssignApparelColumnWider.Init(harmony);
 			FffMechModificationNeedsItems.Init(harmony);
 			MineralScannerOff.Init(harmony);
 			SkyfallerKeepsUnplacedShuttle.Init(harmony);
@@ -5292,6 +5296,14 @@ namespace Harmony3StrictCompat
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x444D3080B28A968E,
 			["RimWorld.Planet.TileFinder:TryFindNewSiteTile"] = 0x7B30F6500F36A456,
 			["Inventory.ThinkNode_LoadoutRealisation:TryIssueJobPackage"] = 0xE4C9E40941AFFE99,          // Compositable Loadouts 1.7
+			["Inventory.PawnColumnWorker_LoadoutState:DoHeader"] = 0x74F8831EB00E8782,                    // Compositable Loadouts 1.7, 2026-12-07 (themed Assign column)
+			["Inventory.PawnColumnWorker_LoadoutState:DoCell"] = 0x905DE4A62E8266E3,
+			["Inventory.PawnColumnWorker_LoadoutState:GetMinWidth"] = 0xE79752B60BF36980,
+			["Inventory.PawnColumnWorker_LoadoutState:GetOptimalWidth"] = 0x8C6B746CAD2BC846,
+			["Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight"] = 0x376A289BCBB28AC0,
+			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
+			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
+			["UIRethemed.Assign.AssignColumns:Layout"] = 0xF8660F9711C6EF47,                              // UI Rethemed - Assign 1.7, 2026-12-07 (wider apparel policy column)
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
 			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x9DB6C9A1F2941487,
@@ -11105,6 +11117,304 @@ namespace Harmony3StrictCompat
 			if (pawn.mindState?.duty?.def.hook != ThinkTreeDutyHook.MediumPriority) return true;
 			__result = ThinkResult.NoJob;
 			return false;
+		}
+	}
+
+	// UI Rethemed widgets for the Assign table fixes below, resolved once at startup. Ready stays false without
+	// UIR's Assign module. Init only keeps delegates: a UIR static read here would load textures off the main thread.
+	static class UirAssign
+	{
+		internal static bool Ready;
+		internal static Func<bool> On;
+		internal static Func<Rect, string, Texture, Color?, bool, string, GameFont, string, bool, bool, bool> Button;
+		internal static Func<string, Texture2D> Icon;
+		internal static Action<Rect, string, Color, GameFont, TextAnchor> Line;
+		internal static Func<Color> Green, Dim;
+
+		internal static void Init()
+		{
+			var on = AccessTools.PropertyGetter(AccessTools.TypeByName("UIRethemed.Assign.AssignTab"), "On");
+			if (on == null) return;
+			var theme = AccessTools.TypeByName("UIRethemed.Core.Theme");
+			MethodInfo[] api =
+			[
+				Harmony3StrictCompatMod.Target("UIRethemed.Core.CoreWidgets:Button"),
+				Harmony3StrictCompatMod.Target("UIRethemed.Core.CoreWidgets:Icon"),
+				AccessTools.Method("UIRethemed.Core.CoreWidgets:Line", [typeof(Rect), typeof(string), typeof(Color), typeof(GameFont), typeof(TextAnchor)]),
+				AccessTools.PropertyGetter(theme, "HighlightGreen"),
+				AccessTools.PropertyGetter(theme, "TextDim"),
+			];
+			if (Array.IndexOf(api, null) >= 0)
+			{
+				Log.Error("[Harmony3StrictCompat] UIR Assign: a UI Rethemed - Core widget the Assign table fixes draw with no longer exists; those fixes are off");
+				return;
+			}
+			On = (Func<bool>)on.CreateDelegate(typeof(Func<bool>));
+			Button = (Func<Rect, string, Texture, Color?, bool, string, GameFont, string, bool, bool, bool>)api[0].CreateDelegate(
+				typeof(Func<Rect, string, Texture, Color?, bool, string, GameFont, string, bool, bool, bool>));
+			Icon = (Func<string, Texture2D>)api[1].CreateDelegate(typeof(Func<string, Texture2D>));
+			Line = (Action<Rect, string, Color, GameFont, TextAnchor>)api[2].CreateDelegate(typeof(Action<Rect, string, Color, GameFont, TextAnchor>));
+			Green = (Func<Color>)api[3].CreateDelegate(typeof(Func<Color>));
+			Dim = (Func<Color>)api[4].CreateDelegate(typeof(Func<Color>));
+			Ready = true;
+		}
+
+		internal static bool IconButton(Rect rect, string icon, string tip, string tipTitle, bool enabled = true, bool on = false) =>
+			Button(rect, null, Icon(icon), null, enabled, tip, GameFont.Small, tipTitle, on, false);
+	}
+
+	// ---- Smart Medicine x UI Rethemed - Assign (personal tweak): Stock Up column in place of Carry -------------
+	// The Assign tab's vanilla "Carry" column (how much medicine a pawn keeps) is superseded here by Smart
+	// Medicine's Stock Up, which UIR only shows in the Gear tab. Patches/Assign_StockUpColumn.xml swaps the Carry
+	// column for this one when both mods are active: copy, paste and open-settings icon buttons per colonist,
+	// calling Smart Medicine's own methods (the same ones UIR's GearStockDef names). Carry's batch and paint
+	// cells in UIR's table go with the column; the vanilla medicine count stays reachable in the Gear tab.
+	// Smart Medicine's window closes itself in WindowUpdate unless its pawn is the single selected thing (it is
+	// made for the Gear tab); the window opened from this column skips that check and stays until closed.
+	public class PawnColumnWorker_StockUp : PawnColumnWorker
+	{
+		static Action<Pawn> copy, paste;
+		static Func<Pawn> copied;
+		static ConstructorInfo dialog;
+		static Window opened;
+
+		internal static void Init(Harmony harmony)
+		{
+			var utility = AccessTools.TypeByName("SmartMedicine.StockUpUtility");
+			if (utility == null) return;
+			var update = Harmony3StrictCompatMod.Target("SmartMedicine.Dialog_StockUp:WindowUpdate");
+			var copyMethod = AccessTools.Method(utility, "StockUpCopySettings");
+			var pasteMethod = AccessTools.Method(utility, "StockUpPasteSettings");
+			var copiedMethod = AccessTools.Method(utility, "CopiedPawn");
+			var window = AccessTools.Constructor(AccessTools.TypeByName("SmartMedicine.Dialog_StockUp"), [typeof(Pawn)]);
+			if (copyMethod == null || pasteMethod == null || copiedMethod == null || window == null || update == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Smart Medicine: a Stock Up method no longer exists; the Assign tab's Stock Up column stays empty");
+				return;
+			}
+			copy = (Action<Pawn>)copyMethod.CreateDelegate(typeof(Action<Pawn>));
+			paste = (Action<Pawn>)pasteMethod.CreateDelegate(typeof(Action<Pawn>));
+			copied = (Func<Pawn>)copiedMethod.CreateDelegate(typeof(Func<Pawn>));
+			dialog = window;
+			harmony.Patch(update, prefix: new HarmonyMethod(typeof(PawnColumnWorker_StockUp), nameof(NotOpenedHere)));
+		}
+
+		// Skipping the original also skips Window.WindowUpdate, which only keeps an ambient sound going; this window has none.
+		static bool NotOpenedHere(Window __instance) => __instance != opened;
+
+		public override void DoHeader(Rect rect, PawnTable table)
+		{
+			if (UirAssign.Ready && UirAssign.On())
+				UirAssign.Line(new Rect(rect.x, rect.yMax - 24f, rect.width, 24f), def.LabelCap, UirAssign.Dim(), GameFont.Small, TextAnchor.MiddleCenter);
+			else
+				base.DoHeader(rect, table);
+		}
+
+		// Same places as the loadout column beside it: copy, paste, and the window button at the right edge.
+		public override void DoCell(Rect rect, Pawn pawn, PawnTable table)
+		{
+			if (dialog == null || !UirAssign.Ready || !pawn.IsFreeColonist || pawn.Dead || pawn.inventory == null) return;
+			bool over = Mouse.IsOver(rect);
+			var from = copied();
+			float y = rect.y + 3f, height = rect.height - 6f;
+			string title = def.LabelCap;
+			if (UirAssign.IconButton(new Rect(rect.x + 1f, y, 28f, height), "copy", !over ? null : from == pawn
+					? "TD.CancelCopyStockUp".Translate(pawn.LabelShort) : "Copy Stock Up settings", title, on: from == pawn))
+				copy(from == pawn ? null : pawn);
+			bool canPaste = from != null && from != pawn;
+			if (UirAssign.IconButton(new Rect(rect.x + 31f, y, 28f, height), "clipboard-text", !over ? null : canPaste
+					? "TD.CopyStockUpFrom".Translate(from.LabelShort) : "Nothing copied", title, canPaste))
+				paste(pawn);
+			if (UirAssign.IconButton(new Rect(rect.xMax - 29f, y, 28f, height), "backpack", over ? "TD.StockUpSettingsForPawn".Translate(pawn.LabelShort) : null, title))
+				Find.WindowStack.Add(opened = (Window)dialog.Invoke([pawn]));
+		}
+
+		public override int GetMinWidth(PawnTable table) => 96;
+		public override int GetOptimalWidth(PawnTable table) => 96;
+	}
+
+	// ---- UI Rethemed - Assign (personal tweak): apparel policy column as wide as its names ---------------------
+	// UIR gives the four policy columns (apparel, food, drug, reading) one shared width, 110 px each when the
+	// table is tight; its dropdown then has about 56 px for the name, and "spacer ranged" / "spacer melee" both
+	// read "spacer...". After UIR's layout the apparel column takes what its longest policy name needs (plus the
+	// forced-apparel lock), up to UIR's own 300 px cap, from the other policy columns, which never go under UIR's
+	// 110 px floor. Columns to the right move with it. The table's total width does not change.
+	static class AssignApparelColumnWider
+	{
+		static FieldInfo shown;
+		static AccessTools.FieldRef<object, PawnColumnDef> def;
+		static AccessTools.FieldRef<object, object> policy;
+		static AccessTools.FieldRef<object, float> x, width;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Assign.AssignColumns:Layout", optional: true) is not { } layout) return;
+			var column = AccessTools.TypeByName("UIRethemed.Assign.AssignColumn");
+			shown = AccessTools.Field(layout.DeclaringType, "shown");
+			FieldInfo defField = AccessTools.Field(column, "def"), policyField = AccessTools.Field(column, "policy"),
+				xField = AccessTools.Field(column, "x"), widthField = AccessTools.Field(column, "width");
+			if (shown == null || defField == null || policyField == null || xField?.FieldType != typeof(float) || widthField?.FieldType != typeof(float))
+			{
+				Log.Error("[Harmony3StrictCompat] UIR Assign: AssignColumn no longer has the fields the wider apparel column needs; left as it is");
+				return;
+			}
+			def = AccessTools.FieldRefAccess<object, PawnColumnDef>(defField);
+			policy = AccessTools.FieldRefAccess<object, object>(policyField);
+			x = AccessTools.FieldRefAccess<object, float>(xField);
+			width = AccessTools.FieldRefAccess<object, float>(widthField);
+			harmony.Patch(layout, postfix: new HarmonyMethod(typeof(AssignApparelColumnWider), nameof(Widen)));
+		}
+
+		static void Widen()
+		{
+			var columns = (IList)shown.GetValue(null);
+			object apparel = null;
+			int policies = 0;
+			float total = 0f;
+			foreach (var column in columns)
+			{
+				if (policy(column) == null || width(column) <= 0f) continue;
+				policies++;
+				total += width(column);
+				if (def(column).defName == "Outfit") apparel = column;
+			}
+			if (apparel == null || policies < 2 || Current.Game == null) return;
+			var font = Text.Font;
+			Text.Font = GameFont.Small;
+			float name = 0f;
+			foreach (var outfit in Current.Game.outfitDatabase.AllOutfits)
+				name = Mathf.Max(name, Text.CalcSize(outfit.label).x);
+			Text.Font = font;
+			// UIR's dropdown: 30 px icon and padding left of the name, 24 px arrow right of it; 26 px forced-apparel lock.
+			float want = Mathf.Min(300f, Mathf.Ceil(name) + 2f + 30f + 24f + 26f, total - (policies - 1) * 110f);
+			if (want <= width(apparel)) return;
+			float other = Mathf.Floor((total - want) / (policies - 1));
+			float shift = 0f;
+			foreach (var column in columns)
+			{
+				if (width(column) <= 0f) continue;
+				x(column) += shift;
+				if (policy(column) == null) continue;
+				float now = column == apparel ? want : other;
+				shift += now - width(column);
+				width(column) = now;
+			}
+		}
+	}
+
+	// ---- Compositable Loadouts x UI Rethemed - Assign: loadout column in the themed Assign table --------------
+	// UIR's Assign table has no drawing of its own for other mods' columns: it calls the column worker's DoHeader
+	// and DoCell. Compositable Loadouts' "current loadout" column so shows vanilla buttons in the themed table, and
+	// its 65 px header makes the whole heading strip taller than the "Manage" row. The user does not use loadout
+	// states (2026-12-07). While UIR's Assign tab is on:
+	//  - heading: CL's "Edit Loadout States" as a green UIR button "States" on the "Manage" row, "Loadout" under it;
+	//  - cell: no per-pawn state dropdown; copy, paste (greyed until something is copied) and edit (pencil) as UIR
+	//    icon buttons, side by side. Copy and
+	//    paste keep CL's own input code (LoadoutCopyPaste.Draw); only its two texture draws are swapped;
+	//  - header height 52 (UIR's own), width 96: three icon buttons.
+	// With UIR's Assign tab off, and in CL's own Loadout Overview tab, everything draws as CL made it.
+	static class LoadoutColumnThemed
+	{
+		static Func<Pawn, bool> holder;
+		static Func<Pawn, string> editTip;
+		static Func<string> statesLabel, statesTip;
+		static Func<float, float> copyPasteWidth;
+		static Action<Rect, Pawn> copyPaste;
+		static MethodInfo states;
+		static ConstructorInfo stateEditor, loadoutEditor;
+		static bool inCell;
+
+		internal static void Init(Harmony harmony)
+		{
+			var header = Harmony3StrictCompatMod.Target("Inventory.PawnColumnWorker_LoadoutState:DoHeader", optional: true);
+			if (header == null || !UirAssign.Ready) return;
+			var cell = Harmony3StrictCompatMod.Target("Inventory.PawnColumnWorker_LoadoutState:DoCell");
+			var minWidth = Harmony3StrictCompatMod.Target("Inventory.PawnColumnWorker_LoadoutState:GetMinWidth");
+			var optimalWidth = Harmony3StrictCompatMod.Target("Inventory.PawnColumnWorker_LoadoutState:GetOptimalWidth");
+			var headerHeight = Harmony3StrictCompatMod.Target("Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight");
+			var draw = Harmony3StrictCompatMod.Target("Inventory.LoadoutCopyPaste:Draw");
+			var strings = AccessTools.TypeByName("Inventory.Strings");
+			var stateType = AccessTools.TypeByName("Inventory.LoadoutState");
+			MethodInfo[] api =
+			[
+				AccessTools.Method("Inventory.Utility:IsValidLoadoutHolder"),
+				AccessTools.Method("Inventory.Strings:EditLoadoutDesc"),
+				AccessTools.PropertyGetter(strings, "ModifyStates"),
+				AccessTools.PropertyGetter(strings, "StatesExplanation"),
+				AccessTools.Method("Inventory.LoadoutCopyPaste:Width"),
+			];
+			states = AccessTools.PropertyGetter(AccessTools.TypeByName("Inventory.LoadoutManager"), "States");
+			stateEditor = stateType == null ? null : AccessTools.Constructor(AccessTools.TypeByName("Inventory.Dialog_LoadoutStateEditor"), [typeof(List<>).MakeGenericType(stateType)]);
+			loadoutEditor = AccessTools.Constructor(AccessTools.TypeByName("Inventory.Dialog_LoadoutEditor"), [typeof(Pawn)]);
+			if (cell == null || minWidth == null || optimalWidth == null || headerHeight == null || draw == null
+				|| Array.IndexOf(api, null) >= 0 || states == null || stateEditor == null || loadoutEditor == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Compositable Loadouts x UIR Assign: a method this fix calls no longer exists; the loadout column is left as it is");
+				return;
+			}
+			holder = (Func<Pawn, bool>)api[0].CreateDelegate(typeof(Func<Pawn, bool>));
+			editTip = (Func<Pawn, string>)api[1].CreateDelegate(typeof(Func<Pawn, string>));
+			statesLabel = (Func<string>)api[2].CreateDelegate(typeof(Func<string>));
+			statesTip = (Func<string>)api[3].CreateDelegate(typeof(Func<string>));
+			copyPasteWidth = (Func<float, float>)api[4].CreateDelegate(typeof(Func<float, float>));
+			copyPaste = (Action<Rect, Pawn>)draw.CreateDelegate(typeof(Action<Rect, Pawn>));
+			var self = typeof(LoadoutColumnThemed);
+			harmony.Patch(header, prefix: new HarmonyMethod(self, nameof(Header)));
+			harmony.Patch(cell, prefix: new HarmonyMethod(self, nameof(Cell)));
+			harmony.Patch(minWidth, postfix: new HarmonyMethod(self, nameof(MinWidth)));
+			harmony.Patch(optimalWidth, postfix: new HarmonyMethod(self, nameof(OptimalWidth)));
+			harmony.Patch(headerHeight, postfix: new HarmonyMethod(self, nameof(HeaderHeight)));
+			harmony.Patch(draw, transpiler: new HarmonyMethod(self, nameof(SwapIcons)));
+		}
+
+		// Same two rows as UIR's policy columns: button 24 px, 4 px gap, label 24 px, from the bottom up.
+		static bool Header(Rect rect)
+		{
+			if (!UirAssign.On()) return true;
+			var label = new Rect(rect.x, rect.yMax - 24f, rect.width, 24f);
+			UirAssign.Line(label, "Loadout", UirAssign.Dim(), GameFont.Small, TextAnchor.MiddleCenter);
+			if (UirAssign.Button(new Rect(rect.x, label.y - 28f, rect.width, 24f), "States", UirAssign.Icon("sliders"), UirAssign.Green(), true, statesTip(), GameFont.Small, statesLabel(), false, false))
+				Find.WindowStack.Add((Window)stateEditor.Invoke([states.Invoke(null, null)]));
+			return false;
+		}
+
+		static bool Cell(Rect rect, Pawn pawn)
+		{
+			if (!UirAssign.On()) return true;
+			if (!holder(pawn)) return false;
+			inCell = true;
+			float icons = copyPasteWidth(30f);
+			try { copyPaste(new Rect(rect.x, rect.y + 3f, icons, rect.height - 6f), pawn); }
+			finally { inCell = false; }
+			if (icons < 60f)   // nothing copied: CL draws no paste icon; a greyed one fills its place, as in the Stock Up column
+				UirAssign.IconButton(new Rect(rect.x + 31f, rect.y + 3f, 28f, rect.height - 6f), "clipboard-text", null, null, enabled: false);
+			if (UirAssign.IconButton(new Rect(rect.xMax - 29f, rect.y + 3f, 28f, rect.height - 6f), "pencil", Mouse.IsOver(rect) ? editTip(pawn) : null, "AssignTabEdit".Translate()))
+				Find.WindowStack.Add((Window)loadoutEditor.Invoke([pawn]));
+			return false;
+		}
+
+		static void MinWidth(ref int __result) { if (UirAssign.On()) __result = 96; }
+		static void OptimalWidth(ref int __result) { if (UirAssign.On()) __result = 96; }
+		static void HeaderHeight(ref int __result) { if (UirAssign.On()) __result = 52; }
+
+		static IEnumerable<CodeInstruction> SwapIcons(IEnumerable<CodeInstruction> instructions) =>
+			Transpilers.MethodReplacer(instructions,
+				AccessTools.Method(typeof(Widgets), nameof(Widgets.DrawTextureFitted), [typeof(Rect), typeof(Texture), typeof(float), typeof(float)]),
+				AccessTools.Method(typeof(LoadoutColumnThemed), nameof(CopyPasteIcon)));
+
+		// Stands in for CL's Widgets.DrawTextureFitted(rect, TexButton.Copy / Paste). CL greys the paste icon out
+		// through GUI.color when the copied tags do not fit the pawn; the click itself stays in CL's code.
+		static void CopyPasteIcon(Rect rect, Texture tex, float scale, float alpha)
+		{
+			if (!inCell)
+			{
+				Widgets.DrawTextureFitted(rect, tex, scale, alpha);
+				return;
+			}
+			bool paste = tex == TexButton.Paste;
+			bool enabled = !paste || GUI.color != Color.gray;
+			GUI.color = Color.white;
+			UirAssign.IconButton(new Rect(rect.x + 1f, rect.y, rect.width - 2f, rect.height), paste ? "clipboard-text" : "copy", null, null, enabled);
 		}
 	}
 

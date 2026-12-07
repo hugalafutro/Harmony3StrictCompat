@@ -221,6 +221,9 @@
 - Better Distress Call: the labyrinth exit obelisk works again after a save and load with pawns inside.
 - Colony Manager Redux + gravship (personal tweak): no "manager database" line in the launch confirmation, and the automatic Power job starts suspended on every map that is not a player settlement, claimed asteroids included (no "Manager jobs are not updating" alert there).
 - Compositable Loadouts: pawns no longer leave a ritual or party to change loadout gear; the change waits until it ends.
+- Compositable Loadouts + UI Rethemed - Assign: the loadout column in the themed Assign table is three UIR icon buttons wide (copy, paste, edit), has no per-pawn loadout state dropdown, and keeps "Edit Loadout States" as a green "States" header button.
+- Smart Medicine + UI Rethemed - Assign (personal tweak): the Assign tab shows a Stock Up column (copy, paste, open settings) in place of the vanilla Carry column.
+- UI Rethemed - Assign (personal tweak): the apparel policy column is as wide as its longest policy name; the other policy columns give up the space.
 - Vanilla shuttles: a shuttle that cannot be placed where it lands now lands nearby instead of vanishing with its passengers and cargo.
 - Show Me Your Hands: the whole interface no longer blinks for a frame shortly after a save load (once per pawn with gloves coming into view).
 - Gravship Crew Manifest Saver: the gravship launch window no longer breaks when saved crew are busy at a party; they are left out, as vanilla does.

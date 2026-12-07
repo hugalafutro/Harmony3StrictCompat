@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Smart Medicine's Stock Up on the Assign tab: copy, paste and settings buttons per colonist (C#:
+       PawnColumnWorker_StockUp in Harmony3StrictCompat.cs). Patches/Assign_StockUpColumn.xml puts it in the table. -->
+  <PawnColumnDef>
+    <defName>Harmony3StrictCompat_StockUp</defName>
+    <label>stock up</label>
+    <workerClass>Harmony3StrictCompat.PawnColumnWorker_StockUp</workerClass>
+  </PawnColumnDef>
+</Defs>

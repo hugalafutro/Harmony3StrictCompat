@@ -137,7 +137,6 @@
 - Vanilla Ideology ancient complex mission: asks for at most half the colony's fighters (bandit camp rule) instead of up to all but one.
 - Smarter Visitors + Event Image Popup: the "visitors are about to leave" question shows the visitor-group picture.
 - Hospitality + Smarter Visitors + Stylish Dialogs: with Notice letters set not to open by themselves, the "afraid to come / afraid to leave" visitor questions arrive as letters instead of pausing the game.
-- Stylish Dialogs + Event Image Popup: letters with a picture get their full height again (options no longer squashed or missing).
 - Biosculpter Pod and Neural Supercharger Resize: a resized supercharger turned sideways draws its recharge bar on the machine, not below it.
 - Vanilla Gravship Expanded: no "left behind" launch warning for colonists and animals that stay on a map VGE keeps; with nothing else to warn about, the launch ritual launches straight away.
 - Vanilla Gravship Expanded: the color buttons of a selected vac barrier no longer flicker in and out of the gizmo bar.

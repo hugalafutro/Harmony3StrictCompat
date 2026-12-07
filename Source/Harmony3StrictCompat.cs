@@ -497,10 +497,6 @@ namespace Harmony3StrictCompat
 				harmony.Patch(raidInfo, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(FriendlyRaidDressedForCold)));
 			// Smarter Visitors' leave dialog gets Event Image Popup's visitor picture; both mods fingerprinted.
 			var eipAdd = Target("EventImagePopup.Patch_WindowStackAdd:Prefix");
-			if (Target("StylishDialogs.DialogCollagePatch:Place") != null
-				&& Target("EventImagePopup.Patch_StylishDialogsCompat:SizePostfix") != null)
-				harmony.Patch(AccessTools.Method(typeof(Window), "SetInitialSizeAndPosition"),
-					postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SdKeepGrownHeight)) { after = ["costel.stylishdialogs"] });
 			if (Target("StylishDialogs.CollageLayout:Decoration") != null && Target("StylishDialogs.DialogCollagePatch:Place") != null
 				&& Target("StylishDialogs.DialogCollagePatch:Get") is { } sdGet)
 			{
@@ -3785,25 +3781,6 @@ namespace Harmony3StrictCompat
 			__instance.windowRect.x = Math.Max(0f, __instance.windowRect.x - shift);
 		}
 
-		// ---- Stylish Dialogs x Event Image Popup: picture letters squash the options to half a line ------------------
-		// Event Image Popup puts its picture above the heading of a Stylish dialog: it moves the heading down by the
-		// banner height and makes the window that much taller through a postfix on Dialog_NodeTree.InitialSize. Since
-		// 2026-12-06 Stylish Dialogs sets the window rect itself (DialogCollagePatch.Place, its size/offset setting)
-		// and ignores InitialSize, so the window stays 500 px tall while the heading still moves down: body and
-		// options get the few pixels left (options half a line tall, scrolled; with a tall picture "Jump to" and the
-		// rest are off the panel). Give the window back the height InitialSize asks for, growing it equally up and
-		// down from where Stylish placed it and kept on screen. Event Image Popup reads the real height when it draws.
-		static void SdKeepGrownHeight(Window __instance)
-		{
-			var type = __instance.GetType();
-			if (type != typeof(Dialog_NodeTree) && type != typeof(Dialog_NodeTreeWithFactionInfo)) return;
-			ref var rect = ref __instance.windowRect;
-			float want = Math.Min(__instance.InitialSize.y, UI.screenHeight);
-			if (want <= rect.height + 0.5f) return;
-			rect.y = Mathf.Clamp(Mathf.Round(rect.y - (want - rect.height) / 2f), 0f, UI.screenHeight - want);
-			rect.height = want;
-		}
-
 		// ---- Smarter Visitors x Event Image Popup: "visitors are about to leave" has no picture --------------------
 		// Event Image Popup only decorates a Dialog_NodeTree opened while a letter or an incident is in scope. Smarter
 		// Visitors asks "they are afraid to leave (temperature ...), may they stay?" with a Dialog_MessageBox from a
@@ -4921,7 +4898,6 @@ namespace Harmony3StrictCompat
 			["StylishDialogs.CollageLayout:Decoration"] = 0x7438EC06C7138239,                              // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (centre the panel)
 			["StylishDialogs.DialogCollagePatch:Get"] = 0xFCCFA9377143C1D8,
 			["StylishDialogs.DialogCollagePatch:Place"] = 0x79D5DA341847107C,
-			["EventImagePopup.Patch_StylishDialogsCompat:SizePostfix"] = 0x29D92AD102BD2DAB,               // Event Image Popup, DLL of 2026-11-23 (grows InitialSize for the banner; Stylish Place ignores it)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils"] = 0x98754CD024471CA6,               // VFE Pirates 1.7 + Shelf Stack Logistics, 2026-11-21 (welding uses the pickup point)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils/MoveNext"] = 0x8E5A0D6D7B3FDABF,
 			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x4F41E4AC2D5CEB22,
@@ -4948,7 +4924,7 @@ namespace Harmony3StrictCompat
 			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
 			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0x9381087D5DA0A4D9,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
 			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0xE2868FDECD3D475D,                              // Event Image Popup, DLL of 2026-11-23 (only Dialog_NodeTree inside a letter or incident scope)
-			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xB0C8AE510BAB01F1,
+			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xD979001311134365,
 			["RimWorld.CompShuttle:CompTick"] = 0x56C8C1DDC8B57032,
 			["RimWorld.CompRechargeable:CompTick"] = 0xA0A2C774C950AE66,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
 			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x7D6F588E13732D0C,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
@@ -5050,9 +5026,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x7D11C9A91E3AB006,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0xBC8567413AA20062,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-04 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x6E390250E76E7160,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xBAC6338B00854B28,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x1265486DCDD3D54D,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x3ADB353B80169C05,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5101,16 +5077,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x8D3C0AE3666ACE9F,                             // UI Rethemed - Core 1.7, DLL of 2026-12-04
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x697D888452505D0D,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x16CBB73FF7C597F1,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x6335DF45D37F3759,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x7840DD98234D03C1,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC4CD5A5D02C8F130,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0xD0969CF69C00ADD1,                        // UI Rethemed - Core 1.7, DLL of 2026-12-04 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x5858ADB5A81AA230,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xA87C46E5E4F3BCC9,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x8886F730D15D4BB7,
-			["UIRethemed.Core.Theme:StatLine"] = 0x3DE0E7D875D2A08A,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xE18DC5B528B00B0F,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x257A42E55ED7CB0D,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x00DD98EFBD91E7E4,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xF9BE7A1C7D2A8180,
+			["UIRethemed.Core.HoverCard:AddText"] = 0x70FC46FD184B314D,
+			["UIRethemed.Core.Theme:StatLine"] = 0x0BFEF8B91106684C,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x14C8DF94DCFEF472,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0xD71EA960F496659D,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x73446219F5DFF0EA,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x6D5973E72364DC85,                 // gear hover card subtitle, 2026-11-16
@@ -5173,11 +5149,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0x37E4D5B9BC27B3D0,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0xE160D086AD81C948,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x773B4416EAD9CD6E,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x36C2A27BE8F45151,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0xDA8BC11E8ADB8204,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x6975299B4CC464C6,
-			["UIRethemed.Core.HoverCard:Region"] = 0xCC349B219C82FA16,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x2B27BCC9B5726E47,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x4D955D72C9077C4B,
+			["UIRethemed.Core.HoverCard:Region"] = 0x07273E2DA89E9ADE,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xCBD7C30611FEB841,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x763DADA8FC9A9ADF,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0x47679F286AED5F91,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0xFD51782B2B3A5A4A,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xAD16F82687E32083,

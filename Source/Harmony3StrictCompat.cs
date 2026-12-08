@@ -5254,10 +5254,10 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xC93AF8A0E2C3CCDA,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x4AE06A4CDB157C35,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x582592AEFBBF3A33,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0xFA57513B0397AB8C,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xB5CEDE1FEE66B135,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xA3D9DE7CB288809D,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xC367D4F600AE7DEC,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0xC292159C0FD50A18,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,

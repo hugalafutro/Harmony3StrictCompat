@@ -5230,9 +5230,9 @@ namespace Harmony3StrictCompat
 			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x2CACE817E3D39587,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,
 			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xBB72D73E45026B1E,
-			["UIRethemed.Architect.DetailsPanel:Header"] = 0x12D421B95D45D167,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
-			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x229D34DBC7DF4468,
-			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EEB78D1A9EEFDFA,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
+			["UIRethemed.Architect.DetailsPanel:Header"] = 0x767FB8780100AE33,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
+			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x15ADEB2A96A6506C,
+			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EE6F0944B02FFF8,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
 			["Verse.Pawn_HealthTracker:CheckForStateChange"] = 0x73B0A723AE25A2EE,                    // game 1.7.5014 (Non Uno Pinata manipulation weapon drop)
@@ -5254,10 +5254,10 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0x2A0CBDBB46F5F00A,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xBB46EF6056B9DBF9,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xE7E79AD32951AE67,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x246A3051C2324642,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xC93AF8A0E2C3CCDA,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x4AE06A4CDB157C35,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x582592AEFBBF3A33,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0xFA57513B0397AB8C,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,

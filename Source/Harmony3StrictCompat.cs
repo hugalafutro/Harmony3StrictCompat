@@ -5069,6 +5069,8 @@ namespace Harmony3StrictCompat
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
 			["HaulersDream.JobDriver_UnloadHauledInventory:FindTargetOrDrop"] = 0x124B6AF8B6F91AFF,
 			["HaulersDream.JobDriver_UnloadHauledInventory+<>c__DisplayClass15_0:<FindTargetOrDrop>b__0"] = 0xF8A1275757B89E49,
+			["HaulersDream.JobDriver_UnloadHauledInventory:FirstUnloadableThing"] = 0x9AADA746A86DBCC6,          // Hauler's Dream 1.6 build, 2026-12-08 (dead tracked entries)
+			["HaulersDream.JobDriver_UnloadHauledInventory:ResolvedDestinationDistanceSq"] = 0x882625826430533B,
 			["KanbanStockpileContinue.KanbanStockpileAPI:TryGetSettings"] = 0xFB4378E38CFA29D3,               // Kanban Stockpile Continue 1.6 build, 2025-08-12
 			["KanbanStockpileContinue.KSUtil:CountStoredSimilarStacks"] = 0x0D6509A3EE0A8A5F,
 			["KanbanStockpileContinue.KSUtil:IsSimilarStack"] = 0xA9EA56B4765CDEAF,
@@ -10098,6 +10100,49 @@ namespace Harmony3StrictCompat
 					break;
 				}
 			if (room < count) countToDrop.SetValue(driver, room);
+		}
+	}
+
+	// ---- Hauler's Dream: a destroyed thing left in a pawn's tracked list crashes every unload job --------------
+	// With "closest destination unload order" on (default), HD's FirstUnloadableThing asks vanilla for a storage
+	// destination for every tracked thing (ResolvedDestinationDistanceSq) before it checks that the thing is still
+	// in the inventory. A destroyed minified thing has no inner thing, so vanilla ThingFilter.Allows throws; the job
+	// dies in its second toil, HD queues the next unload, and the pawn flips between standing and unloading with a
+	// "Cannot unload inventory" alert (2026-12-08, Walt, 107 jobs, after hauling [AV] mechanoid crates). HD's own
+	// prune (GetHashSet: RemoveWhere null or Destroyed) left that entry in place for a reason not found, so the
+	// set is rebuilt when RemoveWhere misses one; the log line says which of the two happened.
+	[StaticConstructorOnStartup]
+	static class HdUnloadDeadEntries
+	{
+		static HdUnloadDeadEntries()
+		{
+			var first = Harmony3StrictCompatMod.Target("HaulersDream.JobDriver_UnloadHauledInventory:FirstUnloadableThing");
+			Harmony3StrictCompatMod.Target("HaulersDream.JobDriver_UnloadHauledInventory:ResolvedDestinationDistanceSq"); // fingerprint only: the lookup that throws
+			if (first == null) return;
+			new Harmony("sammael.harmony3strictcompat").Patch(first, prefix: new HarmonyMethod(typeof(HdUnloadDeadEntries), nameof(Drop)));
+		}
+
+		static bool Dead(Thing t) => t == null || t.Destroyed || t is MinifiedThing { InnerThing: null };
+
+		static void Drop(JobDriver __instance, HashSet<Thing> carried)
+		{
+			if (carried == null) return;
+			List<Thing> dead = null;
+			foreach (var t in carried)
+				if (Dead(t)) (dead ??= new List<Thing>()).Add(t);
+			if (dead == null) return;
+			int removed = carried.RemoveWhere(Dead);
+			if (removed < dead.Count)
+			{
+				var live = new List<Thing>();
+				foreach (var t in carried)
+					if (!Dead(t)) live.Add(t);
+				carried.Clear();
+				carried.UnionWith(live);
+			}
+			// ToString, not Label: a minified thing's label reads its inner thing.
+			var names = string.Join(", ", dead.ConvertAll(t => t == null ? "null" : $"{t} (destroyed={t.Destroyed})"));
+			Log.Message($"[Harmony3StrictCompat] Hauler's Dream: dropped {dead.Count} dead tracked item(s) of {__instance.pawn?.LabelShort} before unloading: {names}; plain removal took {removed}");
 		}
 	}
 

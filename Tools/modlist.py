@@ -73,18 +73,36 @@ def main():
         sys.exit("ModsConfig.xml holds only Core/DLC (reset by a failed load?), README left alone")
     block = (f"{START}\n## Active mod list\n\n{len(active)} mods in load order, RimWorld {version}. "
              f"Generated from ModsConfig.xml by `Tools/modlist.py`.\n\n{table(active, index())}\n{END}")
+    put = lambda text: re.sub(re.escape(START) + ".*?" + re.escape(END), lambda _: block, text, flags=re.S) \
+        if START in text else text.rstrip() + ("\n\n" if text else "") + block + "\n"
+    # The scheduled task runs under pythonw; without CREATE_NO_WINDOW each console git.exe flashes a window.
+    git = lambda *a, env=None, input=None: subprocess.run(
+        ["git", "-C", str(REPO), *a], check=True, capture_output=True, env=env, input=input,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8")
     readme = REPO / "README.md"
     text = readme.read_text(encoding="utf-8") if readme.exists() else ""
-    new = re.sub(re.escape(START) + ".*?" + re.escape(END), lambda _: block, text, flags=re.S) if START in text \
-        else text.rstrip() + ("\n\n" if text else "") + block + "\n"
-    if new == text:
+    if put(text) != text:
+        readme.write_text(put(text), encoding="utf-8", newline="\n")
+    # The commit holds only the list: it is built from README.md as committed, so uncommitted README rows of other
+    # work stay out of it (a pathspec commit took the whole working file, 2026-12-09). .gitattributes is
+    # "* -text", so the file's bytes go into the blob unchanged.
+    committed = git("show", "HEAD:README.md")
+    if put(committed) == committed:
         return
-    readme.write_text(new, encoding="utf-8", newline="\n")
-    # The scheduled task runs under pythonw; without CREATE_NO_WINDOW each console git.exe flashes a window.
-    git = lambda *a: subprocess.run(["git", "-C", str(REPO), *a], check=True, capture_output=True,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    # pathspec commit: never sweeps up other staged work in progress
-    git("commit", "-m", f"Update active mod list ({len(active)} mods)", "--", "README.md")
+    old_blob = git("rev-parse", "HEAD:README.md").strip()
+    blob = git("hash-object", "-w", "--stdin", input=put(committed).encode("utf-8")).strip()
+    entry = f"100644,{blob},README.md"
+    tmp_index = REPO / ".git" / "modlist.index"
+    env = {**os.environ, "GIT_INDEX_FILE": str(tmp_index)}
+    try:
+        git("read-tree", "HEAD", env=env)
+        git("update-index", "--cacheinfo", entry, env=env)
+        git("commit", "-q", "-m", f"Update active mod list ({len(active)} mods)", env=env)
+    finally:
+        tmp_index.unlink(missing_ok=True)
+    # The real index still holds the old README; move it on unless README changes were staged there.
+    if git("ls-files", "-s", "README.md").split()[1] == old_blob:
+        git("update-index", "--cacheinfo", entry)
     if "--no-push" not in sys.argv:
         git("push", "-q", "origin", "main")
 

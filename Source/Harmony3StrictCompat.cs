@@ -10089,8 +10089,8 @@ namespace Harmony3StrictCompat
 
 		internal static void Init(Harmony harmony)
 		{
-			stasis = DefDatabase<HediffDef>.GetNamedSilentFail("AC_CryptoStasis");
-			if (stasis == null) return;
+			// Init runs in the mod constructor, before defs load: gate on AC's type, look the def up on first use.
+			if (AccessTools.TypeByName("AlteredCarbon.Building_SleeveGestator") == null) return;
 			if (Harmony3StrictCompatMod.Target("Verse.HediffComp_SeverityPerDay:SeverityChangePerDay") is { } perDay)
 				harmony.Patch(perDay, postfix: new HarmonyMethod(typeof(AcSleeveChemicalDependency), nameof(PausedInStasis)));
 			if (Harmony3StrictCompatMod.Target("AlteredCarbon.Building_SleeveGestator:FinishGrowth") is { } finish
@@ -10103,7 +10103,9 @@ namespace Harmony3StrictCompat
 
 		static void PausedInStasis(HediffComp_SeverityPerDay __instance, ref float __result)
 		{
-			if (__result > 0f && __instance.parent is Hediff_ChemicalDependency && __instance.Pawn.health.hediffSet.HasHediff(stasis))
+			if (__result > 0f && __instance.parent is Hediff_ChemicalDependency
+				&& (stasis ??= DefDatabase<HediffDef>.GetNamedSilentFail("AC_CryptoStasis")) != null
+				&& __instance.Pawn.health.hediffSet.HasHediff(stasis))
 				__result = 0f;
 		}
 

@@ -9435,7 +9435,8 @@ namespace Harmony3StrictCompat
 	//   another mod patches that list method in a way that could change it. A void prefix, postfix or finalizer
 	//   that takes nothing but __state / __originalMethod / __instance cannot (WOWGAG's Performance Patch times
 	//   the call this way, which kept this answer switched off in the first build).
-	// Measured 2026-12-09 on that cell, same trace method, first build: 1.7 s -> 84 ms per click.
+	// Measured 2026-12-09 on that cell, same trace method: 1.7 s -> 84 ms per click without the grower answer,
+	// 68 ms with it ("398 grow zone walks not needed" per 200 menus). The menu itself is unchanged (18 options).
 	static class RightClickMenuScans
 	{
 		static readonly Dictionary<(WorkGiver_Scanner, Pawn), HashSet<Thing>> listed = new();
@@ -9507,12 +9508,19 @@ namespace Harmony3StrictCompat
 			if (target.HasThing || workGiver.Worker is not WorkGiver_Grower grower) return true;
 			var type = grower.GetType();
 			if (!growerOwnList.TryGetValue(type, out bool own))
-				growerOwnList[type] = own = AccessTools.Method(type, nameof(WorkGiver_Grower.PotentialWorkCellsGlobal)) == growerCells;
+				// DeclaringType, not ==: a MethodInfo reached through a subclass never equals the base class's own
+				growerOwnList[type] = own = AccessTools.Method(type, nameof(WorkGiver_Grower.PotentialWorkCellsGlobal))?.DeclaringType == typeof(WorkGiver_Grower);
 			if (!own) return true;
-			growerCellsPatched ??= Harmony.GetPatchInfo(growerCells) is { } info
-				&& (info.Transpilers.Count > 0 || info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers).Any(p =>
-					p.PatchMethod.ReturnType != typeof(void)
-					|| p.PatchMethod.GetParameters().Any(a => a.Name != "__state" && a.Name != "__originalMethod" && a.Name != "__instance")));
+			if (growerCellsPatched == null)
+			{
+				var changer = Harmony.GetPatchInfo(growerCells) is not { } info ? null
+					: info.Transpilers.Concat(info.Prefixes).Concat(info.Postfixes).Concat(info.Finalizers).FirstOrDefault(p =>
+						info.Transpilers.Contains(p) || p.PatchMethod.ReturnType != typeof(void)
+						|| p.PatchMethod.GetParameters().Any(a => a.Name != "__state" && a.Name != "__originalMethod" && a.Name != "__instance"));
+				growerCellsPatched = changer != null;
+				if (changer != null)
+					Log.Message($"[Harmony3StrictCompat] Right-click menu: grow zone walk stays, {changer.owner} patches WorkGiver_Grower.PotentialWorkCellsGlobal with {changer.PatchMethod.DeclaringType?.Name}.{changer.PatchMethod.Name}");
+			}
 			if (growerCellsPatched.Value) return true;
 			var map = pawn.Map;
 			var cell = target.Cell;

@@ -1052,6 +1052,7 @@ namespace Harmony3StrictCompat
 			UirRoundedFromTextures.Init(harmony);
 			SatelliteMinimapKeepsTextureColours.Init(harmony);
 			VgeMinifiedCapacitorInspect.Init(harmony);
+			VteMinifiedControlUnitInspect.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5403,7 +5404,8 @@ namespace Harmony3StrictCompat
 			["SatelliteMinimap.Feed:Add"] = 0x7B585F47FD6B42DC,
 			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:get_Efficiency"] = 0x84CE9C7D35E2523F,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04 (minified capacitor inspect)
 			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:PostSpawnSetup"] = 0x466DF75424799E51,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04
-			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                  // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
+			["VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra"] = 0x546C150691849975,  // Vanilla Temperature Expanded 1.7, DLL of 2026-12-04 (minified AC control unit inspect)
+			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
 			["SatelliteMinimap.MinimapSettings:ExposeData"] = 0x75F6660846866D5A,
@@ -8081,6 +8083,27 @@ namespace Harmony3StrictCompat
 		static void FillFacilities(ThingComp __instance)
 		{
 			if (affectedBy(__instance) == null) affectedBy(__instance) = __instance.parent.GetComp<CompAffectedByFacilities>();
+		}
+	}
+
+	// ---- Vanilla Temperature Expanded: selecting a minified AC control unit throws --------------------------------
+	// CompResourceSingleton.CompInspectStringExtra reads AcPipeNet.ControllerList or AcPipeNet.Efficiency. The
+	// building inside a MinifiedThing is not spawned and has no pipe net, so AcPipeNet is null and the inspect pane
+	// shows "GetInspectString exception on MinifiedThing..." (seen 2026-12-09 while a pawn carried one).
+	// Prefix: an unspawned unit has no network text to show, so it returns an empty string.
+	static class VteMinifiedControlUnitInspect
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra") is { } inspect)
+				harmony.Patch(inspect, prefix: new HarmonyMethod(typeof(VteMinifiedControlUnitInspect), nameof(Unspawned)));
+		}
+
+		static bool Unspawned(ThingComp __instance, ref string __result)
+		{
+			if (__instance.parent.Spawned) return true;
+			__result = "";
+			return false;
 		}
 	}
 

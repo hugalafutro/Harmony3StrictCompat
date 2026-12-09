@@ -336,6 +336,20 @@ namespace Harmony3StrictCompat
 			harmony.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DeSpawn)), postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RenderRecacheOnSpawnChange)));
 			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") != null && Target("Verse.PawnRenderNode:AppendRequests") is { } nodeAppend)
 				harmony.Patch(nodeAppend, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(WarcasketHidesGeneNodes)));
+			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") != null
+				&& Target("RimWorld.Pawn_ApparelTracker:Notify_ApparelRemoved") is { } apparelRemoved
+				&& Target("RimWorld.Pawn_ApparelTracker:ExposeData") is { } apparelExpose)
+			{
+				harmony.Patch(apparelRemoved, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropCasketLock)));
+				harmony.Patch(apparelExpose, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropStaleCasketLocks)));
+			}
+			if (AccessTools.TypeByName("WarcasketHangar.ITab_HangarContents") is { } hangarTab)
+			{
+				var hangarTabCtor = AccessTools.DeclaredConstructor(hangarTab, []);
+				Fingerprint("WarcasketHangar.ITab_HangarContents:.ctor", hangarTabCtor);
+				if (hangarTabCtor != null)
+					harmony.Patch(hangarTabCtor, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HangarTabLabel)));
+			}
 			if (Target("VEF.Apparels.CompShieldBubble:CompAllowVerbCast") is { } bubbleVerb)
 				harmony.Patch(bubbleVerb, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BubbleAllowsBeatFire)));
 			if (Target("ZCB.BackstoryReplacementPatch:Postfix") is { } zcbAdult
@@ -1080,6 +1094,7 @@ namespace Harmony3StrictCompat
 			CrewManifestCandidatesOnly.Init(harmony);
 			CrewManifestPerShip.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
+			WarcasketWorkPriorities.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
@@ -4782,7 +4797,7 @@ namespace Harmony3StrictCompat
 		}
 
 		static bool IsCasketPiece(Apparel a) => a?.GetType().Name == "Apparel_Warcasket";
-		static bool WearsCasket(Pawn p) => p?.apparel?.WornApparel.Any(IsCasketPiece) == true;
+		internal static bool WearsCasket(Pawn p) => p?.apparel?.WornApparel.Any(IsCasketPiece) == true;
 
 		// ---- VFE Pirates: gene graphics stick out of a warcasket ---------------------------------------------------
 		// A warcasket is the wearer's whole body, but VFE Pirates hides nothing of the pawn: its pieces have no render
@@ -4794,6 +4809,34 @@ namespace Harmony3StrictCompat
 		// (Overlord Warcasket).
 		static bool WarcasketHidesGeneNodes(PawnRenderNode __instance, PawnDrawParms parms) =>
 			__instance.gene == null || !WearsCasket(parms.pawn);
+
+		// ---- VFE Pirates: a warcasket taken off stays locked ------------------------------------------------------
+		// VFE Pirates' prefix on Pawn_ApparelTracker.Unlock refuses every Apparel_Warcasket, so the unlock in vanilla
+		// Notify_ApparelRemoved never runs for a casket piece. Warcasket Rework takes the casket off at a foundry, and
+		// the pawn kept its three casket pieces in lockedApparel with nothing worn. AnyApparelLocked stayed true, and
+		// Compositable Loadouts (IsValidLoadoutHolder) ignored the naked pawn: no gear tab, no loadout (Tormin,
+		// 2026-12-09). Once a casket piece is no longer worn, its lock goes too. Pawns saved with such stale locks
+		// lose them on load. A worn casket keeps its lock, as VFE Pirates wants.
+		static void DropCasketLock(Pawn_ApparelTracker __instance, Apparel apparel)
+		{
+			if (IsCasketPiece(apparel) && !__instance.Contains(apparel)) __instance.LockedApparel.Remove(apparel);
+		}
+
+		// ---- Warcasket Rework: the foundry's stored-gear tab is labelled "TabContents" --------------------------------
+		// ITab_HangarContents sets labelKey "TabContents", a key neither the game nor the mod defines, so the tab button
+		// showed the raw key ("TabCon...", 2026-12-09). The mod's own WCH_Tab_StoredGear ("Stored gear", also in its
+		// Korean file) names what the tab holds: the pilot's clothes, kept while the warcasket is worn. Only while the
+		// key is still undefined, so a mod fix that adds it wins.
+		static void HangarTabLabel(InspectTabBase __instance)
+		{
+			if (__instance.labelKey == "TabContents" && !"TabContents".CanTranslate()) __instance.labelKey = "WCH_Tab_StoredGear";
+		}
+
+		static void DropStaleCasketLocks(Pawn_ApparelTracker __instance)
+		{
+			if (Scribe.mode == LoadSaveMode.PostLoadInit)
+				__instance.LockedApparel.RemoveAll(a => IsCasketPiece(a) && !__instance.Contains(a));
+		}
 
 		// ---- Giddy-Up 2: caravan mounts forget the caravan's destination ------------------------------------
 		// MountUtility.Dismount sets a non-player animal's duty focus to the cell it stands on. For a trade caravan
@@ -4945,6 +4988,12 @@ namespace Harmony3StrictCompat
 			["RimPacts.WorldComponent_RimPacts:CaravanGuardStep"] = 0x9AF75C085C4C990A,
 			["RimWorldWaylith.Imgui.ImGuiHost+Activation:.ctor"] = 0x368131030F47EA66,                   // game 1.7.5026 RimWorld.dll
 			["Verse.PawnRenderNode:AppendRequests"] = 0xA8F722FFCB119358,                                    // game 1.7.5021 (warcasket hides gene nodes)
+			["RimWorld.Pawn_ApparelTracker:Notify_ApparelRemoved"] = 0x0ECB5B62A44E2A7B,                     // game 1.7.5028, 2026-12-09 (removed warcasket keeps no lock)
+			["RimWorld.Pawn_ApparelTracker:ExposeData"] = 0xDDAC4C820090B61C,                                // game 1.7.5028, 2026-12-09
+			["WarcasketHangar.ITab_HangarContents:.ctor"] = 0x54AEC18C54EC4871,                              // Warcasket Rework, DLL of 2026-12-09 11:11 (tab labelled "TabContents")
+			["WarcasketHangar.CompWarcasketHangar:CompleteBoarding"] = 0x897CEF76E9DFDA91,                   // Warcasket Rework, DLL of 2026-12-09 11:11 (watched: does it restore work priorities yet?)
+			["WarcasketHangar.CompWarcasketHangar:CompleteUnboarding"] = 0xD3812D7B410D1593,                 // Warcasket Rework, DLL of 2026-12-09 11:11
+			["RimWorld.Pawn_WorkSettings:Notify_DisabledWorkTypesChanged"] = 0x5AC7DCB144221F9D,             // game 1.7.5028, 2026-12-09 (warcasket work priorities come back)
 			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0x7BA01A8E80FC672A,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
 			["RimWorld.TaleRecorder:RecordTale"] = 0xD3B487E376441665,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
 			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0xC4EC6D8F8DB51CA8,
@@ -12156,6 +12205,65 @@ namespace Harmony3StrictCompat
 				foreach (var p in pawns)
 					if (p != null && __1.AllCandidatePawns.Contains(p) && !p.Downed && !p.Deathresting && !__2.PawnParticipating(p))
 						__2.TryAssign(p, role, out _);
+			}
+		}
+	}
+
+	// ---- VFE Pirates (+ Warcasket Rework): work priorities lost in a warcasket ---------------------------------------
+	// A warcasket trait (VFEP_WarcasketTrait, Overlord/Hemophage/Medic's own) disables work types. Vanilla
+	// Pawn_WorkSettings.Notify_DisabledWorkTypesChanged sets every disabled type to 0 and nothing ever sets it back, so
+	// a pawn leaving its casket at a Warcasket Rework foundry came out with those jobs off (reported on the workshop page,
+	// confirmed in the code 2026-12-09). Prefix, before vanilla zeroes: a type disabled while a casket is worn and still
+	// above 0 is remembered; a remembered type that is enabled again gets its priority back if it is still 0. Types the
+	// casket allows (an Overlord's smithing) are never touched. Kept in the save by pawn load ID. Warcasket Rework's
+	// CompleteBoarding/CompleteUnboarding are fingerprinted only: if the mod starts restoring priorities itself, the
+	// fingerprint warning is the cue to drop this (both would set the same values meanwhile).
+	public class WarcasketWorkPriorities : GameComponent
+	{
+		// ponytail: entries of pawns that die in their casket stay in the save; a few ints each.
+		Dictionary<string, int> saved = new(); // "pawnLoadID|WorkTypeDef" -> priority before the casket disabled it
+
+		static readonly AccessTools.FieldRef<Pawn_WorkSettings, Pawn> pawnRef = AccessTools.FieldRefAccess<Pawn_WorkSettings, Pawn>("pawn");
+		static readonly AccessTools.FieldRef<Pawn_WorkSettings, DefMap<WorkTypeDef, int>> prioritiesRef =
+			AccessTools.FieldRefAccess<Pawn_WorkSettings, DefMap<WorkTypeDef, int>>("priorities");
+
+		public WarcasketWorkPriorities(Game game) { }
+
+		public override void ExposeData()
+		{
+			Scribe_Collections.Look(ref saved, "saved", LookMode.Value, LookMode.Value);
+			if (Scribe.mode == LoadSaveMode.PostLoadInit) saved ??= new();
+		}
+
+		internal static void Init(Harmony harmony)
+		{
+			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") == null) return;
+			if (AccessTools.TypeByName("WarcasketHangar.CompWarcasketHangar") is { } hangar)
+			{
+				Harmony3StrictCompatMod.Fingerprint("WarcasketHangar.CompWarcasketHangar:CompleteBoarding", AccessTools.DeclaredMethod(hangar, "CompleteBoarding"));
+				Harmony3StrictCompatMod.Fingerprint("WarcasketHangar.CompWarcasketHangar:CompleteUnboarding", AccessTools.DeclaredMethod(hangar, "CompleteUnboarding"));
+			}
+			if (Harmony3StrictCompatMod.Target("RimWorld.Pawn_WorkSettings:Notify_DisabledWorkTypesChanged") is { } notify)
+				harmony.Patch(notify, prefix: new HarmonyMethod(typeof(WarcasketWorkPriorities), nameof(Track)));
+		}
+
+		static void Track(Pawn_WorkSettings __instance)
+		{
+			var priorities = prioritiesRef(__instance);
+			var pawn = pawnRef(__instance);
+			if (priorities == null || pawn == null || Current.Game?.GetComponent<WarcasketWorkPriorities>() is not { } store) return;
+			bool inCasket = Harmony3StrictCompatMod.WearsCasket(pawn);
+			if (!inCasket && store.saved.Count == 0) return;
+			string id = pawn.GetUniqueLoadID() + "|";
+			var disabled = pawn.GetDisabledWorkTypes();
+			if (inCasket)
+				foreach (var w in disabled)
+					if (priorities[w] > 0) store.saved[id + w.defName] = priorities[w];
+			foreach (var w in DefDatabase<WorkTypeDef>.AllDefsListForReading)
+			{
+				if (disabled.Contains(w) || !store.saved.TryGetValue(id + w.defName, out int before)) continue;
+				store.saved.Remove(id + w.defName);
+				if (priorities[w] == 0) __instance.SetPriority(w, before);
 			}
 		}
 	}

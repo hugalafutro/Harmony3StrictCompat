@@ -81,6 +81,9 @@
 - VFE Pirates + Shelf Stack Logistics: warcasket welding takes its ingredients from the logistics pickup point next to the foundry, like any bill, instead of walking to the depot.
 - Dubs Apparel Tweaks + VFE Pirates: hidden apparel layers no longer hide warcasket armor, shoulders or helmet.
 - VFE Pirates: pawns in a Brute warcasket can beat out fires again instead of standing next to them.
+- VFE Pirates (+ Warcasket Rework): a pawn whose warcasket comes off no longer keeps it "locked", so Compositable Loadouts and other gear mods manage the pawn again.
+- Warcasket Rework: the warcasket foundry's gear tab is labelled "Stored gear" instead of "TabContents".
+- VFE Pirates + Warcasket Rework: a pawn leaving its warcasket gets back the work priorities the casket switched off.
 - Childhood Backstories + Altered Carbon 2: gestated sleeves no longer get a childhood backstory (and its skills) when they reach 13 in the vat.
 - Colony Manager Redux: loading a save no longer re-finishes its starting research (each re-finish sent a research-completed signal).
 - Flourish + Muzzle Flash: no double flash; guns with Muzzle Flash art use it, every other gun uses Flourish's flash.

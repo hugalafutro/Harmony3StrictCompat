@@ -1035,6 +1035,7 @@ namespace Harmony3StrictCompat
 			ReachFloodMemo.Init(harmony);
 			ModWorkGiverScans.Init(harmony);
 			VanillaWorkSearchScans.Init(harmony);
+			RightClickMenuScans.Init(harmony);
 			TickHotPaths.Init(harmony);
 			DoorReachCacheWalk.Init(harmony);
 			MeditationFailChecksRate.Init(harmony);
@@ -4930,7 +4931,7 @@ namespace Harmony3StrictCompat
 			["StylishDialogs.DialogCollagePatch:Place"] = 0x79D5DA341847107C,
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils"] = 0x98754CD024471CA6,               // VFE Pirates 1.7 + Shelf Stack Logistics, 2026-11-21 (welding uses the pickup point)
 			["VFEPirates.JobDriver_DoWelding:CollectIngredientsToils/MoveNext"] = 0x8E5A0D6D7B3FDABF,
-			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x4F41E4AC2D5CEB22,
+			["Shelf.HarmonyPatches:JumpIfTargetInisdeBillGiver"] = 0x91BAAC88B99DC4C8,                             // Shelf Stack Logistics Reworked DLL of 2026-12-09 (same 5 parameters, __instance still unread)
 			["RimWorld.PlaceWorker_MonumentMarker:AllowsPlacing"] = 0x5E932615B3649525,                        // game 1.7.5011, 2026-11-18 (VE pipes count as conduits)
 			["RimWorld.MonumentMarker:get_FirstDisallowedBuilding"] = 0x6977C02D28A65B84,
 			["Rachek128.RitualAttenuation.RitualExtendedDataRef:get_Comp"] = 0x357FBBDFAE580E43,               // Ritual Size Attenuation 1.6 DLL, 2026-11-16
@@ -5274,6 +5275,16 @@ namespace Harmony3StrictCompat
 			["Verse.GenClosest:ClosestThingReachable"] = 0x3ACE17F730EA1D3F,
 			["RimWorld.WorkGiver_Merge:PotentialWorkThingsGlobal"] = 0xFBE86D2F96A0434F,             // game 1.7.5014, 2026-11-22 (merge search: only stacks with a possible partner)
 			["RimWorld.WorkGiver_Merge:JobOnThing"] = 0xE82284AC076BFF49,
+			["RimWorld.FloatMenuMakerMap:GetOptions"] = 0xC89269885AF64D6B,                          // game 1.7.5026, 2026-12-09 (right-click menu: each work giver list walked once)
+			["RimWorld.FloatMenuOptionProvider_WorkGivers:ScannerShouldSkip"] = 0xDC62E0310ED55598,
+			["RimWorld.FloatMenuOptionProvider_WorkGivers:GetWorkGiverOption"] = 0xC8E8308023EF42B2,
+			["RimWorld.WorkGiver_Grower+<PotentialWorkCellsGlobal>d__4:MoveNext"] = 0x2F6653943D5D8086,
+			["ReverseCommands.Tools:GetPawnActions"] = 0x9DB7D5A0C7322657,                           // Reverse Commands 1.7, 2026-12-09 (menu built once per click)
+			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
+			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
+			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x1CA95DE90485AFE6, // Fortified Features Framework 1.7, 2026-12-09 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0xFC63440B4EF84032,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x06DF39214123D486,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFFAB76DE6290528B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
@@ -9174,6 +9185,12 @@ namespace Harmony3StrictCompat
 	// ordered by def instead of by building order, which only decides between two machines at exactly the same
 	// distance from the pawn.
 	// It rests on comps coming from the def's comp list, as these mods' comps do.
+	// Fortified Features Framework, WorkGiver_AssembleBallisticSilo.PotentialWorkThingsGlobal: asks every colony
+	// building for its ballistic launcher comp, on each work turn and (profile 2026-12-09) for every pawn and
+	// clicked thing of a right-click menu: half of a 1.7 s click. Prefix: with nothing of a def that carries
+	// that comp on the map the answer is the empty list the walk would give; otherwise the original runs.
+	// ponytail: a map that has a silo still walks every building; list the silo defs' things like the vending
+	// machines above if that shows in a profile.
 	static class ModWorkGiverScans
 	{
 		sealed class Vending
@@ -9184,8 +9201,9 @@ namespace Harmony3StrictCompat
 
 		static readonly Dictionary<Type, ThingDef[]> defsWithComp = new();
 		static readonly Dictionary<Type, Vending> vending = new();
-		static int listCalls, listCandidates;
+		static int listCalls, listCandidates, siloCalls, siloSkips;
 		static bool listReported;
+		static Type siloComp;
 
 		internal static void Init(Harmony harmony)
 		{
@@ -9203,6 +9221,25 @@ namespace Harmony3StrictCompat
 				vending[list.DeclaringType] = new Vending { comp = comp, isMachine = AccessTools.MethodDelegate<Func<Building, bool>>(isMachine) };
 				harmony.Patch(list, prefix: new HarmonyMethod(me, nameof(ActiveMachines)));
 			}
+			if (Harmony3StrictCompatMod.Target("Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal") is { } silos
+				&& Harmony3StrictCompatMod.Target("Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext") != null)
+			{
+				siloComp = AccessTools.TypeByName("Fortified.CompMissileLauncher_Ballistic");
+				if (siloComp == null) Log.Error("[Harmony3StrictCompat] Fortified.CompMissileLauncher_Ballistic no longer exists: its mod updated, remove or redo this fix");
+				else harmony.Patch(silos, prefix: new HarmonyMethod(me, nameof(NoSiloOnMap)));
+			}
+		}
+
+		static bool NoSiloOnMap(Pawn pawn, ref IEnumerable<Thing> __result)
+		{
+			if (++siloCalls == 300)
+				Log.Message($"[Harmony3StrictCompat] Missile silo scan: {siloSkips} of 300 scans answered without asking every colony building (no silo on the map)");
+			var lister = pawn.Map.listerThings;
+			foreach (var def in DefsWith(siloComp))
+				if (lister.ThingsOfDef(def).Count > 0) return true;
+			siloSkips++;
+			__result = Enumerable.Empty<Thing>();
+			return false;
 		}
 
 		// Defs whose comp list holds this comp class or a subclass. Asked in a running game only, so defs are final.
@@ -9370,6 +9407,151 @@ namespace Harmony3StrictCompat
 				mergeReported = true;
 				Log.Message($"[Harmony3StrictCompat] Merge search: {mergeTurns} work turns searched {mergeKept} stacks that have a possible partner instead of {mergeListed} listed");
 			}
+		}
+	}
+
+	// ---- Right-click menu with no pawn selected: built once, each work giver list walked once ------------------
+	// Sampling profile 2026-12-09 (game paused, 32 colonists, about 20,000 colony buildings, right-click on a cell
+	// holding 11 filth things, nothing selected): 1.7 s per click, all of it Reverse Commands building the vanilla
+	// order menu for every colonist. Where it went, and what each patch does:
+	// - Reverse Commands builds the whole thing twice per click: its MainTabsRoot.HandleLowPriorityShortcuts
+	//   prefix asks Tools.GetPawnActions only to see whether there is any option, then its
+	//   Selector.HandleMapClicks prefix asks again for the menu. UIRoot_Play runs the two back to back in one
+	//   event. The first answer is kept and handed to the next call in the same frame at the same mouse position,
+	//   once.
+	// - Vanilla FloatMenuOptionProvider_WorkGivers.ScannerShouldSkip asks, for every work giver and every clicked
+	//   thing, whether the thing is in the work giver's PotentialWorkThingsGlobal list, and walks the list each
+	//   time (80% of the click). Within one FloatMenuMakerMap.GetOptions call the list of a work giver for a pawn
+	//   is now walked once and kept as a set; "not in the list" is answered from the set, and for a thing that is
+	//   in it the game's own code runs. Last priority, so Achtung's prefix on the same method still decides first.
+	// - Hauler's Dream's prefix on GetWorkGiverOption asks "can this pawn haul" before it looks at the work
+	//   giver, for every work giver, and Achtung's postfix on Pawn.GetDisabledWorkTypes copies the list on every
+	//   such question (12% of the click). The prefix only ever acts for WorkGiver_LoadTransporters and
+	//   WorkGiver_HaulToPortal and lets everything else through, so for other work givers it is answered
+	//   "run the original" without running it.
+	// - For the clicked cell itself every WorkGiver_Grower walks all cells of all growing zones per pawn (5%).
+	//   Its list only holds cells of growing zones and of plant grower buildings, so a cell with neither gets
+	//   the "not here" answer at once. Only for work givers that use WorkGiver_Grower's own list, and not while
+	//   another mod patches that list method in a way that could change it. A void prefix, postfix or finalizer
+	//   that takes nothing but __state / __originalMethod / __instance cannot (WOWGAG's Performance Patch times
+	//   the call this way, which kept this answer switched off in the first build).
+	// Measured 2026-12-09 on that cell, same trace method, first build: 1.7 s -> 84 ms per click.
+	static class RightClickMenuScans
+	{
+		static readonly Dictionary<(WorkGiver_Scanner, Pawn), HashSet<Thing>> listed = new();
+		static readonly HashSet<Thing> nothingListed = new();
+		static readonly Dictionary<Type, bool> growerOwnList = new();
+		static Dictionary<string, Dictionary<Pawn, FloatMenuOption>> rcActions;
+		static int rcFrame;
+		static Vector2 rcMouse;
+		static MethodInfo growerCells;
+		static bool? growerCellsPatched;
+		static bool inMenu;   // sets are only kept while one GetOptions call runs: a caller outside it gets the game's own walk
+		static int menus, lists, listAnswers, rcReused, hdAnswers, growerAnswers;
+
+		internal static void Init(Harmony harmony)
+		{
+			var me = typeof(RightClickMenuScans);
+			var options = Harmony3StrictCompatMod.Target("RimWorld.FloatMenuMakerMap:GetOptions");
+			var skip = Harmony3StrictCompatMod.Target("RimWorld.FloatMenuOptionProvider_WorkGivers:ScannerShouldSkip");
+			var option = Harmony3StrictCompatMod.Target("RimWorld.FloatMenuOptionProvider_WorkGivers:GetWorkGiverOption");
+			if (options != null && skip != null)
+			{
+				harmony.Patch(options, prefix: new HarmonyMethod(me, nameof(NewMenu)), finalizer: new HarmonyMethod(me, nameof(MenuDone)));
+				harmony.Patch(skip, prefix: new HarmonyMethod(me, nameof(NotInList)) { priority = Priority.Last });
+			}
+			growerCells = AccessTools.DeclaredMethod(typeof(WorkGiver_Grower), nameof(WorkGiver_Grower.PotentialWorkCellsGlobal));
+			if (option != null && growerCells != null
+				&& Harmony3StrictCompatMod.Target("RimWorld.WorkGiver_Grower+<PotentialWorkCellsGlobal>d__4:MoveNext") != null)
+				harmony.Patch(option, prefix: new HarmonyMethod(me, nameof(NoGrowSpotHere)));
+			if (Harmony3StrictCompatMod.Target("ReverseCommands.Tools:GetPawnActions") is { } actions
+				&& Harmony3StrictCompatMod.Target("ReverseCommands.Selector_HandleMapClicks_Patch:Prefix") != null
+				&& Harmony3StrictCompatMod.Target("ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix") != null)
+				harmony.Patch(actions, prefix: new HarmonyMethod(me, nameof(RcSameClick)), postfix: new HarmonyMethod(me, nameof(RcKeep)));
+			if (Harmony3StrictCompatMod.Target("HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix") is { } hdPrefix)
+				harmony.Patch(hdPrefix, prefix: new HarmonyMethod(me, nameof(HdLoadGiversOnly)));
+		}
+
+		static void NewMenu()
+		{
+			listed.Clear();
+			inMenu = true;
+			if (++menus == 200)
+				Log.Message($"[Harmony3StrictCompat] Right-click menu: 200 menus built; {lists} work giver lists walked for {listAnswers} \"is it listed\" questions, "
+					+ $"Reverse Commands reused its menu {rcReused} times, {hdAnswers} Hauler's Dream hauling checks and {growerAnswers} grow zone walks not needed");
+		}
+
+		static void MenuDone()
+		{
+			inMenu = false;
+			listed.Clear();
+		}
+
+		static bool NotInList(Pawn pawn, WorkGiver_Scanner scanner, Thing t, ref bool __result)
+		{
+			if (!inMenu || scanner.PotentialWorkThingRequest.Accepts(t)) return true;
+			if (!listed.TryGetValue((scanner, pawn), out var things))
+			{
+				var list = scanner.PotentialWorkThingsGlobal(pawn);
+				listed[(scanner, pawn)] = things = list == null ? nothingListed : new HashSet<Thing>(list);
+				lists++;
+			}
+			listAnswers++;
+			if (things.Contains(t)) return true;
+			__result = true;
+			return false;
+		}
+
+		static bool NoGrowSpotHere(Pawn pawn, WorkGiverDef workGiver, LocalTargetInfo target, ref FloatMenuOption __result)
+		{
+			if (target.HasThing || workGiver.Worker is not WorkGiver_Grower grower) return true;
+			var type = grower.GetType();
+			if (!growerOwnList.TryGetValue(type, out bool own))
+				growerOwnList[type] = own = AccessTools.Method(type, nameof(WorkGiver_Grower.PotentialWorkCellsGlobal)) == growerCells;
+			if (!own) return true;
+			growerCellsPatched ??= Harmony.GetPatchInfo(growerCells) is { } info
+				&& (info.Transpilers.Count > 0 || info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers).Any(p =>
+					p.PatchMethod.ReturnType != typeof(void)
+					|| p.PatchMethod.GetParameters().Any(a => a.Name != "__state" && a.Name != "__originalMethod" && a.Name != "__instance")));
+			if (growerCellsPatched.Value) return true;
+			var map = pawn.Map;
+			var cell = target.Cell;
+			if (map.zoneManager.ZoneAt(cell) is Zone_Growing) return true;
+			var here = cell.GetThingList(map);
+			for (int i = 0; i < here.Count; i++)
+				if (here[i] is Building_PlantGrower) return true;
+			JobFailReason.Clear();   // as the game does before it finds the cell missing from the list
+			growerAnswers++;
+			__result = null;
+			return false;
+		}
+
+		static bool RcSameClick(ref Dictionary<string, Dictionary<Pawn, FloatMenuOption>> __result)
+		{
+			var kept = rcActions;
+			rcActions = null;
+			if (kept == null || rcFrame != Time.frameCount || Event.current == null || Event.current.mousePosition != rcMouse) return true;
+			rcReused++;
+			__result = kept;
+			return false;
+		}
+
+		static void RcKeep(Dictionary<string, Dictionary<Pawn, FloatMenuOption>> __result, bool __runOriginal)
+		{
+			if (!__runOriginal || Event.current == null) return;
+			rcActions = __result;
+			rcFrame = Time.frameCount;
+			rcMouse = Event.current.mousePosition;
+		}
+
+		// Prefix on Hauler's Dream's own prefix; __result here is that prefix's "run the original" answer.
+		static bool HdLoadGiversOnly(WorkGiverDef workGiver, ref bool __result)
+		{
+			var giver = workGiver?.giverClass;
+			if (giver == typeof(WorkGiver_LoadTransporters) || giver == typeof(WorkGiver_HaulToPortal)) return true;
+			hdAnswers++;
+			__result = true;
+			return false;
 		}
 	}
 

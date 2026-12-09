@@ -96,6 +96,7 @@
 - UI Rethemed - Notifications + Satellite Minimap (personal tweak): the top-right notification column starts below the minimap instead of under it.
 - UI Rethemed - Notifications + Alpha Biomes (personal tweak): on the world map the top-right notification column starts below the "Features in this tile:" panel instead of under it.
 - Satellite Minimap (personal tweak): a "Mechanoids" row under Colonists in the layers menu hides colony mechs and keeps them out of the Colonists count; the 50-dots-per-class cap is raised to 250; the colony's own predator animals count as colony animals, not under Predators; colony animals get their own row, apart from wildlife; with Vehicle Framework, a "Vehicles" row hides the colony's own vehicles the same way.
+- Satellite Minimap: its texture colour table no longer empties itself at 512 textures, so the map picture stops reading textures back from the GPU all the time.
 - UI Rethemed - Notifications: the days of food tooltip holds still while hovered (re-counts every 5 s, not while hovered).
 - UI Rethemed - Colonist Card: info rows show tooltips (the whole line) and highlight on hover; the meal ingredients row leaves out the "only stacks with similar meals" note.
 - UI Rethemed - Architect + Vanilla Plants Expanded (personal tweak): Tilled soil sits in one Orders group with Cancel, Mine and the other orders instead of a group of its own.
@@ -148,6 +149,7 @@
 - Vanilla Gravship Expanded: no "left behind" launch warning for colonists and animals that stay on a map VGE keeps; with nothing else to warn about, the launch ritual launches straight away.
 - Vanilla Gravship Expanded: the color buttons of a selected vac barrier no longer flicker in and out of the gizmo bar.
 - Vanilla Gravship Expanded: a gravship with an astrofuel synthesizer linked to an astropurifier launches cleanly; no copy of the hull stays on the map it left.
+- Vanilla Gravship Expanded: selecting a minified gravship capacitor shows its text again instead of an inspect exception.
 - Vanilla Odyssey (seen with Cleaning Area Relaunched): a launched gravship takes its cells out of the home, clean and allowed areas of the map it leaves; no zone footprint stays behind or doubles up after landing elsewhere on the same map.
 - Vanilla Odyssey: no false "Some exterior walls or doors are not airtight" launch warning from a building that only touches an indoor cell corner to corner (e.g. a machine in an unroofed shuttle bay behind a wall corner).
 - Vanilla Odyssey with two grav engines on one map (Gravship Fleet): no more "Nested FloodFill" errors and cut-short substructure; a substructure update started inside another one gets its own flood filler.

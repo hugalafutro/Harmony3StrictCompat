@@ -1050,6 +1050,8 @@ namespace Harmony3StrictCompat
 			StaleStatReads.Init(harmony);
 			BillIngredientSearchCap.Init(harmony);
 			UirRoundedFromTextures.Init(harmony);
+			SatelliteMinimapKeepsTextureColours.Init(harmony);
+			VgeMinifiedCapacitorInspect.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5399,6 +5401,9 @@ namespace Harmony3StrictCompat
 			["AncientMarketAI_Libraray.JobGier_EnterSubMap:TryGiveJob"] = 0x40F9C1A202E3AF3B,              // Ancient urban ruins, 1.6 DLL of 2025-12-11 (duty asked first)
 			["SatelliteMinimap.Feed:GatherCore"] = 0x8DE81F8EF7D9D5CA,                             // Satellite Minimap 1.1.2, DLL of 2026-10-09 (Mechanoids layer row, marker cap)
 			["SatelliteMinimap.Feed:Add"] = 0x7B585F47FD6B42DC,
+			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:get_Efficiency"] = 0x84CE9C7D35E2523F,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04 (minified capacitor inspect)
+			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:PostSpawnSetup"] = 0x466DF75424799E51,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04
+			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                  // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
 			["SatelliteMinimap.MinimapSettings:ExposeData"] = 0x75F6660846866D5A,
@@ -8012,6 +8017,70 @@ namespace Harmony3StrictCompat
 			tex.SetPixels32(data);
 			tex.Apply(false);
 			return tex;
+		}
+	}
+
+	// ---- Satellite Minimap: texture colour cache empties itself on a big map --------------------------------------
+	// Feed.AvgOf gives the average colour of a thing's texture: a GPU blit to an 8x8 render texture and a
+	// synchronous read back (1.5-12 ms each on 1.7), kept in a table by texture. The table is cleared whenever it
+	// reaches 512 textures. This colony shows more textures than that, so the rolling re-bake of the map picture
+	// keeps reading textures back: sampling profile 2026-12-09, at least 559 read backs in 30 s, 0.78 ms per
+	// frame on average and single frames 3-12 ms longer, although the mod budgets 0.15 ms per bake slice.
+	// Transpiler: the limit becomes 65,536 textures (about 1.5 MB at most). Each texture is then read once.
+	static class SatelliteMinimapKeepsTextureColours
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("SatelliteMinimap.Feed:AvgOf") is { } avg)
+				harmony.Patch(avg, transpiler: new HarmonyMethod(typeof(SatelliteMinimapKeepsTextureColours), nameof(Transpile)));
+		}
+
+		static IEnumerable<CodeInstruction> Transpile(IEnumerable<CodeInstruction> instructions)
+		{
+			int found = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.opcode == OpCodes.Ldc_I4 && ins.operand is int limit && limit == 512)
+				{
+					ins.operand = 65536;
+					found++;
+				}
+				yield return ins;
+			}
+			if (found != 1)
+				Log.Error($"[Harmony3StrictCompat] Satellite Minimap Feed.AvgOf: expected 1 cache limit of 512, found {found}: its mod updated, remove or redo this fix");
+		}
+	}
+
+	// ---- Vanilla Gravship Expanded: selecting a minified gravship capacitor throws --------------------------------
+	// CompVariableEfficiencyBattery fills its affectedBy field (the facilities comp) only in PostSpawnSetup.
+	// The building inside a MinifiedThing is never spawned, so the field is null there and Efficiency throws a
+	// NullReferenceException; the inspect pane shows "GetInspectString exception on MinifiedThing..." instead of
+	// the capacitor's text (seen 2026-12-09 on a minified gravship capacitor).
+	// Prefix on get_Efficiency: fill the field the same way PostSpawnSetup does when it is still null. With no
+	// linked facility the original then answers the def's own efficiency.
+	static class VgeMinifiedCapacitorInspect
+	{
+		static AccessTools.FieldRef<object, CompAffectedByFacilities> affectedBy;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.CompVariableEfficiencyBattery:get_Efficiency") is not { } efficiency) return;
+			// Fingerprint only: the prefix does what this does for a spawned building.
+			Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.CompVariableEfficiencyBattery:PostSpawnSetup");
+			var field = AccessTools.Field(efficiency.DeclaringType, "affectedBy");
+			if (field?.FieldType != typeof(CompAffectedByFacilities))
+			{
+				Log.Error("[Harmony3StrictCompat] Vanilla Gravship Expanded CompVariableEfficiencyBattery.affectedBy is gone: its mod updated, remove or redo this fix");
+				return;
+			}
+			affectedBy = AccessTools.FieldRefAccess<object, CompAffectedByFacilities>(field);
+			harmony.Patch(efficiency, prefix: new HarmonyMethod(typeof(VgeMinifiedCapacitorInspect), nameof(FillFacilities)));
+		}
+
+		static void FillFacilities(ThingComp __instance)
+		{
+			if (affectedBy(__instance) == null) affectedBy(__instance) = __instance.parent.GetComp<CompAffectedByFacilities>();
 		}
 	}
 

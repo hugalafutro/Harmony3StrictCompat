@@ -1050,6 +1050,7 @@ namespace Harmony3StrictCompat
 			NoSampleOnEndedSustainer.Init(harmony);
 			NoZeroSeverityDamageHediffs.Init(harmony);
 			AcNoBirthInSleeveCasket.Init(harmony);
+			AcSleeveChemicalDependency.Init(harmony);
 			IpCanUseStyleNoLists.Init(harmony);
 			CatalogButtonsInUir.Init(harmony);
 			NewSettlementWantForSettlers.Init(harmony);
@@ -5288,6 +5289,8 @@ namespace Harmony3StrictCompat
 			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0xB821F080CCAD2303,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
 			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0x1F363A7C98C45E8E,
+			["AlteredCarbon.Building_SleeveGestator:FinishGrowth"] = 0x5014B1C9DEAAE0F7,                  // Altered Carbon 2 1.6 DLL, 2026-12-09 (dependency reset before resurrect)
+			["Verse.HediffComp_SeverityPerDay:SeverityChangePerDay"] = 0xF3B21070401B26C7,                // game 1.7.5028, 2026-12-09 (dependency paused in sleeve casket stasis)
 			["RimWorld.PregnancyUtility:IsUsableBedFor"] = 0x03587DCA01359F43,                         // game 1.7.5014, 2026-11-20 (no birth in an Altered Carbon sleeve casket)
 			["RimWorld.StunHandler:Notify_DamageApplied"] = 0x0A200D625B82BD2E,                        // game 1.7.5014, 2026-11-20 ("Adapted" text once a second)
 			["Verse.Pawn_HealthTracker:PostApplyDamage"] = 0x3A723C20A71BCD47,                        // game 1.7.5014, 2026-11-21 (no zero-severity damage hediffs)
@@ -9877,6 +9880,48 @@ namespace Harmony3StrictCompat
 		static void NotACasket(Building_Bed bed, ref bool __result)
 		{
 			if (__result && casket.IsInstanceOfType(bed)) __result = false;
+		}
+	}
+
+	// ---- Altered Carbon 2: gene chemical dependency in sleeve caskets and repurposed corpses ---------------------
+	// The sleeve casket is a spawned bed, not a vanilla cryptosleep container: its AC_CryptoStasis hediff pauses
+	// needs, pregnancy, disease and bleeding, but HediffComp_SeverityPerDay keeps ticking, so a gene chemical
+	// dependency (GeneticDrugNeed, +0.2/day, lethal at 12) kills a stored sleeve after ~60 days. Seen 2026-12-09:
+	// an empty go-juice-dependent sleeve died in a powered casket with no other change to its health.
+	// Repurposing that corpse then copies the dependency at 12. FinishGrowth removes injuries and missing parts but
+	// not this (everCurableByItem false, so Notify_Resurrected keeps it too); after the resurrect ShouldBeDead() is
+	// still true, and vanilla then removes every hediff without keepOnBodyPartRestoration: all bionics and implants.
+	// Fix: dependency growth is 0 while in stasis, and the gestator resets the dependency before it resurrects.
+	static class AcSleeveChemicalDependency
+	{
+		static HediffDef stasis;
+		static Func<Building, Pawn> innerPawn;
+
+		internal static void Init(Harmony harmony)
+		{
+			stasis = DefDatabase<HediffDef>.GetNamedSilentFail("AC_CryptoStasis");
+			if (stasis == null) return;
+			if (Harmony3StrictCompatMod.Target("Verse.HediffComp_SeverityPerDay:SeverityChangePerDay") is { } perDay)
+				harmony.Patch(perDay, postfix: new HarmonyMethod(typeof(AcSleeveChemicalDependency), nameof(PausedInStasis)));
+			if (Harmony3StrictCompatMod.Target("AlteredCarbon.Building_SleeveGestator:FinishGrowth") is { } finish
+				&& AccessTools.PropertyGetter(finish.DeclaringType, "InnerPawn") is { } getter)
+			{
+				innerPawn = b => (Pawn)getter.Invoke(b, null);
+				harmony.Patch(finish, prefix: new HarmonyMethod(typeof(AcSleeveChemicalDependency), nameof(ResetBeforeResurrect)));
+			}
+		}
+
+		static void PausedInStasis(HediffComp_SeverityPerDay __instance, ref float __result)
+		{
+			if (__result > 0f && __instance.parent is Hediff_ChemicalDependency && __instance.Pawn.health.hediffSet.HasHediff(stasis))
+				__result = 0f;
+		}
+
+		static void ResetBeforeResurrect(Building __instance)
+		{
+			if (innerPawn(__instance) is not { } pawn) return;
+			foreach (var dependency in pawn.health.hediffSet.hediffs.OfType<Hediff_ChemicalDependency>().ToList())
+				dependency.Severity = dependency.def.initialSeverity;
 		}
 	}
 

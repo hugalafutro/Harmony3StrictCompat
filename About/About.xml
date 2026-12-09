@@ -27,6 +27,7 @@
 - Loadout Compositing + Better Workbench Management: per-tag bills get BWM's output filter back (BWM's new Debug build broke LC's transpiler); "Count when away" is greyed out and switched off on them, because it hid what new tagged pawns still need.
 - Better Workbench Management: its bill options no longer overlap the "Use global style" dropdown (vanilla classic mode or Style Change Anytime).
 - Better Workbench Management (personal tweak): previous/next bill arrows drawn 7 px higher, clear of the ingredient filter.
+- Nice Bill Tab: a bench's Bills tab no longer dies after a save and load when a bill allows a single ingredient that is not a stuff ("Salvage laser weapon").
 - Biosculpter Pod and Neural Supercharger Resize + Vanilla Textures Expanded: a resized biosculpter pod shows its resized icon (not VTE's squeezed 3x2 one) on blueprints and the architect button.
 - Catalog Tab + UI Rethemed: the "C" catalog button sits with the other header buttons in the themed inspect pane and info card, and its click works on the info card.
 - Character Development: the "live in a new settlement" want is fulfilled for the pawns who settle (gravship crew, the settling caravan), not for pawns left on other maps.

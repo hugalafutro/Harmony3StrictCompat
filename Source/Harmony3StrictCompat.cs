@@ -399,6 +399,8 @@ namespace Harmony3StrictCompat
 				Target("ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"); // fingerprint only: the one caller of GetMaxBills
 				harmony.Patch(bwmMaxBills, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BwmPasteLimitForNiceBillTab)));
 			}
+			if (Target("NiceBillTab.TabBillsDrawer:GetIconInternal") is { } nbtIcon)
+				harmony.Patch(nbtIcon, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(NbtIconTintFromStuffOnly)));
 			var bwmFilters = Target("ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters");
 			if (bwmFilters != null)
 				harmony.Patch(bwmFilters, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BwmClearStyleButton)));
@@ -4763,6 +4765,20 @@ namespace Harmony3StrictCompat
 			if (__result < 125) __result = 125;
 		}
 
+		// ---- Nice Bill Tab: Bills tab dead after a save + load when a bill's one allowed ingredient is not a stuff ----
+		// GetMaterialFromBill hands the bill icon a tint material: the only def the bill's ingredient filter allows.
+		// Its guard against single-ingredient recipes reads ThingFilter.thingDefs, which a new bill copies from the
+		// recipe but vanilla never saves, so the guard only holds until the first load. After it, "Salvage laser
+		// weapon" (Laser Weapons; only advanced components allowed, product made from stuff through UnfinishedBase)
+		// passed the component to BuildableDef.GetColorForStuff, which reads stuff.stuffProps: NullReferenceException
+		// in the middle of the tab on every frame, the bench's bills unreachable and a scroll view left open
+		// (2026-12-09). A material that is not a stuff is dropped; the icon then gets the product's default stuff,
+		// as it does for a new bill.
+		static void NbtIconTintFromStuffOnly(ref ThingDef material)
+		{
+			if (material is { IsStuff: false }) material = null;
+		}
+
 		// ---- Childhood Backstories: "surgery victim" body purists in a transhumanist colony --------------------------
 		// ZCB_SurgeryVictim ("distrusts doctors, as every hospital visit seems to result in a new artificial part") is
 		// picked for any child with 2+ added or implanted parts and forces Body Purist. Its only guard is the
@@ -5078,6 +5094,7 @@ namespace Harmony3StrictCompat
 			["ImprovedWorkbenches.RecipeWorkerCounter_CountProducts_Detour:CountProducts"] = 0x34A61E9751B6553B, // BWM 1.7 Waylith, 2026-12-01
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters"] = 0x9EC9048AEF0F485C,        // BWM 1.7 Waylith (Debug build), 2026-11-15
 			["ImprovedWorkbenches.Main:GetMaxBills"] = 0xE0E16C6BDC79D335,
+			["NiceBillTab.TabBillsDrawer:GetIconInternal"] = 0xD4240C9D81EB912B,                               // Nice Bill Tab 1.7, 2026-12-08
 			["ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"] = 0xC64DF5FD08916B34,
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawWorkTableNavigation"] = 0xCD24E921595CA15E,
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01

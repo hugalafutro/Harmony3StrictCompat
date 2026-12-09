@@ -108,6 +108,7 @@
 - Quiet Wonders + Vanilla Gravship Expanded: no moths at lights under a vac barrier roof.
 - UI Rethemed - Quests + Quality Colors (Continued) (visual tweak): quest reward tiles and their hover card titles are drawn in the item's quality colour, and the market value sits on the line under the name instead of beside it.
 - UI Rethemed - Core: single-line values such as the info card's Quality ("_egendary") and Traits ("Quick reload" with a cut "Q") are no longer cut at the edge of their cell.
+- UI Rethemed - Core + Colonist Portrait (personal tweak): rounded fills, borders and the colonist bar's side squares are drawn from cached textures instead of being rebuilt from triangles every frame.
 - Altered Carbon 2 + Too Many Mods: no NullReferenceException from the Cuirassier belt reload check when Too Many Mods has swapped its VEF shield for the vanilla one (Altered Carbon's belt-charging job and its "Charge cuirassier belt" right-click option are skipped then).
 - Auto-Cast Specialist Commands + Det's Xenotypes - Stoneborn (personal tweak): Stonecall is auto-cast when mining or finishing construction, following the Auto-Cast Mining Command setting, which right-click on the Stonecall gizmo toggles (check icon shown).
 - Vanilla (found through Modern Needs Tab): an emptied minified thing has a label again, so job reports no longer throw and MNT keeps recording job history.
@@ -195,6 +196,9 @@
 - Vanilla (personal tweak): bill work givers with several bench types (cooking, butchering, smelting) search only their own benches instead of reach-checking every pawn, animal and bench on the map.
 - Vanilla (personal tweak): the merge work giver searches only stacks that have a possible partner stack in their storage group instead of every partial stack in storage.
 - Vanilla (personal tweak): a reachability cache miss floods the region map once per pawn and room instead of once per destination room; the first 5000 answers of a session are checked against the game's own flood.
+- Vanilla + Vanilla Skills Expanded (personal tweak): scanner operation, per-tick skill learning and biosculpter pods reuse their stat values for up to 60 ticks instead of computing them every tick.
+- Vanilla (personal tweak): a bench visit runs at most two failed bill ingredient searches; the other due bills wait for the next visit, so benches with many bills no longer stall a tick.
+- Apex Mechanoids: the repair station's auto-repair search checks whether a mech is damaged before the building walk and path check, so it no longer stalls a tick.
 - Vanilla Odyssey (personal tweak): the gravcore subquest generator no longer walks every quest on every tick; same odds, cheap tests first.
 - Vanilla Odyssey (+ Gravship Fleet): a leftover "leave ship" / "board ship" job ends once no grav engine lists the pawn, so visitors no longer stand without food or sleep after a gravship launch ritual.
 - TD Enhancement Pack: the "urgent refill" work scan asks its cheap questions first (nothing marked: no scan; storage is only searched for items a marked storage with a free cell accepts).

@@ -1047,6 +1047,10 @@ namespace Harmony3StrictCompat
 			}
 			VfeFactoryNoInsertHopperNotBetterStorage.Init(harmony);
 			WppFightTargetCheapValidatorMethod.Init(harmony);
+			StaleStatReads.Init(harmony);
+			BillIngredientSearchCap.Init(harmony);
+			UirRoundedFromTextures.Init(harmony);
+			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
 			ModWorkGiverScans.Init(harmony);
@@ -5440,6 +5444,20 @@ namespace Harmony3StrictCompat
 			["RimWorld.CompLongRangeMineralScanner:PostExposeData"] = 0xCD5E8AD233082114,                 // game 1.7, 2026-12-01
 			["RimWorld.CompLongRangeMineralScanner:CompGetGizmosExtra"] = 0xACAB99931EE38E67,             // game 1.7, 2026-12-01 (iterator stub)
 			["ShowMeYourHands.HandDrawer:averageColorFromTexture"] = 0x38ECDA10D7C98931,                 // Show Me Your Hands 1.7 DLL, 2026-12-02 (UI blink: render texture left active)
+			["VSE.Passions.PassionPatches:LearnRateFactor_Prefix"] = 0xC610A54947A6B413,                  // Vanilla Skills Expanded 1.7, DLL of 2026-11-04 (per-tick stat reads)
+			["RimWorld.CompScanner:Used"] = 0x3BD0A87C5AA938B9,                                           // game 1.7, 2026-12-09 (per-tick stat reads)
+			["RimWorld.CompBiosculpterPod:get_CleanlinessSpeedFactor"] = 0x06AC2330DAA2D591,              // game 1.7, 2026-12-09
+			["RimWorld.CompBiosculpterPod:GetCycleSpeedFactorForPawn"] = 0x1DA67C710C723EAF,              // game 1.7, 2026-12-09
+			["UIRethemed.Core.Rounded:Draw"] = 0x4D007ED5635F68E3,                                        // UI Rethemed - Core, DLL of 2026-12-09 07:10 (rounded shapes from cached textures)
+			["UIRethemed.Core.Rounded:SnapToPixels"] = 0x6C9E1327DD84DA8D,                                // UI Rethemed - Core, DLL of 2026-12-09 07:10
+			["UIRethemed.Core.Rounded:Flush"] = 0xF6FF2BCF962896C6,                                       // UI Rethemed - Core, DLL of 2026-12-09 07:10
+			["UIRethemed.Core.Theme:Faded"] = 0xC52414DF72B69897,                                         // UI Rethemed - Core, DLL of 2026-12-09 07:10
+			["UIRethemed.ColonistPortrait.ColonistWidgets:SmallRounded"] = 0x32CAA9F772BCEABC,            // UI Rethemed - Colonist Portrait, DLL of 2026-12-09 11:00
+			["RimWorld.WorkGiver_DoBill:StartOrResumeBillJob"] = 0x20E762B81581C9B5,                      // game 1.7, 2026-12-09 (ingredient search cap per bench visit)
+			["RimWorld.WorkGiver_DoBill:TryFindBestBillIngredients"] = 0xB0542D0069392003,                // game 1.7, 2026-12-09
+			["ApexMechanoids.Building_RepairStation:CanAutoRepairCallPawn"] = 0x5CECFF9436D76FB5,         // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (auto-repair search: cheap tests first)
+			["ApexMechanoids.Building_RepairStation:CanAcceptPawn"] = 0x50F36BD9C38C78D2,                 // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
+			["ApexMechanoids.Building_RepairStation:TryFindAutoRepairCandidate"] = 0x848F33D6D659460B,    // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -7688,6 +7706,359 @@ namespace Harmony3StrictCompat
 				reported = true;
 				Log.Message($"[Harmony3StrictCompat] Quiet Wonders sleep dim: {scans} scans checked the room type for {checks} sleeping pawns instead of all {pawnsSeen} humanlike pawns");
 			}
+			return false;
+		}
+	}
+
+	// ---- Per-tick stat reads: scanner operation, skill learning, biosculpter pods --------------------------------
+	// Sampling profile 2026-12-09 (281 pawns, speed 2): four call sites compute a full stat on every tick.
+	// JobDriver_OperateScanner learns Intellectual each tick, which reads GlobalLearningFactor through Vanilla
+	// Skills Expanded's LearnRateFactor_Prefix (every other per-tick Learn call goes the same way), and
+	// CompScanner.Used reads the operator's scan speed stat; CompBiosculpterPod reads the pod speed stat and the
+	// occupant speed stat for every occupied pod. None of these stats is marked cacheable, so the game's own
+	// cacheStaleAfterTicks argument does nothing for them.
+	// Transpiler: those GetStatValue calls go through Get below, which keeps the value per thing and stat for 60
+	// ticks. A change to the stat (new hediff, dirtier room, inspiration) reaches these readers up to one game
+	// second late; every other reader of the stat is untouched. One-time line with the share of reads saved.
+	static class StaleStatReads
+	{
+		const int StaleTicks = 60;
+		[ThreadStatic] static Dictionary<(Thing, StatDef), (float value, int tick)> cache;
+		static int reads, real;
+		static bool reported;
+
+		internal static void Init(Harmony harmony)
+		{
+			var transpiler = new HarmonyMethod(typeof(StaleStatReads), nameof(Transpile));
+			foreach (var name in new[]
+			{
+				"VSE.Passions.PassionPatches:LearnRateFactor_Prefix",
+				"RimWorld.CompScanner:Used",
+				"RimWorld.CompBiosculpterPod:get_CleanlinessSpeedFactor",
+				"RimWorld.CompBiosculpterPod:GetCycleSpeedFactorForPawn",
+			})
+				if (Harmony3StrictCompatMod.Target(name) is { } method)
+					harmony.Patch(method, transpiler: transpiler);
+		}
+
+		static IEnumerable<CodeInstruction> Transpile(IEnumerable<CodeInstruction> instructions, MethodBase original)
+		{
+			var read = AccessTools.Method(typeof(StatExtension), nameof(StatExtension.GetStatValue));
+			var mine = AccessTools.Method(typeof(StaleStatReads), nameof(Get));
+			int found = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(read))
+				{
+					ins.operand = mine;
+					found++;
+				}
+				yield return ins;
+			}
+			if (found == 0)
+				Log.Error($"[Harmony3StrictCompat] {original.DeclaringType?.Name}.{original.Name} no longer calls GetStatValue: its mod updated, remove or redo this fix");
+		}
+
+		static float Get(Thing thing, StatDef stat, bool applyPostProcess, int cacheStaleAfterTicks)
+		{
+			cache ??= new Dictionary<(Thing, StatDef), (float value, int tick)>();
+			int now = Find.TickManager.TicksGame;
+			reads++;
+			// Unsigned compare: an entry from a later tick (another save loaded) counts as stale.
+			if (cache.TryGetValue((thing, stat), out var entry) && (uint)(now - entry.tick) < StaleTicks) return entry.value;
+			real++;
+			// ponytail: whole-table clear instead of pruning dead things; fine while a few dozen things use it.
+			if (cache.Count > 2048) cache.Clear();
+			float value = thing.GetStatValue(stat, applyPostProcess, cacheStaleAfterTicks);
+			cache[(thing, stat)] = (value, now);
+			if (!reported && reads >= 20000)
+			{
+				reported = true;
+				Log.Message($"[Harmony3StrictCompat] Per-tick stat reads: {reads} reads by scanner, skill learning and biosculpter code, {real} computed, the rest reused for up to {StaleTicks} ticks");
+			}
+			return value;
+		}
+	}
+
+	// ---- Vanilla: a bench with many bills runs many whole-map ingredient searches in one work turn ---------------
+	// WorkGiver_DoBill.StartOrResumeBillJob walks the bench's bills in order. A bill whose ingredient search
+	// fails is retried 500-600 ticks later, and a failed search walks every region of the map. A bench with many
+	// bills that rarely have ingredients (two smelters with 35 "smelt apparel / weapon / destroy" bills here) has
+	// several of them due on the same visit, all searched in one pawn's turn. Reach probe 2026-12-09: 3.8-4.9 ms
+	// per smelter visit, and single job searches of 10-25 ms are what is left of the visible stutter at speed 1.
+	// Personal tweak: at most two failed ingredient searches per bench visit. Further bills due on that visit
+	// are answered "nothing found" without a search, and their retry tick is put back afterwards, so they are
+	// first in line on the next visit (a bench with due bills is visited every few seconds). The same searches
+	// run, spread over more ticks; a bill low in a long list can start a few visits later. Right-click orders,
+	// forced jobs and medical bills are not capped. A one-time line reports how many searches were moved.
+	static class BillIngredientSearchCap
+	{
+		const int MaxFailedPerVisit = 2;
+		[ThreadStatic] static bool inVisit;
+		[ThreadStatic] static int failed;
+		[ThreadStatic] static List<(Bill bill, int retryTick)> moved;
+		static int visits, searched, movedTotal;
+		static bool reported;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.WorkGiver_DoBill:StartOrResumeBillJob") is not { } visit
+				|| Harmony3StrictCompatMod.Target("RimWorld.WorkGiver_DoBill:TryFindBestBillIngredients") is not { } search) return;
+			var me = typeof(BillIngredientSearchCap);
+			harmony.Patch(visit, prefix: new HarmonyMethod(me, nameof(VisitStart)), finalizer: new HarmonyMethod(me, nameof(VisitEnd)));
+			// First: a mod that replaces the search in its own prefix must not run it for a capped bill.
+			harmony.Patch(search, prefix: new HarmonyMethod(me, nameof(Search)) { priority = Priority.First },
+				postfix: new HarmonyMethod(me, nameof(SearchDone)));
+		}
+
+		static void VisitStart(Pawn __0, bool __2, out bool __state)
+		{
+			__state = !inVisit && !__2 && FloatMenuMakerMap.makingFor != __0;
+			if (!__state) return;
+			inVisit = true;
+			failed = 0;
+		}
+
+		static void VisitEnd(bool __state)
+		{
+			if (!__state) return;
+			inVisit = false;
+			// The game has just given each capped bill a 500-600 tick wait as if its search had failed.
+			if (moved != null && moved.Count > 0)
+			{
+				foreach (var (bill, retryTick) in moved) bill.nextTickToSearchForIngredients = retryTick;
+				movedTotal += moved.Count;
+				moved.Clear();
+			}
+			if (!reported && ++visits >= 300)
+			{
+				reported = true;
+				Log.Message($"[Harmony3StrictCompat] Bill ingredient search cap: {visits} bench visits ran {searched} ingredient searches and left {movedTotal} for the next visit");
+			}
+		}
+
+		static bool Search(Bill __0, ref bool __result, out bool __state)
+		{
+			__state = !inVisit || failed < MaxFailedPerVisit || __0 is Bill_Medical;
+			if (__state) return true;
+			(moved ??= new List<(Bill, int)>()).Add((__0, __0.nextTickToSearchForIngredients));
+			__result = false;
+			return false;
+		}
+
+		static void SearchDone(bool __result, bool __state)
+		{
+			if (!inVisit || !__state) return;
+			searched++;
+			if (!__result) failed++;
+		}
+	}
+
+	// ---- UI Rethemed: rounded shapes are built from triangles on every frame ------------------------------------
+	// UIRethemed.Core.Rounded.Draw (every rounded fill, border and circle of the theme) computes the outline and
+	// sends it as raw GL quads, one GL batch per shape, on every repaint. The colonist bar draws each side square
+	// as two SmallRounded calls of four circles each, plus rounded card backgrounds and selection strokes for
+	// every portrait. Sampling profile 2026-12-09 (32 colonists): 2,072 ms of 1,613 frames in the backend's
+	// DrawPrimitives (1.28 ms per frame), 81% of it from the colonist bar; at 60 TPS / 60 FPS the frame has no
+	// headroom, so this is felt as stutter.
+	// Personal tweak: the same shape as a white texture with the coverage in its alpha, built once per size,
+	// radius, corner set and stroke width, and drawn tinted with one GUI.DrawTexture. Same pixel snapping as the
+	// original (its own SnapToPixels), same half-pixel soft edge, same Theme.Faded colour. Anything pending in
+	// the theme's GL batch is flushed first so the draw order stays. Shapes over 512 px a side, or new sizes once
+	// 4 M pixels are cached, are drawn the original way. Any exception turns the tweak off for the session.
+	static class UirRoundedFromTextures
+	{
+		const int MaxSide = 512, PixelBudget = 4_000_000;
+		static MethodInfo snapMethod, flushMethod, fadedMethod;
+		static FieldInfo batchOpenField;
+		static Func<Rect, float, bool, Rect> snap;
+		static Func<Color, Color> faded;
+		static Action flush;
+		static readonly Dictionary<(int w, int h, int radius, int corners, int stroke), Texture2D> textures = new();
+		static int pixels, drawn, oldWay;
+		static bool off, reported;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:Draw") is not { } draw) return;
+			snapMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:SnapToPixels");
+			flushMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:Flush");
+			fadedMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Theme:Faded", args: [typeof(Color)]);
+			// FieldInfo only: reading the field here would run Rounded's static constructor during startup.
+			batchOpenField = AccessTools.Field(draw.DeclaringType, "batchOpen");
+			var args = draw.GetParameters();
+			if (snapMethod == null || flushMethod == null || fadedMethod == null || batchOpenField?.FieldType != typeof(bool)
+				|| args.Length != 6 || args[0].ParameterType != typeof(Rect) || args[1].ParameterType != typeof(Color)
+				|| !args[2].ParameterType.IsEnum || args[3].ParameterType != typeof(float) || args[4].ParameterType != typeof(bool)
+				|| args[5].ParameterType != typeof(float))
+			{
+				Log.Error("[Harmony3StrictCompat] UI Rethemed Rounded.Draw / SnapToPixels / Flush / batchOpen or Theme.Faded changed shape: its mod updated, remove or redo this fix");
+				return;
+			}
+			var me = typeof(UirRoundedFromTextures);
+			harmony.Patch(draw, prefix: new HarmonyMethod(me, nameof(Draw)));
+			if (Harmony3StrictCompatMod.Target("UIRethemed.ColonistPortrait.ColonistWidgets:SmallRounded") is { } small)
+				harmony.Patch(small, prefix: new HarmonyMethod(me, nameof(SmallRounded)));
+		}
+
+		// Rounded.Draw(Rect rect, Color color, Corners corners, float stroke, bool inward, float round)
+		static bool Draw(Rect __0, Color __1, object __2, float __3, bool __4, float __5)
+		{
+			if (off || Event.current.type != EventType.Repaint) return true;
+			try
+			{
+				return !Serve(__0, __1, Convert.ToInt32(__2), __3, __4, __5);
+			}
+			catch (Exception e)
+			{
+				off = true;
+				Log.Error("[Harmony3StrictCompat] UI Rethemed rounded shapes from textures failed, back to the mod's own drawing for this session: " + e);
+				return true;
+			}
+		}
+
+		// ColonistWidgets.SmallRounded(Rect rect, Color color, float round): four circles and two fills = one
+		// rounded box with every corner at that radius.
+		static bool SmallRounded(Rect __0, Color __1, float __2)
+		{
+			if (off || Event.current.type != EventType.Repaint) return true;
+			float round = Mathf.Clamp(__2, 0f, Mathf.Min(__0.width, __0.height) / 2f);
+			if (round <= 0f) return true;
+			try
+			{
+				return !Serve(__0, __1, 15, 0f, false, round);
+			}
+			catch (Exception e)
+			{
+				off = true;
+				Log.Error("[Harmony3StrictCompat] UI Rethemed rounded shapes from textures failed, back to the mod's own drawing for this session: " + e);
+				return true;
+			}
+		}
+
+		// True when the shape is done (drawn, or nothing to draw); false to let the original draw it.
+		static bool Serve(Rect rect, Color color, int corners, float stroke, bool inward, float round)
+		{
+			snap ??= AccessTools.MethodDelegate<Func<Rect, float, bool, Rect>>(snapMethod);
+			faded ??= AccessTools.MethodDelegate<Func<Color, Color>>(fadedMethod);
+			flush ??= AccessTools.MethodDelegate<Action>(flushMethod);
+			float scale = Prefs.UIScale;
+			rect = snap(rect, scale, inward);
+			if (rect.width <= 0f || rect.height <= 0f) return true;
+			color = faded(color);
+			if (color.a <= 0f) return true;
+			int w = Mathf.RoundToInt(rect.width * scale), h = Mathf.RoundToInt(rect.height * scale);
+			if (w <= 0 || h <= 0) return true;
+			if (w > MaxSide || h > MaxSide)
+			{
+				oldWay++;
+				return false;
+			}
+			float radius = Mathf.Min(round, Mathf.Min(rect.width, rect.height) / 2f) * scale;
+			int strokePx = stroke <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(stroke * scale));
+			if (strokePx > 0) color.a *= Mathf.Min(1f, stroke * scale);
+			var key = (w, h, Mathf.RoundToInt(radius * 4f), corners & 15, strokePx);
+			if (!textures.TryGetValue(key, out var tex))
+			{
+				if (pixels + (w + 2) * (h + 2) > PixelBudget)
+				{
+					oldWay++;
+					return false;
+				}
+				tex = Build(w, h, key.Item3 / 4f, key.Item4, strokePx);
+				textures[key] = tex;
+				pixels += (w + 2) * (h + 2);
+			}
+			// Quads still waiting in the theme's GL batch were issued before this shape: draw them first.
+			if ((bool)batchOpenField.GetValue(null)) flush();
+			var old = GUI.color;
+			GUI.color = color;
+			GUI.DrawTexture(new Rect(rect.x - 1f / scale, rect.y - 1f / scale, (w + 2) / scale, (h + 2) / scale), tex);
+			GUI.color = old;
+			if (!reported && ++drawn >= 50000)
+			{
+				reported = true;
+				Log.Message($"[Harmony3StrictCompat] UI Rethemed rounded shapes: {drawn} drawn from {textures.Count} cached textures ({pixels * 4 / 1048576f:F1} MB), {oldWay} drawn the mod's own way");
+			}
+			return true;
+		}
+
+		// White texture, one pixel of margin; alpha = coverage of the rounded box (stroke 0) or of a ring of
+		// strokePx inside its edge, with the original's half-pixel ramp outside the edge (and inside the ring).
+		static Texture2D Build(int w, int h, float radius, int corners, int strokePx)
+		{
+			int tw = w + 2, th = h + 2;
+			var data = new Color32[tw * th];
+			float halfW = w / 2f, halfH = h / 2f;
+			for (int y = 0; y < th; y++)
+			{
+				// Texture rows run bottom to top, GUI rows top to bottom.
+				float cy = (th - 1 - y) - 0.5f - halfH;
+				for (int x = 0; x < tw; x++)
+				{
+					float cx = x - 0.5f - halfW;
+					// Corners: TopLeft 1, TopRight 2, BottomLeft 4, BottomRight 8.
+					int corner = cy < 0f ? (cx < 0f ? 1 : 2) : (cx < 0f ? 4 : 8);
+					float r = (corners & corner) != 0 ? radius : 0f;
+					float qx = Mathf.Abs(cx) - halfW + r, qy = Mathf.Abs(cy) - halfH + r;
+					float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+					float d = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+					float a = Mathf.Clamp01(1f - 2f * d);
+					if (strokePx > 0) a = Mathf.Min(a, Mathf.Clamp01(1f + 2f * (d + strokePx)));
+					data[y * tw + x] = new Color32(255, 255, 255, (byte)(a * 255f + 0.5f));
+				}
+			}
+			var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+			tex.SetPixels32(data);
+			tex.Apply(false);
+			return tex;
+		}
+	}
+
+	// ---- Apex Mechanoids: repair station auto-repair search stalls a tick ------------------------------------------
+	// Every 2,500 ticks each idle repair station with auto-repair on walks all pawns on the map
+	// (Building_RepairStation.TryFindAutoRepairCandidate). For every player mech, CanAutoRepairCallPawn first walks
+	// every artificial building on the map (IsPawnClaimedByAnyRepairStation: about 20,000 here) and asks for a
+	// path (CanReach, often a region flood), and only at the very end asks CanAcceptPawn, which refuses a mech
+	// with no injury, no missing part and its weapon. Sampling profile 2026-12-09 (93 mechs): 88 ms in 4,272
+	// ticks, all of it in a few single ticks.
+	// Prefix with the same answer: the two cheap tests that the original runs last (auto-repair switched on for
+	// the mech, CanAcceptPawn) run first; both only read state, and the original is an AND of all its tests, so
+	// a false from either is the original's answer. A mech that passes goes through the original unchanged.
+	static class ApexRepairStationCheapTestsFirst
+	{
+		static int calls, early;
+		static bool reported;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ApexMechanoids.Building_RepairStation:CanAutoRepairCallPawn") is not { } can) return;
+			// Fingerprint only: the prefix relies on what these two do.
+			Harmony3StrictCompatMod.Target("ApexMechanoids.Building_RepairStation:CanAcceptPawn");
+			Harmony3StrictCompatMod.Target("ApexMechanoids.Building_RepairStation:TryFindAutoRepairCandidate");
+			if (!typeof(Building_Enterable).IsAssignableFrom(can.DeclaringType))
+			{
+				Log.Error("[Harmony3StrictCompat] Apex Mechanoids Building_RepairStation is no longer a Building_Enterable: its mod updated, remove or redo this fix");
+				return;
+			}
+			harmony.Patch(can, prefix: new HarmonyMethod(typeof(ApexRepairStationCheapTestsFirst), nameof(CheapTests)));
+		}
+
+		static bool CheapTests(Building_Enterable __instance, Pawn __0, ref bool __result)
+		{
+			// The original's own first tests cover these pawns; CanAcceptPawn is not written for them.
+			if (__0 == null || __0.Dead || !__0.Spawned || !__0.RaceProps.IsMechanoid) return true;
+			calls++;
+			var repairable = __0.TryGetComp<CompMechRepairable>();
+			bool pass = repairable != null && repairable.autoRepair && __instance.CanAcceptPawn(__0).Accepted;
+			if (!pass) early++;
+			if (!reported && calls >= 2000)
+			{
+				reported = true;
+				Log.Message($"[Harmony3StrictCompat] Apex repair station search: {early} of {calls} mech checks answered before the building walk and path check");
+			}
+			if (pass) return true;
+			__result = false;
 			return false;
 		}
 	}

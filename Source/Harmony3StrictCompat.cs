@@ -1044,7 +1044,6 @@ namespace Harmony3StrictCompat
 			WppFightTargetCheapValidatorMethod.Init(harmony);
 			StaleStatReads.Init(harmony);
 			BillIngredientSearchCap.Init(harmony);
-			UirRoundedFromTextures.Init(harmony);
 			SatelliteMinimapKeepsTextureColours.Init(harmony);
 			VgeMinifiedCapacitorInspect.Init(harmony);
 			VteMinifiedControlUnitInspect.Init(harmony);
@@ -5140,9 +5139,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x99AA1B2A78111CA8,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0x284EFC1EFEC071D9,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x7A8146418F0D30A1,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xB2977B90F7EEB886,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x0436CFE34E2D15A9,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x1E590836CFB4266A,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5193,16 +5192,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0xA0DA5C785933BB3D,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x7840DD98234D03C1,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x156DC289F3060F6D,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8D1C4BD13617C856,
 			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC4CD5A5D02C8F130,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x40A7AED9537E9D81,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x93DA230A144C12D8,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xF9BE7A1C7D2A8180,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x7840CEB994C78345,
-			["UIRethemed.Core.Theme:StatLine"] = 0xED005AD68CD47C51,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0x95B76B27806EF58D,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x6D82E864BF23D0CD,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x7B5A1DE338928619,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x88FFFE4BF1B8B29A,
+			["UIRethemed.Core.HoverCard:AddText"] = 0x6981AC3FC542E959,
+			["UIRethemed.Core.Theme:StatLine"] = 0x2602488DBA04E023,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x1B3B792741C48995,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x48DCD0CADFA81F10,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xAC448C4CB5D8FE8A,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xB8B321A6B6CD564C,                 // gear hover card subtitle, 2026-11-16
@@ -5237,8 +5236,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.IncidentWorker_VisitorGroup:GetSpawnDirection"] = 0x8A0B1B4B83F5FB7D,
 			["Hospitality.Hospitality_MapComponent:RefuseGuestsUntilWeHaveBeds"] = 0x261DB3C7B0ACC899,
 			["StylishDialogs.CollageSettings:OpensOnArrival"] = 0x31D947C90CF84EF9,                  // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (Notice category gates visitor question letters)
-			["UIRethemed.MainBar.MenuWindow:Face"] = 0x051A44C45ED9CAB2,                               // UI Rethemed - Main Bar 1.7, Face and ReadoutFace from the DLL of 2026-11-29 15:30 (token shift only), the rest 2026-11-19 14:17
-			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0x8567C675F5D95B2E,
+			["UIRethemed.MainBar.MenuWindow:Face"] = 0xC49EB99F1DBB9D7D,                               // UI Rethemed - Main Bar 1.7, Face and ReadoutFace from the DLL of 2026-11-29 15:30 (token shift only), the rest 2026-11-19 14:17
+			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0xFA76802CC7D70941,
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
@@ -5266,11 +5265,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xC387093A90BF6276,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0x528ECB696ED32DC5,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x6ECF29967B065DAD,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0xA5EA0C5F47A59711,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0xD768A3C2DE3614C8,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0xACDFE60062D64E45,
-			["UIRethemed.Core.HoverCard:Region"] = 0x07273E2DA89E9ADE,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x613414EBAE3D4699,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x763DADA8FC9A9ADF,
+			["UIRethemed.Core.HoverCard:Region"] = 0x6E501040CA2A42B9,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x7F6B98690B0E9ED3,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x14B0D4BABB86F5BC,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0xA31E5B2DD1029F38,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x2740117698D12DDF,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xC7065D0A7B1CD8EF,
@@ -5467,11 +5466,6 @@ namespace Harmony3StrictCompat
 			["RimWorld.CompScanner:Used"] = 0x3BD0A87C5AA938B9,                                           // game 1.7, 2026-12-09 (per-tick stat reads)
 			["RimWorld.CompBiosculpterPod:get_CleanlinessSpeedFactor"] = 0x06AC2330DAA2D591,              // game 1.7, 2026-12-09
 			["RimWorld.CompBiosculpterPod:GetCycleSpeedFactorForPawn"] = 0x1DA67C710C723EAF,              // game 1.7, 2026-12-09
-			["UIRethemed.Core.Rounded:Draw"] = 0x4D007ED5635F68E3,                                        // UI Rethemed - Core, DLL of 2026-12-09 07:10 (rounded shapes from cached textures)
-			["UIRethemed.Core.Rounded:SnapToPixels"] = 0x6C9E1327DD84DA8D,                                // UI Rethemed - Core, DLL of 2026-12-09 07:10
-			["UIRethemed.Core.Rounded:Flush"] = 0xF6FF2BCF962896C6,                                       // UI Rethemed - Core, DLL of 2026-12-09 07:10
-			["UIRethemed.Core.Theme:Faded"] = 0xC52414DF72B69897,                                         // UI Rethemed - Core, DLL of 2026-12-09 07:10
-			["UIRethemed.ColonistPortrait.ColonistWidgets:SmallRounded"] = 0x32CAA9F772BCEABC,            // UI Rethemed - Colonist Portrait, DLL of 2026-12-09 11:00
 			["RimWorld.WorkGiver_DoBill:StartOrResumeBillJob"] = 0x20E762B81581C9B5,                      // game 1.7, 2026-12-09 (ingredient search cap per bench visit)
 			["RimWorld.WorkGiver_DoBill:TryFindBestBillIngredients"] = 0xB0542D0069392003,                // game 1.7, 2026-12-09
 			["ApexMechanoids.Building_RepairStation:CanAutoRepairCallPawn"] = 0x5CECFF9436D76FB5,         // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (auto-repair search: cheap tests first)
@@ -7877,167 +7871,6 @@ namespace Harmony3StrictCompat
 			if (!inVisit || !__state) return;
 			searched++;
 			if (!__result) failed++;
-		}
-	}
-
-	// ---- UI Rethemed: rounded shapes are built from triangles on every frame ------------------------------------
-	// UIRethemed.Core.Rounded.Draw (every rounded fill, border and circle of the theme) computes the outline and
-	// sends it as raw GL quads, one GL batch per shape, on every repaint. The colonist bar draws each side square
-	// as two SmallRounded calls of four circles each, plus rounded card backgrounds and selection strokes for
-	// every portrait. Sampling profile 2026-12-09 (32 colonists): 2,072 ms of 1,613 frames in the backend's
-	// DrawPrimitives (1.28 ms per frame), 81% of it from the colonist bar; at 60 TPS / 60 FPS the frame has no
-	// headroom, so this is felt as stutter.
-	// Personal tweak: the same shape as a white texture with the coverage in its alpha, built once per size,
-	// radius, corner set and stroke width, and drawn tinted with one GUI.DrawTexture. Same pixel snapping as the
-	// original (its own SnapToPixels), same half-pixel soft edge, same Theme.Faded colour. Anything pending in
-	// the theme's GL batch is flushed first so the draw order stays. Shapes over 512 px a side, or new sizes once
-	// 4 M pixels are cached, are drawn the original way. Any exception turns the tweak off for the session.
-	static class UirRoundedFromTextures
-	{
-		const int MaxSide = 512, PixelBudget = 4_000_000;
-		static MethodInfo snapMethod, flushMethod, fadedMethod;
-		static FieldInfo batchOpenField;
-		static Func<Rect, float, bool, Rect> snap;
-		static Func<Color, Color> faded;
-		static Action flush;
-		static readonly Dictionary<(int w, int h, int radius, int corners, int stroke), Texture2D> textures = new();
-		static int pixels, drawn, oldWay;
-		static bool off, reported;
-
-		internal static void Init(Harmony harmony)
-		{
-			if (Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:Draw") is not { } draw) return;
-			snapMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:SnapToPixels");
-			flushMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Rounded:Flush");
-			fadedMethod = Harmony3StrictCompatMod.Target("UIRethemed.Core.Theme:Faded", args: [typeof(Color)]);
-			// FieldInfo only: reading the field here would run Rounded's static constructor during startup.
-			batchOpenField = AccessTools.Field(draw.DeclaringType, "batchOpen");
-			var args = draw.GetParameters();
-			if (snapMethod == null || flushMethod == null || fadedMethod == null || batchOpenField?.FieldType != typeof(bool)
-				|| args.Length != 6 || args[0].ParameterType != typeof(Rect) || args[1].ParameterType != typeof(Color)
-				|| !args[2].ParameterType.IsEnum || args[3].ParameterType != typeof(float) || args[4].ParameterType != typeof(bool)
-				|| args[5].ParameterType != typeof(float))
-			{
-				Log.Error("[Harmony3StrictCompat] UI Rethemed Rounded.Draw / SnapToPixels / Flush / batchOpen or Theme.Faded changed shape: its mod updated, remove or redo this fix");
-				return;
-			}
-			var me = typeof(UirRoundedFromTextures);
-			harmony.Patch(draw, prefix: new HarmonyMethod(me, nameof(Draw)));
-			if (Harmony3StrictCompatMod.Target("UIRethemed.ColonistPortrait.ColonistWidgets:SmallRounded") is { } small)
-				harmony.Patch(small, prefix: new HarmonyMethod(me, nameof(SmallRounded)));
-		}
-
-		// Rounded.Draw(Rect rect, Color color, Corners corners, float stroke, bool inward, float round)
-		static bool Draw(Rect __0, Color __1, object __2, float __3, bool __4, float __5)
-		{
-			if (off || Event.current.type != EventType.Repaint) return true;
-			try
-			{
-				return !Serve(__0, __1, Convert.ToInt32(__2), __3, __4, __5);
-			}
-			catch (Exception e)
-			{
-				off = true;
-				Log.Error("[Harmony3StrictCompat] UI Rethemed rounded shapes from textures failed, back to the mod's own drawing for this session: " + e);
-				return true;
-			}
-		}
-
-		// ColonistWidgets.SmallRounded(Rect rect, Color color, float round): four circles and two fills = one
-		// rounded box with every corner at that radius.
-		static bool SmallRounded(Rect __0, Color __1, float __2)
-		{
-			if (off || Event.current.type != EventType.Repaint) return true;
-			float round = Mathf.Clamp(__2, 0f, Mathf.Min(__0.width, __0.height) / 2f);
-			if (round <= 0f) return true;
-			try
-			{
-				return !Serve(__0, __1, 15, 0f, false, round);
-			}
-			catch (Exception e)
-			{
-				off = true;
-				Log.Error("[Harmony3StrictCompat] UI Rethemed rounded shapes from textures failed, back to the mod's own drawing for this session: " + e);
-				return true;
-			}
-		}
-
-		// True when the shape is done (drawn, or nothing to draw); false to let the original draw it.
-		static bool Serve(Rect rect, Color color, int corners, float stroke, bool inward, float round)
-		{
-			snap ??= AccessTools.MethodDelegate<Func<Rect, float, bool, Rect>>(snapMethod);
-			faded ??= AccessTools.MethodDelegate<Func<Color, Color>>(fadedMethod);
-			flush ??= AccessTools.MethodDelegate<Action>(flushMethod);
-			float scale = Prefs.UIScale;
-			rect = snap(rect, scale, inward);
-			if (rect.width <= 0f || rect.height <= 0f) return true;
-			color = faded(color);
-			if (color.a <= 0f) return true;
-			int w = Mathf.RoundToInt(rect.width * scale), h = Mathf.RoundToInt(rect.height * scale);
-			if (w <= 0 || h <= 0) return true;
-			if (w > MaxSide || h > MaxSide)
-			{
-				oldWay++;
-				return false;
-			}
-			float radius = Mathf.Min(round, Mathf.Min(rect.width, rect.height) / 2f) * scale;
-			int strokePx = stroke <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(stroke * scale));
-			if (strokePx > 0) color.a *= Mathf.Min(1f, stroke * scale);
-			var key = (w, h, Mathf.RoundToInt(radius * 4f), corners & 15, strokePx);
-			if (!textures.TryGetValue(key, out var tex))
-			{
-				if (pixels + (w + 2) * (h + 2) > PixelBudget)
-				{
-					oldWay++;
-					return false;
-				}
-				tex = Build(w, h, key.Item3 / 4f, key.Item4, strokePx);
-				textures[key] = tex;
-				pixels += (w + 2) * (h + 2);
-			}
-			// Quads still waiting in the theme's GL batch were issued before this shape: draw them first.
-			if ((bool)batchOpenField.GetValue(null)) flush();
-			var old = GUI.color;
-			GUI.color = color;
-			GUI.DrawTexture(new Rect(rect.x - 1f / scale, rect.y - 1f / scale, (w + 2) / scale, (h + 2) / scale), tex);
-			GUI.color = old;
-			if (!reported && ++drawn >= 50000)
-			{
-				reported = true;
-				Log.Message($"[Harmony3StrictCompat] UI Rethemed rounded shapes: {drawn} drawn from {textures.Count} cached textures ({pixels * 4 / 1048576f:F1} MB), {oldWay} drawn the mod's own way");
-			}
-			return true;
-		}
-
-		// White texture, one pixel of margin; alpha = coverage of the rounded box (stroke 0) or of a ring of
-		// strokePx inside its edge, with the original's half-pixel ramp outside the edge (and inside the ring).
-		static Texture2D Build(int w, int h, float radius, int corners, int strokePx)
-		{
-			int tw = w + 2, th = h + 2;
-			var data = new Color32[tw * th];
-			float halfW = w / 2f, halfH = h / 2f;
-			for (int y = 0; y < th; y++)
-			{
-				// Texture rows run bottom to top, GUI rows top to bottom.
-				float cy = (th - 1 - y) - 0.5f - halfH;
-				for (int x = 0; x < tw; x++)
-				{
-					float cx = x - 0.5f - halfW;
-					// Corners: TopLeft 1, TopRight 2, BottomLeft 4, BottomRight 8.
-					int corner = cy < 0f ? (cx < 0f ? 1 : 2) : (cx < 0f ? 4 : 8);
-					float r = (corners & corner) != 0 ? radius : 0f;
-					float qx = Mathf.Abs(cx) - halfW + r, qy = Mathf.Abs(cy) - halfH + r;
-					float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
-					float d = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
-					float a = Mathf.Clamp01(1f - 2f * d);
-					if (strokePx > 0) a = Mathf.Min(a, Mathf.Clamp01(1f + 2f * (d + strokePx)));
-					data[y * tw + x] = new Color32(255, 255, 255, (byte)(a * 255f + 0.5f));
-				}
-			}
-			var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-			tex.SetPixels32(data);
-			tex.Apply(false);
-			return tex;
 		}
 	}
 

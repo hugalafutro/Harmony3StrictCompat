@@ -1057,6 +1057,7 @@ namespace Harmony3StrictCompat
 			DoorReachCacheWalk.Init(harmony);
 			MeditationFailChecksRate.Init(harmony);
 			FightTickWalks.Init(harmony);
+			ShamblerPathReuse.Init(harmony);
 			TickTrace.Init(harmony, content.RootDir);
 			GravcoreSubquestTick.Init(harmony);
 			GravshipStaleBoardOrLeave.Init(harmony);
@@ -5375,6 +5376,8 @@ namespace Harmony3StrictCompat
 			["RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft"] = 0x8DB1AE3A0555213E,
 			["RimWorld.CompShuttle:get_AllRequiredThingsLoaded"] = 0xA266B4C48CCB556E,
 			["VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets"] = 0xB821F080CCAD2303,     // Vanilla Psycasts Expanded 1.7 (auto-undraft shortcut sends haywire searchers to the game's code)
+			["RimWorld.JobGiver_ShamblerFight:MeleeAttackJob"] = 0x87101159FAA2076E,                       // game 1.7, 2026-12-10 (shambler fight job: one path per region and target)
+			["RimWorld.JobGiver_AIFightEnemy:MeleeAttackJob"] = 0x8DFC833EF6075885,
 			["ApexMechanoids.Patch_Stance_Warmup_StanceTick:Postfix"] = 0x5C889CFD838613F3,            // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (verb read without Traverse)
 			["Verse.TickManager:TickManagerUpdate"] = 0x1F363A7C98C45E8E,
 			["AlteredCarbon.Building_SleeveGestator:FinishGrowth"] = 0x5014B1C9DEAAE0F7,                  // Altered Carbon 2 1.6 DLL, 2026-12-09 (dependency reset before resurrect)
@@ -6494,18 +6497,18 @@ namespace Harmony3StrictCompat
 	// old footprint stays: seen 2026-12-07 with Cleaning Area Relaunched (its clean area is an Area_Allowed), the
 	// ship's cleaning zone stayed where it took off and overlapped after a landing a few cells off. The ship carries
 	// its areas, so take its cells out of every area of the old map once they are copied.
-	static class GravshipTakesItsAreas
-	{
-		internal static void Init(Harmony harmony)
 	// Auto home area also leaves a halo: AutoHomeAreaMaker marks Home 4 cells around every player building that spawns,
 	// so each landing (and each building put up on the parked ship) grows Home past the hull, and that ring stayed
 	// after launch (seen 2026-12-10: pawns ran into the forest to fight fires on two old landing spots). With auto
 	// home on, also clear Home within 4 cells of the hull, except cells that a building or zone staying on the map
 	// would mark itself. The ship's things are still spawned here (GenerateGravship despawns them after the ctor).
-		{
-			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
+	static class GravshipTakesItsAreas
+	{
 		const int HomeBorder = 4; // AutoHomeAreaMaker.BorderWidth
 
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
 				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
 		}
 
@@ -6514,9 +6517,6 @@ namespace Harmony3StrictCompat
 			foreach (var area in __0.areaManager.AllAreas)
 				foreach (var cell in __2)
 					area[cell] = false;
-		}
-	}
-
 			if (Find.PlaySettings.autoHomeArea && __2.Count > 0)
 				ClearHomeHalo(__0, __2);
 		}
@@ -6550,6 +6550,9 @@ namespace Harmony3StrictCompat
 
 			foreach (var c in halo)
 				home[c] = false;
+		}
+	}
+
 	// ---- Vanilla Odyssey: "not airtight" launch warning from a diagonal neighbour ------------------------------------
 	// VacuumUtility.IsRoomAirtight (only caller: Building_GravEngine.GetOrbitalWarnings) walks Room.BorderCells, which
 	// yields all 8 neighbours of every room cell. Any edifice there that is not airtight by def and has a neighbour in
@@ -8997,6 +9000,154 @@ namespace Harmony3StrictCompat
 			list.RemoveRange(create, get - create + 1);
 			list.Insert(create, new CodeInstruction(OpCodes.Ldfld, verb));
 			return list;
+		}
+	}
+
+	// ---- Shambler fight job: one path per region and target instead of one per shambler ------------------------
+	// JobGiver_ShamblerFight.MeleeAttackJob runs a full synchronous path (PathFinder.FindPathNow in mode
+	// PassAllDestroyablePlayerOwnedThings, plus a cell flood fill in PathRequest.Validate) on every job search of
+	// every hostile shambler, only to learn one of three things: no path (wait), a building in the way (attack
+	// it) or neither (attack the target). A job search runs on each job expiry (240-540 ticks), when a shambler
+	// is alerted and on every damage it takes (Pawn_JobTracker.CheckForJobOverride), so one shell hitting 20
+	// shamblers runs 20 paths in that tick. Measured 2026-12-10 (204 shamblers under four Fortification coastal
+	// batteries): 7.6 s of a 23.9 s tick sample, single ticks up to 149 ms.
+	// A first version kept the answer per shambler and saved nothing: an idle shambler has no target, its first
+	// hit gives it one, and that first search is the expensive one.
+	// Each real path's answer is kept per (target, region the shambler stands in) and given to every shambler
+	// asking from that region for that target while it still describes the situation: answer at most 300 ticks
+	// old, target within 6 cells of where it was, and
+	//  - "building in the way": that building still stands;
+	//  - "attack the target": the asking shambler can reach the target on foot.
+	// Not exact: shamblers of one region all get the building the first one's path met, and a route that opens
+	// or closes elsewhere is noticed up to 300 ticks late. The first 300 answers given this way also run the
+	// path; under 80% same turns the reuse off for the session with a yellow log line. No log line otherwise:
+	// a 204-shambler fight stays under 2000 job searches.
+	static class ShamblerPathReuse
+	{
+		const int MaxAge = 300, TargetDrift = 6, CrossChecks = 300, MaxPerTick = 2;
+
+		struct Memo
+		{
+			public int tick;
+			public Thing target, blocker;   // blocker null: nothing in the way
+			public IntVec3 targetPos;
+			public bool found;
+		}
+
+		static readonly Dictionary<long, Memo> memos = new();
+		static Func<JobGiver_AIFightEnemy, IntRange> meleeExpiry;
+		static bool on = true;
+		static int checks, same;
+		static int lastPawn, lastTick, lastCount;   // one shambler's kept answers in one tick
+
+		internal static void Init(Harmony harmony)
+		{
+			var me = typeof(ShamblerPathReuse);
+			// Fingerprint only: MakeJob below builds the job this method builds.
+			if (Harmony3StrictCompatMod.Target("RimWorld.JobGiver_AIFightEnemy:MeleeAttackJob") == null) return;
+			if (Harmony3StrictCompatMod.Target("RimWorld.JobGiver_ShamblerFight:MeleeAttackJob") is not { } melee) return;
+			harmony.Patch(melee, prefix: new HarmonyMethod(me, nameof(Reuse)), postfix: new HarmonyMethod(me, nameof(Keep)));
+		}
+
+		static bool Key(Pawn pawn, Thing target, out long key)
+		{
+			key = 0;
+			if (pawn.GetRegion() is not { } region) return false;
+			key = ((long)target.thingIDNumber << 32) | (uint)region.id;
+			return true;
+		}
+
+		// __state: 0 the game's path runs and its answer is kept, 1 the same plus a comparison with the kept
+		// answer, 2 the kept answer was given.
+		static bool Reuse(JobGiver_AIFightEnemy __instance, Pawn __0, Thing __1, ref Job __result, out int __state)
+		{
+			__state = 0;
+			if (!on || __0.Faction == Faction.OfPlayer) return true;
+			int now = Find.TickManager.TicksGame;
+			if (!Key(__0, __1, out long key) || !memos.TryGetValue(key, out var memo) || !Usable(memo, __0, __1, now)) return true;
+			if (lastPawn != __0.thingIDNumber || lastTick != now)
+			{
+				lastPawn = __0.thingIDNumber;
+				lastTick = now;
+				lastCount = 0;
+			}
+			if (++lastCount > MaxPerTick) return true;   // a job that fails at once asks again in the same tick
+			if (checks < CrossChecks)
+			{
+				__state = 1;
+				return true;
+			}
+			if (meleeExpiry == null)   // made here, not in Init: a failure there would abort the mod constructor
+			{
+				try
+				{
+					meleeExpiry = AccessTools.MethodDelegate<Func<JobGiver_AIFightEnemy, IntRange>>(
+						AccessTools.PropertyGetter(typeof(JobGiver_AIFightEnemy), "ExpiryInterval_Melee"));
+				}
+				catch (Exception e)
+				{
+					on = false;
+					Log.Error("[Harmony3StrictCompat] Shambler fight job: cannot read ExpiryInterval_Melee, reuse turned off: " + e.Message);
+					return true;
+				}
+			}
+			__result = MakeJob(__instance, memo, __1);
+			__state = 2;
+			return false;
+		}
+
+		static bool Usable(Memo memo, Pawn pawn, Thing target, int now)
+		{
+			int age = now - memo.tick;
+			if (memo.target != target || age < 0 || age > MaxAge || !target.Spawned
+				|| !target.Position.InHorDistOf(memo.targetPos, TargetDrift))
+				return false;
+			if (!memo.found) return true;
+			if (memo.blocker is { } blocker) return blocker.Spawned && blocker.Map == pawn.Map;
+			return pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly);
+		}
+
+		// JobGiver_ShamblerFight.MeleeAttackJob's two results; the attack job is JobGiver_AIFightEnemy.MeleeAttackJob's.
+		static Job MakeJob(JobGiver_AIFightEnemy giver, Memo memo, Thing target)
+		{
+			if (!memo.found)
+			{
+				var wait = JobMaker.MakeJob(JobDefOf.Wait);
+				wait.expiryInterval = meleeExpiry(giver).RandomInRange;
+				return wait;
+			}
+			var job = JobMaker.MakeJob(JobDefOf.AttackMelee, memo.blocker ?? target);
+			job.expiryInterval = meleeExpiry(giver).RandomInRange;
+			job.checkOverrideOnExpire = true;
+			job.expireRequiresEnemiesNearby = true;
+			return job;
+		}
+
+		static void Keep(Pawn __0, Thing __1, Job __result, int __state)
+		{
+			if (__state == 2 || !on || __0.Faction == Faction.OfPlayer || !Key(__0, __1, out long key)) return;
+			bool wait = __result?.def == JobDefOf.Wait;
+			if (!wait && __result?.def != JobDefOf.AttackMelee)   // not one of the game's two results: nothing to keep
+			{
+				memos.Remove(key);
+				return;
+			}
+			var attacked = wait ? null : __result.targetA.Thing;
+			var blocker = attacked == __1 ? null : attacked;
+			if (__state == 1 && memos.TryGetValue(key, out var old))
+			{
+				checks++;
+				if (old.found == !wait && old.blocker == blocker) same++;
+				if (checks == CrossChecks && same < CrossChecks * 8 / 10)
+				{
+					on = false;
+					memos.Clear();
+					Log.Warning($"[Harmony3StrictCompat] Shambler fight job: only {same} of {checks} kept path answers matched a fresh path; reuse turned off for this session");
+					return;
+				}
+			}
+			if (memos.Count > 4000) memos.Clear();
+			memos[key] = new Memo { tick = Find.TickManager.TicksGame, target = __1, blocker = blocker, targetPos = __1.Position, found = !wait };
 		}
 	}
 

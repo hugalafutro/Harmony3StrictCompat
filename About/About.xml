@@ -220,6 +220,7 @@
 - Vanilla (personal tweak): player pawns standing on the gravship that are not crew leave it when the launch ritual starts (off with Better Gravship Launch, whose own checkbox decides).
 - Vanilla: a fight inside a room no longer recomputes the room's stats on every hit for the Wounded tale.
 - Vanilla + Apex Mechanoids: a large fight no longer walks every map's thing holders for each tale's relation text and each waiting shuttle check, drafted pawns stop their threat search at the first threat, and Apex Mechanoids' warm-up postfix reads the verb field directly.
+- Vanilla (Anomaly): hostile shamblers standing in the same region with the same target share one path answer (wait, attack the building in the way, attack the target) instead of each running a full path on every hit; no more tick spikes when explosions hit a horde.
 - QualityBuilder Unofficial + Smarter Construction: the check for worse builders on a frame reads the spawned colony pawn list instead of walking every thing holder on the map for each frame.
 - (this mod): a fixed mod missing from the active list no longer aborts the mod constructor and turns every later fix off (Harmony 3 field and property lookups by name throw on a missing type).
 - (tooling): the previous run's Player.log and Hauler's Dream debug log are copied to Logs/Archive at startup (newest 30 kept).

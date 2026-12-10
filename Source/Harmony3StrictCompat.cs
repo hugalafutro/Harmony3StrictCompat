@@ -5312,6 +5312,7 @@ namespace Harmony3StrictCompat
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
 			["GUIPerformancePatch.GppTls:Transpile"] = 0xB6A9E1A0A046F48F,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
 			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x169DBEA0A887F03A,
+			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x5790EFC205D24508,                       // WOWGAG 1.7, 2026-12-10 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
 			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x942DACC5C3A46906,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
 			["GUIPerformancePatch.GppFightTarget:Post"] = 0x25201E4FA5E97689,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
@@ -8835,6 +8836,7 @@ namespace Harmony3StrictCompat
 			Harmony3StrictCompatMod.Target("VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets", optional: true);   // fingerprint only
 			if (Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppTls:Transpile", optional: true) is { } tlsTranspile)   // fingerprint only; the body is the iterator
 				Harmony3StrictCompatMod.Fingerprint("GUIPerformancePatch.GppTls:Transpile/MoveNext", AccessTools.EnumeratorMoveNext(tlsTranspile));
+			Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppAtcLock17:PostRead", optional: true);   // fingerprint only
 			potentialTargets = Harmony3StrictCompatMod.Target("Verse.AI.AttackTargetsCache:GetPotentialTargetsFor");
 			if (potentialTargets != null && Harmony3StrictCompatMod.Target("RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft") is { } anyHostile)
 			{
@@ -8957,6 +8959,9 @@ namespace Harmony3StrictCompat
 		//    change the cache, the searcher or the list (WOWGAG's Performance Patch times the call this way).
 		//  - WOWGAG's GppTls.Transpile (fingerprinted) only sends static field reads and writes to a per-thread
 		//    slot while one of its worker threads runs the method; on the main thread the method is unchanged.
+		//  - WOWGAG's GppAtcLock17.PostRead (fingerprinted) drops null entries from the returned list and returns at
+		//    once unless a WOWGAG pool worker runs the method; the auto-undraft check runs on the main thread. Its
+		//    PreRead / FinRead lock pair takes only __state and passes the rule above.
 		// Returns the first patch that is none of these, or null.
 		static HashSet<Thing> haywire;
 
@@ -8976,6 +8981,8 @@ namespace Harmony3StrictCompat
 					continue;
 				}
 				if (method.ReturnType == typeof(void) && method.GetParameters().All(p => p.Name == "__state" || p.Name == "__originalMethod"))
+					continue;
+				if (method.DeclaringType?.FullName == "GUIPerformancePatch.GppAtcLock17" && method.Name == "PostRead" && info.Postfixes.Contains(patch))
 					continue;
 				return patch.owner + " " + method.DeclaringType?.Name + "." + method.Name;
 			}

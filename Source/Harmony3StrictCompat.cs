@@ -6497,8 +6497,15 @@ namespace Harmony3StrictCompat
 	static class GravshipTakesItsAreas
 	{
 		internal static void Init(Harmony harmony)
+	// Auto home area also leaves a halo: AutoHomeAreaMaker marks Home 4 cells around every player building that spawns,
+	// so each landing (and each building put up on the parked ship) grows Home past the hull, and that ring stayed
+	// after launch (seen 2026-12-10: pawns ran into the forest to fight fires on two old landing spots). With auto
+	// home on, also clear Home within 4 cells of the hull, except cells that a building or zone staying on the map
+	// would mark itself. The ship's things are still spawned here (GenerateGravship despawns them after the ctor).
 		{
 			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
+		const int HomeBorder = 4; // AutoHomeAreaMaker.BorderWidth
+
 				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
 		}
 
@@ -6510,6 +6517,39 @@ namespace Harmony3StrictCompat
 		}
 	}
 
+			if (Find.PlaySettings.autoHomeArea && __2.Count > 0)
+				ClearHomeHalo(__0, __2);
+		}
+
+		static void ClearHomeHalo(Map map, HashSet<IntVec3> hull)
+		{
+			var home = map.areaManager.Home;
+			var halo = new HashSet<IntVec3>();
+			foreach (var cell in hull)
+				foreach (var c in CellRect.CenteredOn(cell, HomeBorder).ClipInsideMap(map))
+					if (home[c] && !hull.Contains(c))
+						halo.Add(c);
+			if (halo.Count == 0)
+				return;
+
+			// Same rects AutoHomeAreaMaker marks, for everything that stays: buildings off the hull and zone cells.
+			var reach = CellRect.FromCellList(halo).ExpandedBy(HomeBorder + 1);
+			foreach (var b in map.listerBuildings.allBuildingsColonist)
+			{
+				if (!b.def.building.expandHomeArea || !reach.Overlaps(b.OccupiedRect()) || b.OccupiedRect().Any(hull.Contains))
+					continue;
+				var size = b.RotatedSize;
+				foreach (var c in new CellRect(b.Position.x - size.x / 2 - HomeBorder, b.Position.z - size.z / 2 - HomeBorder, size.x + 2 * HomeBorder, size.z + 2 * HomeBorder))
+					halo.Remove(c);
+			}
+			foreach (var zone in map.zoneManager.AllZones)
+				foreach (var cell in zone.Cells)
+					if (reach.Contains(cell) && !hull.Contains(cell))
+						foreach (var c in CellRect.CenteredOn(cell, HomeBorder))
+							halo.Remove(c);
+
+			foreach (var c in halo)
+				home[c] = false;
 	// ---- Vanilla Odyssey: "not airtight" launch warning from a diagonal neighbour ------------------------------------
 	// VacuumUtility.IsRoomAirtight (only caller: Building_GravEngine.GetOrbitalWarnings) walks Room.BorderCells, which
 	// yields all 8 neighbours of every room cell. Any edifice there that is not airtight by def and has a neighbour in

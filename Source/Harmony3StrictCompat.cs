@@ -10291,10 +10291,40 @@ namespace Harmony3StrictCompat
 			pinned = null;
 		}
 
-		static Exception Unpin(Exception __exception)
+		static Exception Unpin(Exception __exception, RimWorld.QuestGen.QuestNode __instance)
 		{
+			if (__exception != null)
+			{
+				try { LogRunIntFailure(__instance); }
+				catch (Exception e) { Log.Warning("[Harmony3StrictCompat] Better Beggars diagnostic failed: " + e); }
+			}
 			pinned = null;
 			return __exception;
+		}
+
+		// Diagnostic (2026-12-10): a drug quest threw a NullReferenceException in RunInt after it chose Yayo x360 and
+		// before it made the beggar faction, leaving an empty "ERR" quest. Every value RunInt reads in that window is
+		// logged here, so the next failure names the null one. Remove once found.
+		static void LogRunIntFailure(RimWorld.QuestGen.QuestNode node)
+		{
+			var slate = RimWorld.QuestGen.QuestGen.slate;
+			var sb = new System.Text.StringBuilder("[Harmony3StrictCompat] Better Beggars " + node.GetType().Name + " failed; values RunInt reads:");
+			var thing = slate?.Get<ThingDef>("requestedThing");
+			sb.Append("\n  requestedThing=" + thing.ToStringSafe());
+			if (thing != null && node.GetType().Name.Contains("Drugs"))
+			{
+				var drug = thing.GetCompProperties<CompProperties_Drug>();
+				sb.Append("\n  CompProperties_Drug=" + drug.ToStringSafe() + " chemical=" + drug?.chemical.ToStringSafe()
+					+ " addictionHediff=" + drug?.chemical?.addictionHediff.ToStringSafe());
+				sb.Append("\n  comps=" + string.Join(", ", thing.comps.Select(c => c == null ? "null" : c.GetType().Name)));
+			}
+			sb.Append("\n  pinned map=" + pinned.ToStringSafe() + " mapPawns=" + (pinned?.mapPawns == null ? "null" : "ok")
+				+ " population in slate=" + (slate?.Exists("population") ?? false));
+			sb.Append("\n  FactionDefOf.Beggars=" + FactionDefOf.Beggars.ToStringSafe() + " WorldGrid.Surface=" + Find.WorldGrid?.Surface.ToStringSafe());
+			var factions = Find.FactionManager.AllFactionsListForReading;
+			var bad = factions.Where(f => f == null || f.def == null).Select(f => f == null ? "null entry" : "loadID " + f.loadID + " '" + f.Name + "' def=null").ToList();
+			sb.Append("\n  factions=" + factions.Count + (bad.Count == 0 ? ", all with a def" : ", BAD: " + string.Join("; ", bad)));
+			Log.Warning(sb.ToString());
 		}
 
 		static void PinnedMap(ref Map __result)

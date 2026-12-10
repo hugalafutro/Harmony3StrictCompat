@@ -4,8 +4,9 @@ Reads the Fingerprints dictionary from Source/Harmony3StrictCompat.cs, hashes th
 and active-mod DLLs, and prints every method whose IL changed or vanished. Exit code 1 when anything changed.
 -v also lists the unchanged ones and the keys whose mod is not active.
 First run parses every candidate DLL (about a minute); later runs only re-parse DLLs that changed (seconds).
-Also prints a line (and exits 1) when GitHub has a newer GABS release than the installed gabs.exe."""
-import glob, json, os, re, struct, subprocess, sys, urllib.request
+Also prints a line (and exits 1) when GitHub has a newer GABS release than the installed gabs.exe.
+Also keeps local edits to Waylith shader files (Tools/waylith/) in place; see waylith_shaders()."""
+import glob, hashlib, json, os, re, shutil, struct, subprocess, sys, urllib.request
 from functools import partial
 from multiprocessing import Pool
 import dnfile
@@ -18,6 +19,28 @@ GAME_DLL = r"M:\Steam\steamapps\common\RimWorld\Assembly-CSharp.dll"  # 1.7 keep
 SOURCE = os.path.join(HERE, "..", "Source", "Harmony3StrictCompat.cs")
 CACHE = os.path.join(HERE, ".fpcheck_cache.json")
 GABS = r"C:\Tools\GABS\gabs.exe"  # standalone binary, no self-update; RimBridgeServer (its game side) updates through Steam
+WAYLITH_SHADERS = r"M:\Steam\steamapps\common\RimWorld\Data\Core\Shaders"
+# Our edited copy in Tools/waylith/ -> sha256 of the stock Waylith file it was made from.
+# LightOverlay: per-pixel dither so the day/night fade doesn't step (unorm8 rounding of the uniform sky colour).
+SHADER_EDITS = {
+    r"Map\LightOverlay.frag.glsl": "8d8274ed2c5fa8dc5a86b7b56b7e9058f45875c4a7a4763aa5aefadd93e46c05",
+}
+
+
+def waylith_shaders():
+    """Waylith compiles its GLSL at game start, so an update that restores a stock shader drops our edit. Re-copy the
+    edit when the game file is the exact stock file it was made from; report when Waylith shipped a different one."""
+    out = []
+    for rel, stock in SHADER_EDITS.items():
+        game, ours = os.path.join(WAYLITH_SHADERS, rel), os.path.join(HERE, "waylith", os.path.basename(rel))
+        cur = open(game, "rb").read() if os.path.exists(game) else None
+        if cur == open(ours, "rb").read():
+            continue
+        if cur is not None and hashlib.sha256(cur).hexdigest() == stock:
+            shutil.copyfile(ours, game)
+            continue
+        out.append(f"Waylith shader {rel} changed (new stock version?): local edit not applied, compare with Tools/waylith/")
+    return out
 
 
 
@@ -220,7 +243,9 @@ def main():
     print(f"{len(want)} fingerprints, {bad} changed" if bad else f"{len(want)} fingerprints, none changed")
     newer = gabs_newer()
     if newer: print(newer)
-    return 1 if bad or newer else 0
+    shaders = waylith_shaders()
+    for line in shaders: print(line)
+    return 1 if bad or newer or shaders else 0
 
 
 if __name__ == "__main__":

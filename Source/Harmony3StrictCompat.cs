@@ -1095,6 +1095,7 @@ namespace Harmony3StrictCompat
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
 			CrewManifestPerShip.Init(harmony);
+			FleetConfirmRunsExcavationBeam.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			AlphaSkillsRitualApplyTargets.Init(harmony);
@@ -5425,6 +5426,8 @@ namespace Harmony3StrictCompat
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
 			["GravshipCrewManifestSaver.Patch_RitualBehaviorWorker_GravshipLaunch_TryExecuteOn:Postfix"] = 0xAA153C75F655BC0C, // same DLL (one manifest per ship)
+			["GravshipFleet.Patch_FleetDrawsTheLandingPanel:Confirm"] = 0xCA9796314723BB1C,            // Gravship Fleet 1.7 DLL, 2026-12-10 (its Confirm button skips the Excavation Beam)
+			["ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation"] = 0xB213296D00EDC998, // Excavation Beam (3852776043), 2026-12-10 (same fix)
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
 			["RimWorld.CompScanner:get_CanUseNow"] =0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
@@ -13257,6 +13260,32 @@ namespace Harmony3StrictCompat
 			tex.name = Path.GetFileNameWithoutExtension(file) + "_WindowCut";
 			var baseMat = pod.Graphic.MatAt(rot, pod);
 			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
+		}
+	}
+
+	// Gravship Fleet draws its own landing panel: a prefix on WorldComponent_GravshipController.WorldComponentOnGUI
+	// returns false, and its Confirm button calls VGE's TryBeginLanding (or BeginLanding) itself. Excavation Beam hooks
+	// the landing confirm inside that skipped vanilla method, so with Fleet active the beam never runs: its On button and
+	// power gauge still draw (a postfix), VGE shows its crash landing popup, and the hull lands on the rock it should
+	// have cleared (2026-12-10, pit gate asteroid). Ask the beam first, as its own confirm hook would: true means the beam
+	// took the landing (sweep started) or refused it with a message, so Fleet's confirm must not land the ship.
+	internal static class FleetConfirmRunsExcavationBeam
+	{
+		static Type componentType;
+		static MethodInfo handle;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("GravshipFleet.Patch_FleetDrawsTheLandingPanel:Confirm") is not { } confirm
+				|| (handle = Harmony3StrictCompatMod.Target("ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation")) == null) return;
+			componentType = handle.DeclaringType;
+			harmony.Patch(confirm, prefix: new HarmonyMethod(typeof(FleetConfirmRunsExcavationBeam), nameof(BeamFirst)));
+		}
+
+		static bool BeamFirst(WorldComponent_GravshipController __0, GravshipLandingMarker __1)
+		{
+			var component = __1?.Map?.components.Find(c => c.GetType() == componentType);
+			return component == null || !(bool)handle.Invoke(component, new object[] { __1, __0 });
 		}
 	}
 

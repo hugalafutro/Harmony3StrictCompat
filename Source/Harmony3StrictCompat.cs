@@ -1097,6 +1097,7 @@ namespace Harmony3StrictCompat
 			CrewManifestPerShip.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
+			AlphaSkillsRitualApplyTargets.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
 			FacelessHeadHediffNodes.Init(harmony);
@@ -5083,8 +5084,9 @@ namespace Harmony3StrictCompat
 			["ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"] = 0xC64DF5FD08916B34,
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawWorkTableNavigation"] = 0xCD24E921595CA15E,
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01
-			["ModSettingsFramework.PatchOperationSliderFloat:ApplyWorker"] = 0x7D3F07C2C28B20A5,              // VEF 1.7 0ModSettingsFramework.dll, 2026-10-13
-			["ModSettingsFramework.PatchOperationSliderInt:ApplyWorker"] = 0x03DFA38BA62A830B,
+			["ModSettingsFramework.PatchOperationSliderFloat:ApplyWorker"] = 0x30464CCBE8131A26,              // VEF 1.7 0ModSettingsFramework.dll, 2026-12-10 01:29
+			["ModSettingsFramework.PatchOperationSliderInt:ApplyWorker"] = 0x031CF8263F57C9FC,
+			["AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches:TargetMethods/MoveNext"] = 0x8496A96E0D2ADC73, // Alpha Skills 1.6 DLL of 2026-09-08 (Apply looked up without parameters)
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
@@ -12664,6 +12666,33 @@ namespace Harmony3StrictCompat
 					if (p != null && __1.AllCandidatePawns.Contains(p) && !p.Downed && !p.Deathresting && !__2.PawnParticipating(p))
 						__2.TryAssign(p, role, out _);
 			}
+		}
+	}
+
+	// Alpha Skills: its ritual postfix (ideological passion) targets Apply on RitualOutcomeEffectWorker_FromQuality and
+	// every subclass with AccessTools.DeclaredMethod(type, "Apply") and no parameter list. VFE Empire's DLL of 2026-12-10
+	// gave RitualOutcomeEffectWorker_ArtExhibit a second Apply (with a "failed" flag), the lookup threw
+	// AmbiguousMatchException, and Alpha Skills' whole PatchAll stopped in its static constructor ("Error in static
+	// constructor of AlphaSkills.Main", 2026-12-10), so every Alpha Skills patch after that class was missing.
+	// Prefix: the same targets, looked up by the overridden signature (float, Dictionary<Pawn, int>, LordJob_Ritual).
+	// ArtExhibit's 3-argument Apply calls its 4-argument one, so the postfix still runs once per ritual.
+	static class AlphaSkillsRitualApplyTargets
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (AccessTools.TypeByName("AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches") is not { } patches) return;
+			var targets = AccessTools.DeclaredMethod(patches, "TargetMethods");
+			Harmony3StrictCompatMod.Fingerprint("AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches:TargetMethods/MoveNext", AccessTools.EnumeratorMoveNext(targets));
+			if (targets != null)
+				harmony.Patch(targets, prefix: new HarmonyMethod(typeof(AlphaSkillsRitualApplyTargets), nameof(BySignature)));
+		}
+
+		static bool BySignature(ref IEnumerable<MethodBase> __result)
+		{
+			var sig = new[] { typeof(float), typeof(Dictionary<Pawn, int>), typeof(LordJob_Ritual) };
+			__result = typeof(RitualOutcomeEffectWorker_FromQuality).AllSubclasses().Prepend(typeof(RitualOutcomeEffectWorker_FromQuality))
+				.Select(t => (MethodBase)AccessTools.DeclaredMethod(t, "Apply", sig)).Where(m => m != null).ToList();
+			return false;
 		}
 	}
 

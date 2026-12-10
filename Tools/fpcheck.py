@@ -152,9 +152,16 @@ def main():
     wanted_types = {k.split(":", 1)[0] for k in want}
     iter_outer = {k.split(":", 1)[0] for k in want if "/" in k}
     mod_of = {GAME_DLL: "RimWorld (game update)", os.path.join(os.path.dirname(GAME_DLL), "RimWorld.dll"): "RimWorld (game update)"}
+    cfg = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Config\ModsConfig.xml")
+    order = [x.lower() for x in re.findall(r"<li>([^<]+)</li>", open(cfg, encoding="utf-8").read().split("<activeMods>")[1].split("</activeMods>")[0])]
+    rank = {}  # dll -> load-order index of its mod (game DLLs sort first)
     for name, folder in active_mods().items():
+        about = open(os.path.join(folder, "About", "About.xml"), encoding="utf-8-sig", errors="replace").read()
+        about = re.sub(r"<(modDependencies\w*|loadAfter\w*|loadBefore\w*|incompatibleWith\w*)>.*?</\1>", "", about, flags=re.S | re.I)
+        pid = re.search(r"<packageId>\s*([^<]+?)\s*</packageId>", about, re.I)[1].lower()
         for d in dll_dirs(folder):
             mod_of[d] = name
+            rank[d] = order.index(pid) if pid in order else len(order)
     dlls = list(mod_of)
     # dnfile parsing is slow (game DLL ~10 s), so results are cached per DLL until its size or mtime changes
     stamp = {d: f"{os.path.getsize(d)}:{os.path.getmtime(d)}" for d in dlls}
@@ -173,12 +180,16 @@ def main():
                 cache["dlls"][d] = {"stamp": stamp[d], "types": scanned}
     cache["dlls"] = {d: cache["dlls"][d] for d in dlls if d in cache["dlls"]}  # drop inactive mods
     json.dump(cache, open(CACHE, "w", encoding="utf-8"))
-    found, owner, ns_owner = {}, {}, {}
-    for d, entry in cache["dlls"].items():
+    found, owner, ns_owner, owner_mod = {}, {}, {}, {}
+    for d, entry in sorted(cache["dlls"].items(), key=lambda kv: rank.get(kv[0], -1)):
         for ns in entry["types"].get("", {}).get("", []):
             ns_owner[ns] = mod_of[d]
         for t, ms in entry["types"].items():
             if t == "": continue
+            # an assembly shipped by several mods (VEF's 0ModSettingsFramework.dll, also in ReGrowth 2): the game
+            # loads the copy of the first mod in load order, so later mods' copies don't count. Copies inside one
+            # mod (1.6 and 1.7 folders) all count, as before
+            if owner_mod.setdefault(t, mod_of[d]) != mod_of[d]: continue
             owner[t] = mod_of[d]
             for m, hs in ms.items():
                 found.setdefault(t, {}).setdefault(m, []).extend(hs)

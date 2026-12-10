@@ -343,13 +343,6 @@ namespace Harmony3StrictCompat
 				harmony.Patch(apparelRemoved, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropCasketLock)));
 				harmony.Patch(apparelExpose, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropStaleCasketLocks)));
 			}
-			if (AccessTools.TypeByName("WarcasketHangar.ITab_HangarContents") is { } hangarTab)
-			{
-				var hangarTabCtor = AccessTools.DeclaredConstructor(hangarTab, []);
-				Fingerprint("WarcasketHangar.ITab_HangarContents:.ctor", hangarTabCtor);
-				if (hangarTabCtor != null)
-					harmony.Patch(hangarTabCtor, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(HangarTabLabel)));
-			}
 			if (Target("VEF.Apparels.CompShieldBubble:CompAllowVerbCast") is { } bubbleVerb)
 				harmony.Patch(bubbleVerb, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BubbleAllowsBeatFire)));
 			if (Target("ZCB.BackstoryReplacementPatch:Postfix") is { } zcbAdult
@@ -1103,7 +1096,6 @@ namespace Harmony3StrictCompat
 			CrewManifestCandidatesOnly.Init(harmony);
 			CrewManifestPerShip.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
-			WarcasketWorkPriorities.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
@@ -4845,16 +4837,6 @@ namespace Harmony3StrictCompat
 			if (IsCasketPiece(apparel) && !__instance.Contains(apparel)) __instance.LockedApparel.Remove(apparel);
 		}
 
-		// ---- Warcasket Rework: the foundry's stored-gear tab is labelled "TabContents" --------------------------------
-		// ITab_HangarContents sets labelKey "TabContents", a key neither the game nor the mod defines, so the tab button
-		// showed the raw key ("TabCon...", 2026-12-09). The mod's own WCH_Tab_StoredGear ("Stored gear", also in its
-		// Korean file) names what the tab holds: the pilot's clothes, kept while the warcasket is worn. Only while the
-		// key is still undefined, so a mod fix that adds it wins.
-		static void HangarTabLabel(InspectTabBase __instance)
-		{
-			if (__instance.labelKey == "TabContents" && !"TabContents".CanTranslate()) __instance.labelKey = "WCH_Tab_StoredGear";
-		}
-
 		static void DropStaleCasketLocks(Pawn_ApparelTracker __instance)
 		{
 			if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -5013,10 +4995,6 @@ namespace Harmony3StrictCompat
 			["Verse.PawnRenderNode:AppendRequests"] = 0xA8F722FFCB119358,                                    // game 1.7.5021 (warcasket hides gene nodes)
 			["RimWorld.Pawn_ApparelTracker:Notify_ApparelRemoved"] = 0x0ECB5B62A44E2A7B,                     // game 1.7.5028, 2026-12-09 (removed warcasket keeps no lock)
 			["RimWorld.Pawn_ApparelTracker:ExposeData"] = 0xDDAC4C820090B61C,                                // game 1.7.5028, 2026-12-09
-			["WarcasketHangar.ITab_HangarContents:.ctor"] = 0x54AEC18C54EC4871,                              // Warcasket Rework, DLL of 2026-12-09 11:11 (tab labelled "TabContents")
-			["WarcasketHangar.CompWarcasketHangar:CompleteBoarding"] = 0x897CEF76E9DFDA91,                   // Warcasket Rework, DLL of 2026-12-09 11:11 (watched: does it restore work priorities yet?)
-			["WarcasketHangar.CompWarcasketHangar:CompleteUnboarding"] = 0xD3812D7B410D1593,                 // Warcasket Rework, DLL of 2026-12-09 11:11
-			["RimWorld.Pawn_WorkSettings:Notify_DisabledWorkTypesChanged"] = 0x5AC7DCB144221F9D,             // game 1.7.5028, 2026-12-09 (warcasket work priorities come back)
 			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0x7BA01A8E80FC672A,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
 			["RimWorld.TaleRecorder:RecordTale"] = 0xD3B487E376441665,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
 			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0xC4EC6D8F8DB51CA8,
@@ -5073,8 +5051,8 @@ namespace Harmony3StrictCompat
 			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x84176811F378C4DC,                           // StatDef overload
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs"] = 0xEBB2B7BE6E76805E,
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xA4DD7A2F7F4A707B,
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0x173C12F536150C0E,       // VEF 1.7, 2026-12-05 (NaN __state sentinel; still mutates shared range)
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x55B92979C2BF3DCD,
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0xEE98B4677B7FB749,       // VEF 1.7, 2026-12-05 (NaN __state sentinel; still mutates shared range)
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0xA1B32DD2D655A4DC,
 			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0xC0C2E8626AE0A3CB,                            // Triumphant Research, DLL of 2026-12-06 03:58 (Debug build)
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
 			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
@@ -5084,8 +5062,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.SpawnGroupUtility:GenerateNewGearFor"] = 0xC7A47125AA159971,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["Hospitality.Utilities.ItemUtility:PocketHeadgear"] = 0xEC7B03B8570A7845,                       // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["QuickFast.Source.H_ApparelPatches:ShouldHideApparel"] = 0x1CBEA167E2B1AAE0,               // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
-			["VEF.Apparels.CompShieldField:Draw"] = 0xC4BE863C66A30192,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-05
-			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0xCDB657D95BAE5284,                    // VEF 1.7, 2026-11-19
+			["VEF.Apparels.CompShieldField:Draw"] = 0x9D10EBB116FCE240,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-05
+			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x5D4FA37E4D19ACDE,                    // VEF 1.7, 2026-11-19
 			["ZCB.BackstoryReplacementPatch:Postfix"] = 0x09102092F88BEC1B,                                // Childhood Backstories 1.7 DLL of 2026-10-25 21:37
 			["ZCB.ZCBackstoryDef:IsAcceptable"] = 0x7D3BF4CD4DE2E581,
 			["AlteredCarbon.AC_Utils:IsEmptySleeve"] = 0x22D013499DE9F5AD,                                // Altered Carbon 2 1.6 DLL, 2026-10-29
@@ -5174,7 +5152,7 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_1"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_2"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
-			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x6F0E88417864C2F7,                  // VEF 1.7, 2026-11-16
+			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x69839C98908FFB91,                  // VEF 1.7, 2026-11-16
 			["VEF.Weapons.TeslaProjectile:Impact"] = 0x2877259552046754,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)
@@ -5329,10 +5307,10 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0x9A4C9DE01C3F1370,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xA8ADFCCE483160E6,
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x60080BC62F2061E3,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0xB1974309FEBD5630,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xB6A9E1A0A046F48F,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x169DBEA0A887F03A,
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x942DACC5C3A46906,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x25201E4FA5E97689,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
@@ -5436,7 +5414,7 @@ namespace Harmony3StrictCompat
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
-			["VEF.Abilities.Ability:AICanUseOn"] = 0x6E33C676BF739B4C,                               // VEF 1.7 DLL of 2026-12-04
+			["VEF.Abilities.Ability:AICanUseOn"] = 0x4CEAF6D4AA9EA4A8,                               // VEF 1.7 DLL of 2026-12-04
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x3D1D8E42962FCAFB,             // Fortified Features Framework 1.7, DLL of 2026-12-03
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
@@ -12685,65 +12663,6 @@ namespace Harmony3StrictCompat
 				foreach (var p in pawns)
 					if (p != null && __1.AllCandidatePawns.Contains(p) && !p.Downed && !p.Deathresting && !__2.PawnParticipating(p))
 						__2.TryAssign(p, role, out _);
-			}
-		}
-	}
-
-	// ---- VFE Pirates (+ Warcasket Rework): work priorities lost in a warcasket ---------------------------------------
-	// A warcasket trait (VFEP_WarcasketTrait, Overlord/Hemophage/Medic's own) disables work types. Vanilla
-	// Pawn_WorkSettings.Notify_DisabledWorkTypesChanged sets every disabled type to 0 and nothing ever sets it back, so
-	// a pawn leaving its casket at a Warcasket Rework foundry came out with those jobs off (reported on the workshop page,
-	// confirmed in the code 2026-12-09). Prefix, before vanilla zeroes: a type disabled while a casket is worn and still
-	// above 0 is remembered; a remembered type that is enabled again gets its priority back if it is still 0. Types the
-	// casket allows (an Overlord's smithing) are never touched. Kept in the save by pawn load ID. Warcasket Rework's
-	// CompleteBoarding/CompleteUnboarding are fingerprinted only: if the mod starts restoring priorities itself, the
-	// fingerprint warning is the cue to drop this (both would set the same values meanwhile).
-	public class WarcasketWorkPriorities : GameComponent
-	{
-		// ponytail: entries of pawns that die in their casket stay in the save; a few ints each.
-		Dictionary<string, int> saved = new(); // "pawnLoadID|WorkTypeDef" -> priority before the casket disabled it
-
-		static readonly AccessTools.FieldRef<Pawn_WorkSettings, Pawn> pawnRef = AccessTools.FieldRefAccess<Pawn_WorkSettings, Pawn>("pawn");
-		static readonly AccessTools.FieldRef<Pawn_WorkSettings, DefMap<WorkTypeDef, int>> prioritiesRef =
-			AccessTools.FieldRefAccess<Pawn_WorkSettings, DefMap<WorkTypeDef, int>>("priorities");
-
-		public WarcasketWorkPriorities(Game game) { }
-
-		public override void ExposeData()
-		{
-			Scribe_Collections.Look(ref saved, "saved", LookMode.Value, LookMode.Value);
-			if (Scribe.mode == LoadSaveMode.PostLoadInit) saved ??= new();
-		}
-
-		internal static void Init(Harmony harmony)
-		{
-			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") == null) return;
-			if (AccessTools.TypeByName("WarcasketHangar.CompWarcasketHangar") is { } hangar)
-			{
-				Harmony3StrictCompatMod.Fingerprint("WarcasketHangar.CompWarcasketHangar:CompleteBoarding", AccessTools.DeclaredMethod(hangar, "CompleteBoarding"));
-				Harmony3StrictCompatMod.Fingerprint("WarcasketHangar.CompWarcasketHangar:CompleteUnboarding", AccessTools.DeclaredMethod(hangar, "CompleteUnboarding"));
-			}
-			if (Harmony3StrictCompatMod.Target("RimWorld.Pawn_WorkSettings:Notify_DisabledWorkTypesChanged") is { } notify)
-				harmony.Patch(notify, prefix: new HarmonyMethod(typeof(WarcasketWorkPriorities), nameof(Track)));
-		}
-
-		static void Track(Pawn_WorkSettings __instance)
-		{
-			var priorities = prioritiesRef(__instance);
-			var pawn = pawnRef(__instance);
-			if (priorities == null || pawn == null || Current.Game?.GetComponent<WarcasketWorkPriorities>() is not { } store) return;
-			bool inCasket = Harmony3StrictCompatMod.WearsCasket(pawn);
-			if (!inCasket && store.saved.Count == 0) return;
-			string id = pawn.GetUniqueLoadID() + "|";
-			var disabled = pawn.GetDisabledWorkTypes();
-			if (inCasket)
-				foreach (var w in disabled)
-					if (priorities[w] > 0) store.saved[id + w.defName] = priorities[w];
-			foreach (var w in DefDatabase<WorkTypeDef>.AllDefsListForReading)
-			{
-				if (disabled.Contains(w) || !store.saved.TryGetValue(id + w.defName, out int before)) continue;
-				store.saved.Remove(id + w.defName);
-				if (priorities[w] == 0) __instance.SetPriority(w, before);
 			}
 		}
 	}

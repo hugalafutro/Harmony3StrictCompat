@@ -1096,6 +1096,7 @@ namespace Harmony3StrictCompat
 			CrewManifestCandidatesOnly.Init(harmony);
 			CrewManifestPerShip.Init(harmony);
 			FleetConfirmRunsExcavationBeam.Init(harmony);
+			GravshipLaunchStateClearedOnLoad.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			AlphaSkillsRitualApplyTargets.Init(harmony);
@@ -5428,6 +5429,9 @@ namespace Harmony3StrictCompat
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
 			["GravshipCrewManifestSaver.Patch_RitualBehaviorWorker_GravshipLaunch_TryExecuteOn:Postfix"] = 0xAA153C75F655BC0C, // same DLL (one manifest per ship)
 			["GravshipFleet.Patch_FleetDrawsTheLandingPanel:Confirm"] = 0xCA9796314723BB1C,            // Gravship Fleet 1.7 DLL, 2026-12-10 (its Confirm button skips the Excavation Beam)
+			["VanillaGravshipExpanded.Dialog_BeginRitual_ShowRitualBeginWindow_Patch:ClearLaunchState"] = 0x4C317694A439C18D, // VGE 1.7 DLL, 2026-12-10 (launch order left over from before a load)
+			["Verse.Game:LoadGame"] = 0x13A14694D99A7C9D,                                                // game 1.7, 2026-12-10 (same fix)
+			["Verse.Game:InitNewGame"] = 0xFDE26D5473DDC8E2,                                             // game 1.7, 2026-12-10 (same fix)
 			["ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation"] = 0xB213296D00EDC998, // Excavation Beam (3852776043), 2026-12-10 (same fix)
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
@@ -13267,6 +13271,24 @@ namespace Harmony3StrictCompat
 			tex.name = Path.GetFileNameWithoutExtension(file) + "_WindowCut";
 			var baseMat = pod.Graphic.MatAt(rot, pod);
 			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
+		}
+	}
+
+	// VGE keeps the launch being ordered (destination not yet picked) in the static
+	// Dialog_BeginRitual_ShowRitualBeginWindow_Patch.state and clears it only when that order ends: tile picked or
+	// cancelled, launch dialog closed, ritual applied. Loading a save in the middle of an order leaves it set, holding
+	// the console of the game that was left. Gravship Fleet then refuses every launch with "Another gravship is being
+	// given its destination" (Patch_FinishOrderingBeforeStartingAnother) until the game restarts (2026-12-10). No order
+	// survives a load, so clear it when a game is loaded or started.
+	internal static class GravshipLaunchStateClearedOnLoad
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaGravshipExpanded.Dialog_BeginRitual_ShowRitualBeginWindow_Patch:ClearLaunchState") is not { } clear) return;
+			var prefix = new HarmonyMethod(clear);
+			foreach (var name in new[] { "Verse.Game:LoadGame", "Verse.Game:InitNewGame" })
+				if (Harmony3StrictCompatMod.Target(name) is { } method)
+					harmony.Patch(method, prefix: prefix);
 		}
 	}
 

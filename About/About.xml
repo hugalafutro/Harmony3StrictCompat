@@ -243,6 +243,7 @@
 - Gravship Crew Manifest Saver: the gravship launch window no longer breaks when saved crew are busy at a party; they are left out, as vanilla does.
 - Gravship Crew Manifest Saver: one saved crew per gravship; a ship with no saved crew on its map keeps vanilla's default picks.
 - Excavation Beam with Gravship Fleet: Fleet's landing Confirm button runs the beam instead of crash-landing on the rock.
+- Vanilla Gravship Expanded with Gravship Fleet: a launch left half-ordered before loading a save no longer blocks every launch with "Another gravship is being given its destination".
 - Vanilla Psycasts Expanded + Too Many Mods: hostile duplicates from the duplicator obelisk no longer post "Psylink level gained" letters.
 - Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).
 - Legendary Boss: prisoners and other pawns held by the colony no longer keep the red enemy health bar.

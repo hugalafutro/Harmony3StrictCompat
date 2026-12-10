@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Vanilla Gravship Expanded - Chapter 2 (workshop 3799737423) + Replace Stuff - Continued (workshop 3526354009).
+       Personal tweak, not a fix: an electric thruster can be placed straight over the astrofuel thruster of the same
+       footprint and the builder swaps it, instead of deconstruct-then-build. Replace Stuff 1.7 decides "new thing over
+       old thing" with vanilla GenConstruct.HasMatchingReplacementTag, so a shared replaceTags entry per size is enough.
+       Pairs (astrofuel = Odyssey thrusters as VGE patches them, plus VGE's giant one):
+         SmallThruster      / VGE_SmallElectricThruster   1x2
+         LargeThruster      / VGE_LargeElectricThruster   2x2
+         VGE_GiantThruster  / VGE_GiantElectricThruster   3x3
+       The tags are symmetric, so astrofuel over electric works too.
+       PatchOperationFindMod matches any mod in its list, so the two mods are nested to require both. -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>Replace Stuff - Continued</li>
+    </mods>
+    <match Class="PatchOperationFindMod">
+      <mods>
+        <li>Vanilla Gravship Expanded - Chapter 2</li>
+      </mods>
+      <match Class="PatchOperationSequence">
+        <operations>
+          <li Class="PatchOperationAdd">
+            <xpath>Defs/ThingDef[defName="SmallThruster" or defName="VGE_SmallElectricThruster"]</xpath>
+            <value><replaceTags><li>H3SC_Thruster1x2</li></replaceTags></value>
+          </li>
+          <li Class="PatchOperationAdd">
+            <xpath>Defs/ThingDef[defName="LargeThruster" or defName="VGE_LargeElectricThruster"]</xpath>
+            <value><replaceTags><li>H3SC_Thruster2x2</li></replaceTags></value>
+          </li>
+          <li Class="PatchOperationAdd">
+            <xpath>Defs/ThingDef[defName="VGE_GiantThruster" or defName="VGE_GiantElectricThruster"]</xpath>
+            <value><replaceTags><li>H3SC_Thruster3x3</li></replaceTags></value>
+          </li>
+        </operations>
+      </match>
+    </match>
+  </Operation>
+</Patch>

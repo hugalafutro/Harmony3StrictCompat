@@ -1101,6 +1101,7 @@ namespace Harmony3StrictCompat
 			GravshipLaunchStateClearedOnLoad.Init(harmony);
 			WorldMapInMotionBuiltOnLoad.Init(harmony);
 			ToyHandsReplaceFlourishHands.Init(harmony);
+			TextSizeCachePerFont.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			AlphaSkillsRitualApplyTargets.Init(harmony);
@@ -5100,6 +5101,8 @@ namespace Harmony3StrictCompat
 			["ImprovedWorkbenches.RecipeWorkerCounter_CountProducts_Detour:CountProducts"] = 0x34A61E9751B6553B, // BWM 1.7 Waylith, 2026-12-01
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters"] = 0x9EC9048AEF0F485C,        // BWM 1.7 Waylith (Debug build), 2026-11-15
 			["ImprovedWorkbenches.Main:GetMaxBills"] = 0xE0E16C6BDC79D335,
+			["Verse.GenUI:GetSizeCached"] = 0xE71A06CB5E26BC10,                                           // game 1.7, 2026-12-10 (size cache per font)
+			["Verse.GenUI:ClearLabelWidthCache"] = 0xC8088BE30833F55E,
 			["NiceBillTab.TabBillsDrawer:GetIconInternal"] = 0xD4240C9D81EB912B,                               // Nice Bill Tab 1.7, 2026-12-08
 			["NiceBillTab.TabBillsDrawer:IsAnyColonistWorkingOnBill"] = 0x03A5C3390A9D2C82,                   // same DLL (active bill: mechs and slaves too)
 			["ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"] = 0xC64DF5FD08916B34,
@@ -13300,6 +13303,36 @@ namespace Harmony3StrictCompat
 			var baseMat = pod.Graphic.MatAt(rot, pod);
 			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
 		}
+	}
+
+	// Vanilla GenUI.GetSizeCached (behind GetWidthCached / GetHeightCached) keys its size cache by the text only, so
+	// the first font a string is measured in wins for every later caller. The drafted underline under a map pawn label
+	// takes its width from GetWidthCached in Tiny font; "White" (a colonist's name and a colour name measured in a
+	// bigger font elsewhere) got a line about twice the name's width (2026-12-10). Same cache, keyed by font and text;
+	// same clear rules, and ClearLabelWidthCache clears it too.
+	internal static class TextSizeCachePerFont
+	{
+		static readonly Dictionary<(GameFont, string), Vector2> sizes = new();
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Verse.GenUI:GetSizeCached") is not { } size
+				|| Harmony3StrictCompatMod.Target("Verse.GenUI:ClearLabelWidthCache") is not { } clear) return;
+			harmony.Patch(size, prefix: new HarmonyMethod(typeof(TextSizeCachePerFont), nameof(SizeForFont)));
+			harmony.Patch(clear, postfix: new HarmonyMethod(typeof(TextSizeCachePerFont), nameof(Clear)));
+		}
+
+		static bool SizeForFont(string s, ref Vector2 __result)
+		{
+			if (sizes.Count > 2000 || (Time.frameCount % 40000 == 0 && sizes.Count > 100))
+				sizes.Clear();
+			var key = (Text.Font, s.StripTags());
+			if (!sizes.TryGetValue(key, out __result))
+				sizes[key] = __result = Text.CalcSize(key.Item2);
+			return false;
+		}
+
+		static void Clear() => sizes.Clear();
 	}
 
 	// Comfort Bunny draws the child's own small hands on the toy in its carry, hug, play and ride-hug poses. Its idle

@@ -1097,6 +1097,7 @@ namespace Harmony3StrictCompat
 			CrewManifestPerShip.Init(harmony);
 			FleetConfirmRunsExcavationBeam.Init(harmony);
 			GravshipLaunchStateClearedOnLoad.Init(harmony);
+			WorldMapInMotionBuiltOnLoad.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			AlphaSkillsRitualApplyTargets.Init(harmony);
@@ -13271,6 +13272,51 @@ namespace Harmony3StrictCompat
 			tex.name = Path.GetFileNameWithoutExtension(file) + "_WindowCut";
 			var baseMat = pod.Graphic.MatAt(rot, pod);
 			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
+		}
+	}
+
+	// World Map in Motion's land, wave and life layers (WorldDrawLayer_Land / _Waves / _Life) are surface layers that
+	// say VisibleWhenLayerNotSelected false. Vanilla builds dirty world layers in a loading screen only while a terrain
+	// layer is dirty and only the visible ones; any other layer builds inside its first Render. Loaded in orbit, the
+	// surface is not the selected layer, so the three are skipped and all build in the one frame that first shows the
+	// surface: a hard stutter when zooming from orbit to the planet (2026-12-10). Build them at the end of the load
+	// instead, behind the loading screen. Their own ShouldRegenerate (settings mask, season key) still decides later
+	// rebuilds.
+	internal static class WorldMapInMotionBuiltOnLoad
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (AccessTools.TypeByName("WorldMapLife.WorldDrawLayer_Land") == null) return;
+			var postfix = new HarmonyMethod(typeof(WorldMapInMotionBuiltOnLoad), nameof(Queue));
+			foreach (var name in new[] { "Verse.Game:LoadGame", "Verse.Game:InitNewGame" })
+				if (Harmony3StrictCompatMod.Target(name) is { } method)
+					harmony.Patch(method, postfix: postfix);
+		}
+
+		static void Queue() => LongEventHandler.ExecuteWhenFinished(Build);
+
+		static void Build()
+		{
+			if (Find.World?.renderer == null || Find.WorldGrid == null) return;
+			long start = System.Diagnostics.Stopwatch.GetTimestamp();
+			var built = new List<string>();
+			foreach (var planetLayer in Find.WorldGrid.PlanetLayers.Values)
+				foreach (var layer in planetLayer.WorldDrawLayers)
+				{
+					if (layer.GetType().Namespace != "WorldMapLife" || !layer.ShouldRegenerate) continue;
+					try
+					{
+						layer.RegenerateNow();
+						built.Add(layer.GetType().Name);
+					}
+					catch (Exception e)
+					{
+						Log.Error("[Harmony3StrictCompat] World Map in Motion: building " + layer.GetType().Name + " on load failed: " + e);
+					}
+				}
+			if (built.Count == 0) return;
+			double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+			Log.Message($"[Harmony3StrictCompat] World Map in Motion: built {string.Join(", ", built)} during load in {ms:F0} ms");
 		}
 	}
 

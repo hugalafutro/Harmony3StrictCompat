@@ -5028,6 +5028,7 @@ namespace Harmony3StrictCompat
 			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
 			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0C28A21A6827CD5C,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
 			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xE4DE6EDAF33914EA,
+			["BetterGravshipLaunch.LeaveShip:SendOff"] = 0x616F2E879F55FDAB,                                // Better Gravship Launch 2026-12-10 (non-crew send-off stands down)
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch+<>c__DisplayClass0_0:<Prefix>g__AbandonTile|1"] = 0x3FABB39FA9536AE4, // VGE 1.7, DLL of 2026-12-04 (BAS gravship flag)
 			["BetterAbandonedSettlements.Patches:AbandonMapPrefix"] = 0xE694E2BEC4B5959B,                   // BAS 1.1.1, DLL of 2026-10-31 12:43
 			["BetterAbandonedSettlements.Patches:AbandonMapFinalizer"] = 0x80BD445544A465A2,
@@ -6727,10 +6728,17 @@ namespace Harmony3StrictCompat
 	// turbocleaner gliding in to clean filth, then held "standing" by Gravship Fleet) is caught by the same sweep every
 	// 60 ticks from the ritual's only stage-end check (StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure), which
 	// runs every tick until the launch.
+	// Better Gravship Launch has its own "leave ship" checkbox in the launch window (LeaveShip.SendOff, same idea);
+	// with that mod loaded this tweak stands down so the checkbox alone decides (user's choice, 2026-12-10).
 	static class GravshipNonCrewLeave
 	{
 		internal static void Init(Harmony harmony)
 		{
+			if (Harmony3StrictCompatMod.Target("BetterGravshipLaunch.LeaveShip:SendOff", optional: true) != null)
+			{
+				Log.Message("[Harmony3StrictCompat] Gravship launch: Better Gravship Launch is loaded, its leave-ship checkbox replaces the non-crew send-off");
+				return;
+			}
 			if (Harmony3StrictCompatMod.Target("RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn") is { } execute)
 				harmony.Patch(execute, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(AtStart)) { priority = Priority.Last });
 			if (Harmony3StrictCompatMod.Target("RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck") is { } arrived)

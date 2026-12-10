@@ -216,7 +216,7 @@
 - WOWGAG's Performance Patch: its turret/pawn target reuse no longer asks the runtime for the validator's method on every search (about half of all turret tick time); a small table gives the same answer.
 - Alpha Books: ruined and burned books show in the reading policy dialog again, so a policy can allow them and colonists read them for recreation (Alpha Books hid them together with its single-use books).
 - Alpha Books: colonists pick ruined and burned books at random together with novels, instead of only when no novel or useful textbook is left.
-- Vanilla (personal tweak): player pawns standing on the gravship that are not crew leave it when the launch ritual starts.
+- Vanilla (personal tweak): player pawns standing on the gravship that are not crew leave it when the launch ritual starts (off with Better Gravship Launch, whose own checkbox decides).
 - Vanilla: a fight inside a room no longer recomputes the room's stats on every hit for the Wounded tale.
 - Vanilla + Apex Mechanoids: a large fight no longer walks every map's thing holders for each tale's relation text and each waiting shuttle check, drafted pawns stop their threat search at the first threat, and Apex Mechanoids' warm-up postfix reads the verb field directly.
 - QualityBuilder Unofficial + Smarter Construction: the check for worse builders on a frame reads the spawned colony pawn list instead of walking every thing holder on the map for each frame.

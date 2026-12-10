@@ -433,6 +433,7 @@ namespace Harmony3StrictCompat
 			VqeGenetronGraphicsRefill.Init(harmony);
 			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
 			GravshipTakesItsAreas.Init(harmony);
+			GravshipLaunchDialogFitsText.Init(harmony);
 			AirtightCheckCardinalOnly.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
 			GravEngineNoNestedSubstructureUpdate.Init(harmony);
@@ -5057,6 +5058,7 @@ namespace Harmony3StrictCompat
 			["VanillaQuestsExpandedTheGenerator.Building_Genetron:StoreGraphics"] = 0x6D648A86F697A7C5,           // same DLL (overlay list refilled on a second spawn)
 			["VanillaGravshipExpanded.CompResourceTrader_AstrofuelSynthesizer:Notify_LinkRemoved"] = 0x851CBD985DF79C9A, // VGE 1.7 DLL of 2026-12-04 (unlink without a pipe net breaks the launch)
 			["RimWorld.Planet.Gravship:CopyAreas"] = 0xAE45C3AD158AE09F,                                     // game 1.7.5028, 2026-12-07 (ship's cells leave the old map's areas)
+			["RimWorld.Dialog_BeginLordJob:DrawQualityDescription"] = 0xE13B85099531C6D8,                    // game 1.7.5028, 2026-12-10 (launch dialog grows to fit its outcome text)
 			["Verse.VacuumUtility:IsRoomAirtight"] = 0x579476C06B0A724B,                                     // game 1.7.5028, 2026-12-07 (airtight launch warning reads cardinal border cells)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable:GetGizmos"] = 0x61BE3B0B0A17CA00,      // VGE 1.7 DLL of 2026-12-04 (color buttons once per frame)
 			["VanillaGravshipExpanded.Building_VacBarrier_Recolorable+<GetGizmos>d__18:MoveNext"] = 0xC97905AEE74CB979,
@@ -6512,16 +6514,33 @@ namespace Harmony3StrictCompat
 				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
 		}
 
-		static void ClearOldMap(Map __0, HashSet<IntVec3> __2)
+		static readonly FieldInfo shipThings = AccessTools.Field(typeof(Gravship), "things");
+
+		static void ClearOldMap(Gravship __instance, Map __0, HashSet<IntVec3> __2)
 		{
 			foreach (var area in __0.areaManager.AllAreas)
 				foreach (var cell in __2)
 					area[cell] = false;
 			if (Find.PlaySettings.autoHomeArea && __2.Count > 0)
-				ClearHomeHalo(__0, __2);
+			{
+				var things = shipThings?.GetValue(__instance) as IDictionary;
+				ClearHomeHalo(__0, __2, things?.Keys.OfType<Building>().ToHashSet() ?? new HashSet<Building>());
+			}
 		}
 
-		static void ClearHomeHalo(Map map, HashSet<IntVec3> hull)
+		// Rect AutoHomeAreaMaker.MarkHomeAroundThing marks.
+		static CellRect HomeRect(Building b)
+		{
+			var size = b.RotatedSize;
+			return new CellRect(b.Position.x - size.x / 2 - HomeBorder, b.Position.z - size.z / 2 - HomeBorder, size.x + 2 * HomeBorder, size.z + 2 * HomeBorder);
+		}
+
+		// The ship also takes buildings that stand off the substructure: wall attachments on its outer walls (the
+		// attachment's cell is outside the wall; CopyCellContents adds them through GetAttachedBuildings) and engine
+		// facilities. Read from the hull cells alone they look like staying buildings, and their rects were kept: seen
+		// 2026-12-10 as ten blobs (348 cells) around 10 VGE wall firefoam poppers after a launch from a kept quest map.
+		// So the ship's own thing list decides what leaves, and each leaving building's rect joins the halo.
+		static void ClearHomeHalo(Map map, HashSet<IntVec3> hull, HashSet<Building> leaving)
 		{
 			var home = map.areaManager.Home;
 			var halo = new HashSet<IntVec3>();
@@ -6529,17 +6548,21 @@ namespace Harmony3StrictCompat
 				foreach (var c in CellRect.CenteredOn(cell, HomeBorder).ClipInsideMap(map))
 					if (home[c] && !hull.Contains(c))
 						halo.Add(c);
+			foreach (var b in leaving)
+				if (b.def.building?.expandHomeArea == true)
+					foreach (var c in HomeRect(b).ClipInsideMap(map))
+						if (home[c] && !hull.Contains(c))
+							halo.Add(c);
 			if (halo.Count == 0)
 				return;
 
-			// Same rects AutoHomeAreaMaker marks, for everything that stays: buildings off the hull and zone cells.
+			// Same rects AutoHomeAreaMaker marks, for everything that stays: buildings not on the ship and zone cells.
 			var reach = CellRect.FromCellList(halo).ExpandedBy(HomeBorder + 1);
 			foreach (var b in map.listerBuildings.allBuildingsColonist)
 			{
-				if (!b.def.building.expandHomeArea || !reach.Overlaps(b.OccupiedRect()) || b.OccupiedRect().Any(hull.Contains))
+				if (!b.def.building.expandHomeArea || leaving.Contains(b) || !reach.Overlaps(b.OccupiedRect()))
 					continue;
-				var size = b.RotatedSize;
-				foreach (var c in new CellRect(b.Position.x - size.x / 2 - HomeBorder, b.Position.z - size.z / 2 - HomeBorder, size.x + 2 * HomeBorder, size.z + 2 * HomeBorder))
+				foreach (var c in HomeRect(b))
 					halo.Remove(c);
 			}
 			foreach (var zone in map.zoneManager.AllZones)
@@ -6550,6 +6573,37 @@ namespace Harmony3StrictCompat
 
 			foreach (var c in halo)
 				home[c] = false;
+		}
+	}
+
+	// ---- Gravship launch dialog: outcome text squeezed into a one-line scroll box ------------------------------------
+	// Dialog_BeginLordJob.DrawQualityFactors gives the outcome text (Dialog_BeginLordJob.DrawQualityDescription, plus
+	// VGE's heat, fuel, gravdata and boon lines) only what is left of the right column under the quality factors. VGE
+	// adds a fixed 100 px to the window; Better Gravship Launch's extra rows and a big ship's twelve factors take more,
+	// and the text sat in a scroll box about one line high (seen 2026-12-10). After each draw, grow the window by what
+	// the text overflowed, up to the screen height, keeping it centred. The next frame then fits the text.
+	static class GravshipLaunchDialogFitsText
+	{
+		static FieldInfo descHeight;
+
+		internal static void Init(Harmony harmony)
+		{
+			descHeight = AccessTools.Field(typeof(Dialog_BeginLordJob), "qualityDescHeight");
+			if (descHeight != null && Harmony3StrictCompatMod.Target("RimWorld.Dialog_BeginLordJob:DrawQualityDescription") is { } draw)
+				harmony.Patch(draw, postfix: new HarmonyMethod(typeof(GravshipLaunchDialogFitsText), nameof(Grow)));
+		}
+
+		static void Grow(Dialog_BeginLordJob __instance, Rect __0)
+		{
+			if (__instance is not Dialog_BeginGravshipLaunch)
+				return;
+			float overflow = (float)descHeight.GetValue(__instance) - __0.height;
+			ref var rect = ref __instance.windowRect;
+			float grow = Mathf.Min(overflow, UI.screenHeight - rect.height);
+			if (grow < 1f)
+				return;
+			rect.height += grow;
+			rect.y = Mathf.Max(0f, rect.y - grow / 2f);
 		}
 	}
 

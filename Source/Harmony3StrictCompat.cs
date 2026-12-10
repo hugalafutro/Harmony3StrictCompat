@@ -394,6 +394,8 @@ namespace Harmony3StrictCompat
 			}
 			if (Target("NiceBillTab.TabBillsDrawer:GetIconInternal") is { } nbtIcon)
 				harmony.Patch(nbtIcon, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(NbtIconTintFromStuffOnly)));
+			if (Target("NiceBillTab.TabBillsDrawer:IsAnyColonistWorkingOnBill") is { } nbtWorking)
+				harmony.Patch(nbtWorking, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(NbtActiveBillAnyPlayerPawn)));
 			var bwmFilters = Target("ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters");
 			if (bwmFilters != null)
 				harmony.Patch(bwmFilters, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BwmClearStyleButton)));
@@ -4769,6 +4771,19 @@ namespace Harmony3StrictCompat
 			if (__result < 125) __result = 125;
 		}
 
+		// Nice Bill Tab animates the bill being worked only when a free colonist's job has it
+		// (IsAnyColonistWorkingOnBill reads mapPawns.FreeColonists of the current map), so a bill run by a mech (a
+		// fabricor at an electric arc furnace, 2026-12-10) or a slave never shows as active. Same check over every
+		// spawned player pawn on the bench's own map.
+		static bool NbtActiveBillAnyPlayerPawn(Bill bill, ref bool __result)
+		{
+			__result = false;
+			if (bill?.billStack?.billGiver is not Thing bench || bench.MapHeld is not { } map) return false;
+			foreach (var pawn in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer))
+				if (!pawn.Downed && pawn.CurJob?.bill == bill) { __result = true; break; }
+			return false;
+		}
+
 		// ---- Nice Bill Tab: Bills tab dead after a save + load when a bill's one allowed ingredient is not a stuff ----
 		// GetMaterialFromBill hands the bill icon a tint material: the only def the bill's ingredient filter allows.
 		// Its guard against single-ingredient recipes reads ThingFilter.thingDefs, which a new bill copies from the
@@ -5086,6 +5101,7 @@ namespace Harmony3StrictCompat
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawFilters"] = 0x9EC9048AEF0F485C,        // BWM 1.7 Waylith (Debug build), 2026-11-15
 			["ImprovedWorkbenches.Main:GetMaxBills"] = 0xE0E16C6BDC79D335,
 			["NiceBillTab.TabBillsDrawer:GetIconInternal"] = 0xD4240C9D81EB912B,                               // Nice Bill Tab 1.7, 2026-12-08
+			["NiceBillTab.TabBillsDrawer:IsAnyColonistWorkingOnBill"] = 0x03A5C3390A9D2C82,                   // same DLL (active bill: mechs and slaves too)
 			["ImprovedWorkbenches.BillCopyPaste:CanWorkTableDoRecipeNow"] = 0xC64DF5FD08916B34,
 			["ImprovedWorkbenches.BillConfig_DoWindowContents_Patch:DrawWorkTableNavigation"] = 0xCD24E921595CA15E,
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01
@@ -5314,11 +5330,11 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xB6A9E1A0A046F48F,                           // WOWGAG 1.7, DLL of 2026-12-06 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x169DBEA0A887F03A,
-			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x5790EFC205D24508,                       // WOWGAG 1.7, 2026-12-10 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x942DACC5C3A46906,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x25201E4FA5E97689,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xC86CE6274D90A966,                           // WOWGAG 1.7, DLL of 2026-12-10 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xC7854A11450EB35A,
+			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x4844B97A416F6B4E,                       // WOWGAG 1.7, 2026-12-10 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x1CA4606DCDD759E8,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0xA06290703D52058E,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
@@ -5342,8 +5358,8 @@ namespace Harmony3StrictCompat
 			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
 			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
 			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
-			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0xC8DAB9A9369DAC14, // Fortified Features Framework 1.7, DLL of 2026-12-10 (silo scan with no silo on the map)
-			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0xAB5BBD1B147F56D3,
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x67558FCA9A88CB91, // Fortified Features Framework 1.7, DLL of 2026-12-10 06:21 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x51B294AD4ADFBFD2,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x06DF39214123D486,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFFAB76DE6290528B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)

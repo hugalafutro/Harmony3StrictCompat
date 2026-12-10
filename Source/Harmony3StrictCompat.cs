@@ -421,7 +421,6 @@ namespace Harmony3StrictCompat
 			Target("RimWorld.CompShuttle:CompTick");
 			RechargeBarInside.Init(harmony);
 			ProgressBarMoteRespawn.Init(harmony);
-			SkyOverlayDither.Init(harmony);
 			GeneExtractorSkipsDeathrest.Init(harmony);
 			SmyhKeepActiveTexture.Init(harmony);
 			GravshipLaunchKeptMapNoWarning.Init(harmony);
@@ -6293,36 +6292,6 @@ namespace Harmony3StrictCompat
 		{
 			if (__instance.mote is { Destroyed: true })
 				__instance.mote = null;
-		}
-	}
-
-	// ---- Vanilla: day/night fade moves in visible steps ------------------------------------------------------------
-	// SkyManagerUpdate sets the map-wide lighting overlay to the sky colour every frame. Outdoor cells without a lamp
-	// have no vertex glow, so the overlay multiplies them by that one colour, and the 8-bit screen buffer rounds it to
-	// 1/255 steps. Every outdoor pixel steps together. With Realistic Darkness the night sky is about 0.27, so one
-	// step is about 1.5 % brightness. Measured 2026-12-10 at speed 1: the screen darkened only in 0.58-level jumps
-	// every ~340 ticks (5-6 s), and not at all in between. The postfix adds a per-frame offset of up to half a step
-	// (golden-ratio sequence, so it averages out within a few frames). The rounding then lands on the level above or
-	// below in the right proportion, and the fade moves every frame instead of every few seconds.
-	static class SkyOverlayDither
-	{
-		internal static void Init(Harmony harmony)
-		{
-			if (Harmony3StrictCompatMod.Target("Verse.SkyManager:SkyManagerUpdate") is { } update)
-				harmony.Patch(update, postfix: new HarmonyMethod(typeof(SkyOverlayDither), nameof(Dither)) { priority = Priority.Last });
-		}
-
-		static void Dither(Map ___map)
-		{
-			if (___map != Find.CurrentMap || ___map.Biome is { disableSkyLighting: true })
-				return;
-			float t = Time.frameCount * 0.618034f;
-			float offset = (t - Mathf.Floor(t) - 0.5f) / 255f;
-			Color c = MatBases.LightOverlay.color;
-			c.r += offset;
-			c.g += offset;
-			c.b += offset;
-			MatBases.LightOverlay.color = c;
 		}
 	}
 

@@ -245,6 +245,7 @@
 - Excavation Beam with Gravship Fleet: Fleet's landing Confirm button runs the beam instead of crash-landing on the rock.
 - Vanilla Gravship Expanded with Gravship Fleet: a launch left half-ordered before loading a save no longer blocks every launch with "Another gravship is being given its destination".
 - World Map in Motion: its world layers are built during loading, not in the first frame you zoom from orbit to the planet.
+- Comfort Bunny with Flourish - Everyday Animations: a child holding their comfort toy shows only the toy's hands, not a second pair from Flourish.
 - Vanilla Psycasts Expanded + Too Many Mods: hostile duplicates from the duplicator obelisk no longer post "Psylink level gained" letters.
 - Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).
 - Legendary Boss: prisoners and other pawns held by the colony no longer keep the red enemy health bar.

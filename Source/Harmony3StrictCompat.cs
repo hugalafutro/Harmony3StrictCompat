@@ -1098,6 +1098,7 @@ namespace Harmony3StrictCompat
 			FleetConfirmRunsExcavationBeam.Init(harmony);
 			GravshipLaunchStateClearedOnLoad.Init(harmony);
 			WorldMapInMotionBuiltOnLoad.Init(harmony);
+			ToyHandsReplaceFlourishHands.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
 			AlphaSkillsRitualApplyTargets.Init(harmony);
@@ -5340,8 +5341,8 @@ namespace Harmony3StrictCompat
 			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
 			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
 			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
-			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x1CA95DE90485AFE6, // Fortified Features Framework 1.7, 2026-12-09 (silo scan with no silo on the map)
-			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0xFC63440B4EF84032,
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0xC8DAB9A9369DAC14, // Fortified Features Framework 1.7, DLL of 2026-12-10 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0xAB5BBD1B147F56D3,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x06DF39214123D486,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFFAB76DE6290528B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
@@ -5421,7 +5422,7 @@ namespace Harmony3StrictCompat
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x4CEAF6D4AA9EA4A8,                               // VEF 1.7 DLL of 2026-12-04
-			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x3D1D8E42962FCAFB,             // Fortified Features Framework 1.7, DLL of 2026-12-03
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xB067C1074B29D092,             // Fortified Features Framework 1.7, DLL of 2026-12-10
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
@@ -5433,6 +5434,8 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.Dialog_BeginRitual_ShowRitualBeginWindow_Patch:ClearLaunchState"] = 0x4C317694A439C18D, // VGE 1.7 DLL, 2026-12-10 (launch order left over from before a load)
 			["Verse.Game:LoadGame"] = 0x13A14694D99A7C9D,                                                // game 1.7, 2026-12-10 (same fix)
 			["Verse.Game:InitNewGame"] = 0xFDE26D5473DDC8E2,                                             // game 1.7, 2026-12-10 (same fix)
+			["ComfortBunny.Bunny:Pose"] = 0x0B84A5A6E5158527,
+			["YayoAnimation.HarmonyPatches.PawnPatches.HandsPatch:DrawLayer"] = 0xC3AD118EE27C6C7B,
 			["ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation"] = 0xB213296D00EDC998, // Excavation Beam (3852776043), 2026-12-10 (same fix)
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
@@ -13272,6 +13275,38 @@ namespace Harmony3StrictCompat
 			tex.name = Path.GetFileNameWithoutExtension(file) + "_WindowCut";
 			var baseMat = pod.Graphic.MatAt(rot, pod);
 			return MaterialPool.MatFrom(tex, baseMat.shader, baseMat.color);
+		}
+	}
+
+	// Comfort Bunny draws the child's own small hands on the toy in its carry, hug, play and ride-hug poses. Its idle
+	// cuddles run on top of vanilla Wait / Wait_Wander / Wait_MaintainPosture, which Flourish - Everyday Animations
+	// animates with hand poses (idle, cold, heat, pain ...), so a second, larger pair of Flourish hands floated beside
+	// the hugged toy (2026-12-10). Skip Flourish's hands layer for a pawn while the toy is drawn in a pose with hands;
+	// back carry, bed and desk poses have no toy hands and keep Flourish's.
+	internal static class ToyHandsReplaceFlourishHands
+	{
+		static Func<Pawn, int> pose;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ComfortBunny.Bunny:Pose") is not MethodInfo poseMethod
+				|| Harmony3StrictCompatMod.Target("YayoAnimation.HarmonyPatches.PawnPatches.HandsPatch:DrawLayer") is not { } drawLayer) return;
+			// Bunny.Pose returns the mod's BunnyPose enum; read it as its underlying int.
+			var read = new System.Reflection.Emit.DynamicMethod("ComfortBunnyPose", typeof(int), new[] { typeof(Pawn) }, typeof(ToyHandsReplaceFlourishHands).Module, true);
+			var il = read.GetILGenerator();
+			il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+			il.Emit(System.Reflection.Emit.OpCodes.Call, poseMethod);
+			il.Emit(System.Reflection.Emit.OpCodes.Ret);
+			pose = (Func<Pawn, int>)read.CreateDelegate(typeof(Func<Pawn, int>));
+			harmony.Patch(drawLayer, prefix: new HarmonyMethod(typeof(ToyHandsReplaceFlourishHands), nameof(SkipWhenToyHasHands)));
+		}
+
+		// BunnyPose: Carry 1, Hug 2, Play 7, RideHug 9 draw the toy's hands.
+		static bool SkipWhenToyHasHands(Pawn __0)
+		{
+			if (__0 == null) return true;
+			int p = pose(__0);
+			return p != 1 && p != 2 && p != 7 && p != 9;
 		}
 	}
 

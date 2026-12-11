@@ -1095,6 +1095,7 @@ namespace Harmony3StrictCompat
 			MinifiedContentsIdle.Init(harmony);
 			MutatorIconsQuietLog.Init(harmony);
 			VendingBuyMessageSetting.Init(harmony);
+			AlphaPrefabsExportToBlueprintsContinued.Init(harmony);
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
@@ -8719,13 +8720,13 @@ namespace Harmony3StrictCompat
 		static bool BeforeDoorWalk(ReachabilityCache __instance, Thing hostileTo, out int __state)
 		{
 			__state = -1;
-			hostileNow.Clear();
 			if (!UnityData.IsInMainThread)
 			{
 				// A worker thread's walk (WOWGAG replays clears on per-thread caches): full walk, counts no longer trusted.
 				if (indexes.TryGetValue(__instance, out var theirs)) theirs.complete = false;
 				return true;
 			}
+			hostileNow.Clear();
 			if (!enabled || !indexes.TryGetValue(__instance, out var index) || !index.complete) return true;
 			events++;
 			int toRemove = 0;
@@ -9129,12 +9130,12 @@ namespace Harmony3StrictCompat
 		static bool Reuse(JobGiver_AIFightEnemy __instance, Pawn __0, Thing __1, ref Job __result, out int __state)
 		{
 			__state = 0;
-			if (!on || __0.Faction == Faction.OfPlayer) return true;
 			if (!UnityData.IsInMainThread)
 			{
 				__state = 2;   // worker thread: the game's path, nothing kept or compared
 				return true;
 			}
+			if (!on || __0.Faction == Faction.OfPlayer) return true;
 			int now = Find.TickManager.TicksGame;
 			if (!Key(__0, __1, out long key) || !memos.TryGetValue(key, out var memo) || !Usable(memo, __0, __1, now)) return true;
 			if (lastPawn != __0.thingIDNumber || lastTick != now)
@@ -12647,6 +12648,22 @@ namespace Harmony3StrictCompat
 			if (removed != 1)
 				Log.Error($"[Harmony3StrictCompat] MutatorWorldIcons tile log: expected 1 Log.Message call, found {removed}");
 		}
+	}
+
+	// Alpha Prefabs: the catalogue's "Export" button (prefab layout to a Blueprints blueprint, which can be rotated and
+	// flipped) only shows when a mod whose packageId starts with "defi.blueprints" is active. Blueprints (Continued),
+	// rimhunter.blueprints, has the same Blueprint / BuildableInfo constructors and BlueprintController.Add that the
+	// export reaches by reflection, so the check also passes for it.
+	static class AlphaPrefabsExportToBlueprintsContinued
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (!ModsConfig.IsActive("rimhunter.blueprints")) return;
+			if (Harmony3StrictCompatMod.Target("AlphaPrefabs.BlueprintUtils:get_ModActive") is not { } active) return;
+			harmony.Patch(active, postfix: new HarmonyMethod(typeof(AlphaPrefabsExportToBlueprintsContinued), nameof(Active)));
+		}
+
+		static void Active(ref bool __result) => __result = true;
 	}
 
 	// Hospitality: Vending machines: its own JobDriver_BuyItem.BuyThing (a copy of Hospitality's) always sends "A member

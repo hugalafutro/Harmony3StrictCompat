@@ -327,7 +327,14 @@ namespace Harmony3StrictCompat
 				&& Target("QuickFast.Source.H_ApparelPatches:ShouldHideApparel") is { } datHide)
 				harmony.Patch(datHide, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatShowCasketPieces)));
 			if (Target("QuickFast.Source.H_ApparelPatches:ShouldHideApparel") is { } datHideHeld)
+			{
 				harmony.Patch(datHideHeld, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatHideHeldPawns)));
+				if (ModsConfig.OdysseyActive && Target("QuickFast.Source.H_ApparelPatches:PatherCheck") is { } datPather)
+				{
+					harmony.Patch(datHideHeld, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatShowAllInVacuum)));
+					harmony.Patch(datPather, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DatVacuumRefresh)));
+				}
+			}
 			if (Target("VEF.Apparels.CompShieldField:Draw") is { } fieldDraw)
 				harmony.Patch(fieldDraw, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ShieldFieldSkipUnspawned)));
 			// Target, not AccessTools: BillCountCache fingerprints SpawnSetup later and would read back the patched IL
@@ -4689,6 +4696,29 @@ namespace Harmony3StrictCompat
 				Log.Error($"[Harmony3StrictCompat] Dubs Apparel Tweaks ShouldHideApparel: expected {swaps.Count} Spawned/Map/Position reads, swapped {swapped}");
 		}
 
+		// ---- Dubs Apparel Tweaks: nothing hidden in vacuum -------------------------------------------------------
+		// "Hide apparel when not drafted" also hides the helmet and suit of an undrafted pawn walking on an asteroid.
+		// In vacuum that would harm (vanilla's 0.5 threshold) every layer is drawn, whatever the hiding mode says.
+		static bool DatShowAllInVacuum(Pawn pawn, ref bool __result)
+		{
+			if (pawn?.MapHeld is not { } map || pawn.PositionHeld.GetVacuum(map) < VacuumUtility.MinVacuumForDamage) return true;
+			__result = false;
+			return false;
+		}
+
+		// The render tree only asks ShouldHideApparel when it rebuilds, and DAT rebuilds on cell changes only in its
+		// "indoors or not drafted" mode, on an outdoor-temperature flip. Rebuild when a step crosses the vacuum line.
+		// A pawn standing in a room that loses its air keeps the old look until it next crosses that line, drafts or
+		// changes apparel: nothing here watches room vacuum over time.
+		static void DatVacuumRefresh(Pawn pawn, IntVec3 nextCell, IntVec3 lastCell, bool startPath)
+		{
+			if (startPath || pawn.Drafted || pawn.Map is not { } map || !pawn.RaceProps.Humanlike
+				|| !nextCell.InBounds(map) || !lastCell.InBounds(map)) return;
+			if (lastCell.GetVacuum(map) >= VacuumUtility.MinVacuumForDamage == nextCell.GetVacuum(map) >= VacuumUtility.MinVacuumForDamage) return;
+			pawn.apparel?.Notify_ApparelChanged();
+			PortraitsCache.SetDirty(pawn);
+		}
+
 		// ---- VEF shield field on apparel: bubble drawn where a held wearer last stood -----------------------------
 		// CompShieldField.Draw puts the bubble at the wearer's TrueCenter, which reads Position. A wearer inside a gene
 		// extractor is not spawned and keeps the Position of the cell it entered from (the interaction spot). Zoomed
@@ -5092,6 +5122,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.SpawnGroupUtility:GenerateNewGearFor"] = 0xC7A47125AA159971,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["Hospitality.Utilities.ItemUtility:PocketHeadgear"] = 0xEC7B03B8570A7845,                       // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["QuickFast.Source.H_ApparelPatches:ShouldHideApparel"] = 0x1CBEA167E2B1AAE0,               // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
+			["QuickFast.Source.H_ApparelPatches:PatherCheck"] = 0xA11BAE4D3E37B457,                     // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
 			["VEF.Apparels.CompShieldField:Draw"] = 0x9D10EBB116FCE240,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-05
 			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x5D4FA37E4D19ACDE,                    // VEF 1.7, 2026-11-19
 			["ZCB.BackstoryReplacementPatch:Postfix"] = 0x09102092F88BEC1B,                                // Childhood Backstories 1.7 DLL of 2026-10-25 21:37

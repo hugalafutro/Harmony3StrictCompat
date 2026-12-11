@@ -5336,11 +5336,11 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xB373AFE1FBA633F4,                           // WOWGAG 1.7, DLL of 2026-12-10 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x4866F1A3757F1434,
-			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x8B08AF21E7AFF5DD,                       // WOWGAG 1.7, 2026-12-10 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xC3494271F086E090,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0xE736DBA48D7528DA,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xAB67D37940197996,                           // WOWGAG 1.7, DLL of 2026-12-11 05:40 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x2D1E6585527AA517,
+			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x42D8D09789188B08,                       // WOWGAG 1.7, 2026-12-10 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0xBF2D74CEDE8808E5,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-06 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0xDA17D1832FB7213E,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,

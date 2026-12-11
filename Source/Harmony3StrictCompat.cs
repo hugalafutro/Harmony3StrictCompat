@@ -1938,13 +1938,16 @@ namespace Harmony3StrictCompat
 			if (worn == null)
 				return;
 			int now = Find.TickManager.TicksGame;
-			if (rygRedirects.TryGetValue(pawn.thingIDNumber, out var last) && last.item == worn.thingIDNumber
+			(int item, int hp, int tick) last;
+			bool redirected;
+			lock (rygRedirects) redirected = rygRedirects.TryGetValue(pawn.thingIDNumber, out last);   // job decisions may run off the main thread
+			if (redirected && last.item == worn.thingIDNumber
 				&& worn.HitPoints <= last.hp && now - last.tick < GenDate.TicksPerHour)
 				return;
 			var repair = rygGiver.Worker.NonScanJob(pawn);
 			if (repair == null)
 				return;
-			rygRedirects[pawn.thingIDNumber] = (worn.thingIDNumber, worn.HitPoints, now);
+			lock (rygRedirects) rygRedirects[pawn.thingIDNumber] = (worn.thingIDNumber, worn.HitPoints, now);
 			__result = repair;
 		}
 
@@ -3475,12 +3478,13 @@ namespace Harmony3StrictCompat
 		// a dirty room that has been computed before hands out its last role and stats; the dirty flag is put back, so
 		// every other reader still recomputes. Only the short-lived Wounded tale can hold slightly old room values.
 		// ponytail: no age limit on the old values; add a per-room refresh every N ticks if tale text ever matters.
-		static bool woundedTale, woundedReported;
+		[ThreadStatic] static bool woundedTale;   // per thread: a tale on one thread must not change room reads on another
+		static bool woundedReported;
 		static int woundedTales, woundedKept;
 		static AccessTools.FieldRef<Room, bool> roomStatsDirty;
 		static AccessTools.FieldRef<Room, RoomRoleDef> roomRole;
 
-		internal static bool recordingTale; // any tale, for FightTickWalks' pawn list reuse
+		[ThreadStatic] internal static bool recordingTale; // any tale, for FightTickWalks' pawn list reuse
 
 		static void WoundedTaleBegin(TaleDef def)
 		{
@@ -7637,7 +7641,7 @@ namespace Harmony3StrictCompat
 
 		static void ProbePerTagWanted(Bill_Production productionBill, bool __result)
 		{
-			if (__result || productionBill.suspended || !IsPerTag(productionBill)) return;
+			if (__result || productionBill.suspended || !IsPerTag(productionBill) || !UnityData.IsInMainThread) return;
 			int now = Find.TickManager.TicksGame;
 			if (probeTick.TryGetValue(productionBill, out int at) && (uint)(now - at) < 250) return; // the live count is the expensive part
 			probeTick[productionBill] = now;
@@ -8624,7 +8628,7 @@ namespace Harmony3StrictCompat
 		// Same stack shape as the call it replaces: (pawn, thing) -> hostile.
 		internal static bool Hostile(Thing pawn, Thing to)
 		{
-			if (to is not Building_Door || to.Destroyed || to.Faction is not { } faction) return pawn.HostileTo(to);
+			if (to is not Building_Door || to.Destroyed || to.Faction is not { } faction || !UnityData.IsInMainThread) return pawn.HostileTo(to);
 			int now = Find.TickManager.TicksGame;
 			if (now != hostileTick || faction != hostileFaction)
 			{
@@ -8716,6 +8720,12 @@ namespace Harmony3StrictCompat
 		{
 			__state = -1;
 			hostileNow.Clear();
+			if (!UnityData.IsInMainThread)
+			{
+				// A worker thread's walk (WOWGAG replays clears on per-thread caches): full walk, counts no longer trusted.
+				if (indexes.TryGetValue(__instance, out var theirs)) theirs.complete = false;
+				return true;
+			}
 			if (!enabled || !indexes.TryGetValue(__instance, out var index) || !index.complete) return true;
 			events++;
 			int toRemove = 0;
@@ -8820,7 +8830,8 @@ namespace Harmony3StrictCompat
 
 		// -- tale relation text --
 		static readonly List<Pawn> aliveCopy = new();
-		static bool aliveKept, inRelative, listsOn = true, listsReported;
+		static bool aliveKept, listsOn = true, listsReported;
+		[ThreadStatic] static bool inRelative;
 		static int listTales, listReuses, listChecks;
 
 		// Start and end of every TaleRecorder.RecordTale call.
@@ -8838,7 +8849,7 @@ namespace Harmony3StrictCompat
 		static bool AliveListReuse(ref List<Pawn> __result, out bool __state)
 		{
 			__state = false;
-			if (!listsOn || !inRelative || !aliveKept || !Harmony3StrictCompatMod.recordingTale) return true;
+			if (!listsOn || !inRelative || !aliveKept || !Harmony3StrictCompatMod.recordingTale || !UnityData.IsInMainThread) return true;
 			if (listChecks < CrossChecks)
 			{
 				__state = true;
@@ -8851,7 +8862,7 @@ namespace Harmony3StrictCompat
 
 		static void AliveListKeep(List<Pawn> __result, bool __state)
 		{
-			if (!listsOn || !inRelative || !Harmony3StrictCompatMod.recordingTale) return;
+			if (!listsOn || !inRelative || !Harmony3StrictCompatMod.recordingTale || !UnityData.IsInMainThread) return;
 			if (!aliveKept)
 			{
 				aliveCopy.Clear();
@@ -8887,7 +8898,7 @@ namespace Harmony3StrictCompat
 		static bool UndraftFirstThreat(AutoUndrafter __instance, ref bool __result, out int __state)
 		{
 			__state = -1;
-			if (!undraftOn) return true;
+			if (!undraftOn || !UnityData.IsInMainThread) return true;   // the shortcut reads the target sets without a lock
 			if (!undraftPatchesRead)
 			{
 				undraftPatchesRead = true;
@@ -9119,6 +9130,11 @@ namespace Harmony3StrictCompat
 		{
 			__state = 0;
 			if (!on || __0.Faction == Faction.OfPlayer) return true;
+			if (!UnityData.IsInMainThread)
+			{
+				__state = 2;   // worker thread: the game's path, nothing kept or compared
+				return true;
+			}
 			int now = Find.TickManager.TicksGame;
 			if (!Key(__0, __1, out long key) || !memos.TryGetValue(key, out var memo) || !Usable(memo, __0, __1, now)) return true;
 			if (lastPawn != __0.thingIDNumber || lastTick != now)
@@ -9666,7 +9682,8 @@ namespace Harmony3StrictCompat
 
 		static bool Flood(Reachability __instance, TraverseParms traverseParams, ref bool __result)
 		{
-			if (inShadow || off || traverseParams.mode == TraverseMode.PassAllDestroyableThingsNotWater
+			// Main thread only: WOWGAG's workers flood on per-thread copies with their own region marks.
+			if (inShadow || off || !UnityData.IsInMainThread || traverseParams.mode == TraverseMode.PassAllDestroyableThingsNotWater
 				|| traverseParams.mode == TraverseMode.NoPassClosedDoorsOrWater) return true;
 			var starts = startingRegions(__instance);
 			if (starts.Count != 1 || starts[0].District is not { } from) return true;
@@ -13219,7 +13236,7 @@ namespace Harmony3StrictCompat
 	// prefix on the game method keeps the passed bed, and a transpiler makes Hospitality's replacement use it.
 	static class HospitalityBedThoughtsPassedBed
 	{
-		static Building_Bed passedBed;
+		[ThreadStatic] static Building_Bed passedBed;
 
 		internal static void Init(Harmony harmony)
 		{

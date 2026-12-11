@@ -121,6 +121,7 @@
 - Vanilla Psycasts Expanded (personal tweak): enemy psycasters no longer spam Cold zone (NPC autocast off), and the zone's glow is fainter and drawn under pawns instead of whiting out the area.
 - Vanilla Races Expanded - Sanguophage: animalfeeders (strigoi) drink animal hemogen packs on their own, like regular packs, when no prisoner or regular pack is available.
 - Hospitality: Vending machines (personal tweak): the powered vending machine draws 100 W and keeps stored items frozen while powered.
+- Hospitality: Vending machines: vending machine purchases follow Hospitality's "Enable buy notification" setting (no "has bought" message while it is off).
 - Mod Settings Framework (VEF): slider settings reach every def their xpath matches, not just the first (ReBuild's grate speed slider now covers the sterile grate tile).
 - MutatorWorldIcons: no "Tile N has multiple mutators" message for every world tile on load.
 - Hospitality: Casino: tables given Casino's vending comp by LocalTweaks (tongo, billiards) charge visitors once per game.

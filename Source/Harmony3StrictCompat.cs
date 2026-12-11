@@ -1094,6 +1094,7 @@ namespace Harmony3StrictCompat
 			ImpactFloorByFireRate.Init(harmony, content.RootDir);
 			MinifiedContentsIdle.Init(harmony);
 			MutatorIconsQuietLog.Init(harmony);
+			VendingBuyMessageSetting.Init(harmony);
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
@@ -5450,6 +5451,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
+			["VendingMachines.JobDriver_BuyItem:BuyThing"] = 0xC30FCE80622FAA1F,                       // Hospitality: Vending machines 1.7 DLL of 2026-10-29 (purchase message)
 			["VEF.Weapons.VanillaExpandedFramework_Pawn_ApparelTracker_Notify_ApparelRemoved_Patch:Postfix"] = 0xA36E27F08AD91B1E, // VEF 1.7, 2026-12-02 (heavy weapon drop on unspawned pawn)
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
@@ -12627,6 +12629,46 @@ namespace Harmony3StrictCompat
 			}
 			if (removed != 1)
 				Log.Error($"[Harmony3StrictCompat] MutatorWorldIcons tile log: expected 1 Log.Message call, found {removed}");
+		}
+	}
+
+	// Hospitality: Vending machines: its own JobDriver_BuyItem.BuyThing (a copy of Hospitality's) always sends "A member
+	// of X has bought Y for N silver." Hospitality's copy sends it only with its "Enable buy notification" setting on, so
+	// with that setting off the messages still came, only for vending machine purchases (seen 2026-12-11 with yayo).
+	// Transpiler: that one Messages.Message call goes through Send, which drops it while Hospitality's setting is off.
+	static class VendingBuyMessageSetting
+	{
+		static System.Reflection.FieldInfo enabled;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VendingMachines.JobDriver_BuyItem:BuyThing") is not { } buy) return;
+			enabled = AccessTools.Field("Hospitality.ModSettings_Hospitality:enableBuyNotification");
+			if (enabled == null) return;
+			harmony.Patch(buy, transpiler: new HarmonyMethod(typeof(VendingBuyMessageSetting), nameof(GateMessage)));
+		}
+
+		static IEnumerable<CodeInstruction> GateMessage(IEnumerable<CodeInstruction> instructions)
+		{
+			var message = AccessTools.Method(typeof(Messages), nameof(Messages.Message), [typeof(string), typeof(LookTargets), typeof(MessageTypeDef), typeof(bool)]);
+			var send = AccessTools.Method(typeof(VendingBuyMessageSetting), nameof(Send));
+			int replaced = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(message))
+				{
+					replaced++;
+					ins.operand = send;
+				}
+				yield return ins;
+			}
+			if (replaced != 1)
+				Log.Error($"[Harmony3StrictCompat] Vending machine purchase message: expected 1 Messages.Message call, found {replaced}");
+		}
+
+		static void Send(string text, LookTargets lookTargets, MessageTypeDef def, bool historical)
+		{
+			if ((bool)enabled.GetValue(null)) Messages.Message(text, lookTargets, def, historical);
 		}
 	}
 

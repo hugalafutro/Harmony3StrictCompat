@@ -249,6 +249,9 @@ namespace Harmony3StrictCompat
 			var guRiderDismount = Target("GiddyUp.Jobs.JobDriver_Mounted:RiderShouldDismount");
 			if (guRiderDismount != null)
 				harmony.Patch(guRiderDismount, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(GuRepathToThingTranspiler)));
+			var wavesLimits = Target("RimWorldWaves.Swimming:Limits");
+			if (wavesLimits != null)
+				harmony.Patch(wavesLimits, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(WavesDrownHediffTranspiler)));
 			var vsieTeach = Target("VanillaSocialInteractionsExpanded.InteractionWorker_Teaching:Interacted");
 			if (vsieTeach != null)
 			{
@@ -4924,6 +4927,26 @@ namespace Harmony3StrictCompat
 				duty.focus = __state;
 		}
 
+		// ---- RimWorld: Waves: spent swimmer is "anesthetized" --------------------------------------------------
+		// Swimming.Limits knocks out a pawn whose rest ran out in deep water with HealthUtility.TryAnesthetize, so the
+		// log and health tab say "anesthetic" (dead crows on the sea, 2026-12-11). Same knock-out, own hediff
+		// (H3SC_WavesDrowning, a copy of Anesthetic with another label). Waves never reads the hediff back.
+		static IEnumerable<CodeInstruction> WavesDrownHediffTranspiler(IEnumerable<CodeInstruction> instructions) =>
+			Transpilers.MethodReplacer(instructions,
+				AccessTools.Method(typeof(HealthUtility), nameof(HealthUtility.TryAnesthetize)),
+				AccessTools.Method(typeof(Harmony3StrictCompatMod), nameof(WavesDrownHediff)));
+
+		static bool WavesDrownHediff(Pawn pawn)
+		{
+			var def = DefDatabase<HediffDef>.GetNamedSilentFail("H3SC_WavesDrowning");
+			if (def == null) return HealthUtility.TryAnesthetize(pawn);
+			if (!pawn.RaceProps.IsFlesh) return false;
+			pawn.health.forceDowned = true;
+			pawn.health.AddHediff(def);
+			pawn.health.forceDowned = false;
+			return true;
+		}
+
 		// ---- Giddy-Up 2: rider sent into a shuttle gives up after parking the mount ------------------------------
 		// JobDriver_Mounted.RiderShouldDismount parks the mount once the rider's destination is under 25 cells away.
 		// It saves that destination as a bare cell (pather.Destination.Cell) and later restarts the rider's path with
@@ -5117,6 +5140,7 @@ namespace Harmony3StrictCompat
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
 			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
 			["GiddyUp.Jobs.JobDriver_Mounted:RiderShouldDismount"] = 0xD640A3387DDD8D48,                          // Giddy-Up 2 Continued 2.2.5, 2026-11-25 (parking re-path to a building's centre cell)
+			["RimWorldWaves.Swimming:Limits"] = 0x54BD8D57414EBBB4,                                            // RimWorld: Waves 1.5.2, 2026-12-10 (drowning hediff instead of Anesthetic)
 			["PositiveConnectionsNmSpc.RoomRoleWorker_Den:CountDoors"] = 0x3CD5612235092B15,                                    // Positive Connections 1.7, 2026-11-15
 			["GojisMiscGenes.InteractionWorker_Interacted_Patch:Postfix"] = 0x0DC1938A4ABAED83,                       // Goji's Misc Genes 1.7, 2026-11-15
 			["Hospitality.Utilities.SpawnGroupUtility:GenerateNewGearFor"] = 0xC7A47125AA159971,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)

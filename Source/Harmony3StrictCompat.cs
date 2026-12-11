@@ -5308,7 +5308,7 @@ namespace Harmony3StrictCompat
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x2D9198DCF7C5B85A,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,                           // Colony Manager Redux 1.7, DLL of 2026-11-16 10:44
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,                           // Colony Manager Redux 0.25.0, DLL of 2026-12-11 13:54
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x0F86568EE0FEED33,                           // game 1.7.5014, 2026-11-21 (no group frame)
@@ -5501,9 +5501,9 @@ namespace Harmony3StrictCompat
 			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
 			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0xF523FD8F4AA6A9E5,
-			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x38FFE6545081698E,     // Colony Manager Redux 1.7, DLL of 2026-11-16
-			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x9DB6C9A1F2941487,
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,
+			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x4A4FB20DF1F81D40,     // Colony Manager Redux 0.25.0, DLL of 2026-12-11
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0xBC9B83029E5F365E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12

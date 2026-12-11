@@ -5483,6 +5483,7 @@ namespace Harmony3StrictCompat
 			["ApexMechanoids.Building_RepairStation:CanAutoRepairCallPawn"] = 0x5CECFF9436D76FB5,         // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58 (auto-repair search: cheap tests first)
 			["ApexMechanoids.Building_RepairStation:CanAcceptPawn"] = 0x50F36BD9C38C78D2,                 // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
 			["ApexMechanoids.Building_RepairStation:TryFindAutoRepairCandidate"] = 0x848F33D6D659460B,    // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
+			["AlphaPrefabs.BlueprintUtils:get_ModActive"] = 0xC3CD31156D4B5E6D,                          // Alpha Prefabs 1.7, 2026-12-11 (Export button with Blueprints (Continued))
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an

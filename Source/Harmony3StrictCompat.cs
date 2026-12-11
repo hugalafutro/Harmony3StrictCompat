@@ -1058,6 +1058,7 @@ namespace Harmony3StrictCompat
 			SatelliteMinimapKeepsTextureColours.Init(harmony);
 			VgeMinifiedCapacitorInspect.Init(harmony);
 			VteMinifiedControlUnitInspect.Init(harmony);
+			VteCeilingFanAngleWrap.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5475,6 +5476,7 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:get_Efficiency"] = 0x84CE9C7D35E2523F,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04 (minified capacitor inspect)
 			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:PostSpawnSetup"] = 0x466DF75424799E51,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04
 			["VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra"] = 0x546C150691849975,  // Vanilla Temperature Expanded 1.7, DLL of 2026-12-04 (minified AC control unit inspect)
+			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
@@ -8116,6 +8118,36 @@ namespace Harmony3StrictCompat
 			if (__instance.parent.Spawned) return true;
 			__result = "";
 			return false;
+		}
+	}
+
+	// ---- Vanilla Temperature Expanded: ceiling fans stop spinning for good -----------------------------------------
+	// CompCeilingFan.CompTick adds spinRate (0.5 idle, 10 at full power) to Building_CeilingFan.angle every tick and
+	// never wraps it; the float is saved. At 2^23 degrees +0.5 rounds away, at 2^28 degrees +10 does: the fan is drawn at
+	// a fixed angle forever although it shows "Power consumption: High" and still cools (2026-12-11 save: 19 of 30 fans
+	// at exactly 268435456 or 8388608). Postfix wraps the angle to [0, 360); saved stuck values unstick on the next tick.
+	static class VteCeilingFanAngleWrap
+	{
+		static FieldInfo angle;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick") is not { } tick) return;
+			angle = AccessTools.Field(AccessTools.TypeByName("VanillaTemperatureExpanded.Buildings.Building_CeilingFan"), "angle");
+			if (angle == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Building_CeilingFan.angle renamed: its mod updated, VTE ceiling fan fix skipped");
+				return;
+			}
+			harmony.Patch(tick, postfix: new HarmonyMethod(typeof(VteCeilingFanAngleWrap), nameof(Wrap)));
+		}
+
+		static void Wrap(ThingComp __instance)
+		{
+			var fan = __instance.parent;
+			if (!angle.DeclaringType.IsInstanceOfType(fan)) return;
+			float a = (float)angle.GetValue(fan);
+			if (a >= 360f) angle.SetValue(fan, a % 360f);
 		}
 	}
 

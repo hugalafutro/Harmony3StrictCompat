@@ -151,6 +151,7 @@
 - Vanilla Gravship Expanded: a gravship with an astrofuel synthesizer linked to an astropurifier launches cleanly; no copy of the hull stays on the map it left.
 - Vanilla Gravship Expanded: selecting a minified gravship capacitor shows its text again instead of an inspect exception.
 - Vanilla Temperature Expanded: selecting a minified AC control unit no longer shows an inspect exception.
+- Vanilla Temperature Expanded: ceiling fans no longer stop spinning after a long time running.
 - Vanilla Odyssey (seen with Cleaning Area Relaunched): a launched gravship takes its cells out of the home, clean and allowed areas of the map it leaves; no zone footprint stays behind or doubles up after landing elsewhere on the same map.
 - Vanilla Odyssey: no false "Some exterior walls or doors are not airtight" launch warning from a building that only touches an indoor cell corner to corner (e.g. a machine in an unroofed shuttle bay behind a wall corner).
 - Vanilla Odyssey with two grav engines on one map (Gravship Fleet): no more "Nested FloodFill" errors and cut-short substructure; a substructure update started inside another one gets its own flood filler.

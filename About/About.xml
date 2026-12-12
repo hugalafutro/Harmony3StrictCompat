@@ -54,7 +54,6 @@
 - Common Sense: no "random element from empty collection" warnings for food no recipe makes (meal ingredients lookup skipped).
 - Common Sense: clean-before-eating moves on when its filth is already gone instead of erroring out of the eating job.
 - Common Sense: pawns on medical bed rest no longer get up to sweep before lying down (tends no longer fail).
-- Common Sense: clean before working / after tending works again (inverted filth check in the 2026-12-06 build).
 - Prisoner Realism + Cleaning Area Relaunched: prisoners only clean filth inside the Clean area, no more standing-still Clean job loop.
 - Hunt For Me: only player animals take hunting jobs (a released animal marked for hunting no longer hunts itself).
 - Level Up! (personal tweak): no skill messages for pawns that are neither on a map nor in a caravan (Better Gene Inheritance's throwaway baby pawn announced its skills with the pregnancy letter).
@@ -83,8 +82,6 @@
 - VFE Pirates + Shelf Stack Logistics: warcasket welding takes its ingredients from the logistics pickup point next to the foundry, like any bill, instead of walking to the depot.
 - Dubs Apparel Tweaks + VFE Pirates: hidden apparel layers no longer hide warcasket armor, shoulders or helmet.
 - VFE Pirates: pawns in a Brute warcasket can beat out fires again instead of standing next to them.
-- Alpha Skills + VFE Empire: Alpha Skills loads again (its startup patching stopped on the art exhibit ritual).
-- VFE Pirates (+ Warcasket Rework): a pawn whose warcasket comes off no longer keeps it "locked", so Compositable Loadouts and other gear mods manage the pawn again.
 - Childhood Backstories + Altered Carbon 2: gestated sleeves no longer get a childhood backstory (and its skills) when they reach 13 in the vat.
 - Colony Manager Redux: loading a save no longer re-finishes its starting research (each re-finish sent a research-completed signal).
 - Flourish + Muzzle Flash: no double flash; guns with Muzzle Flash art use it, every other gun uses Flourish's flash.

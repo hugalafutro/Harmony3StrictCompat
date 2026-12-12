@@ -346,13 +346,6 @@ namespace Harmony3StrictCompat
 			harmony.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DeSpawn)), postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(RenderRecacheOnSpawnChange)));
 			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") != null && Target("Verse.PawnRenderNode:AppendRequests") is { } nodeAppend)
 				harmony.Patch(nodeAppend, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(WarcasketHidesGeneNodes)));
-			if (AccessTools.TypeByName("VFEPirates.Apparel_Warcasket") != null
-				&& Target("RimWorld.Pawn_ApparelTracker:Notify_ApparelRemoved") is { } apparelRemoved
-				&& Target("RimWorld.Pawn_ApparelTracker:ExposeData") is { } apparelExpose)
-			{
-				harmony.Patch(apparelRemoved, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropCasketLock)));
-				harmony.Patch(apparelExpose, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(DropStaleCasketLocks)));
-			}
 			if (Target("VEF.Apparels.CompShieldBubble:CompAllowVerbCast") is { } bubbleVerb)
 				harmony.Patch(bubbleVerb, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(BubbleAllowsBeatFire)));
 			if (Target("ZCB.BackstoryReplacementPatch:Postfix") is { } zcbAdult
@@ -456,8 +449,6 @@ namespace Harmony3StrictCompat
 					harmony.Patch(csToil, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsFilthGone)));
 			if (Target("CommonSense.OpportunisticTasks:Cleaning_Opportunity") is { } csOpportunity)
 				harmony.Patch(csOpportunity, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsNoSweepBeforeMedicalRest)));
-			if (Target("CommonSense.OpportunisticTasks:MakeCleaningJob") is { } csMakeClean)
-				harmony.Patch(csMakeClean, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CsCleanWhenFilth)));
 			var prClean = Target("PrisonerRealism.JobGiver_CleanCell:ShouldClean");
 			var carArea = Target("CleaningAreaRelaunched.CleaningAreaRelaunched_Util:GetCleanArea");
 			if (prClean != null && carArea != null)
@@ -1118,7 +1109,6 @@ namespace Harmony3StrictCompat
 			TextSizeCachePerFont.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
 			VqeaGeneChoicePawnName.Init(harmony);
-			AlphaSkillsRitualApplyTargets.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
 			FacelessHeadHediffNodes.Init(harmony);
@@ -4887,24 +4877,6 @@ namespace Harmony3StrictCompat
 		static bool WarcasketHidesGeneNodes(PawnRenderNode __instance, PawnDrawParms parms) =>
 			__instance.gene == null || !WearsCasket(parms.pawn);
 
-		// ---- VFE Pirates: a warcasket taken off stays locked ------------------------------------------------------
-		// VFE Pirates' prefix on Pawn_ApparelTracker.Unlock refuses every Apparel_Warcasket, so the unlock in vanilla
-		// Notify_ApparelRemoved never runs for a casket piece. Warcasket Rework takes the casket off at a foundry, and
-		// the pawn kept its three casket pieces in lockedApparel with nothing worn. AnyApparelLocked stayed true, and
-		// Compositable Loadouts (IsValidLoadoutHolder) ignored the naked pawn: no gear tab, no loadout (Tormin,
-		// 2026-12-09). Once a casket piece is no longer worn, its lock goes too. Pawns saved with such stale locks
-		// lose them on load. A worn casket keeps its lock, as VFE Pirates wants.
-		static void DropCasketLock(Pawn_ApparelTracker __instance, Apparel apparel)
-		{
-			if (IsCasketPiece(apparel) && !__instance.Contains(apparel)) __instance.LockedApparel.Remove(apparel);
-		}
-
-		static void DropStaleCasketLocks(Pawn_ApparelTracker __instance)
-		{
-			if (Scribe.mode == LoadSaveMode.PostLoadInit)
-				__instance.LockedApparel.RemoveAll(a => IsCasketPiece(a) && !__instance.Contains(a));
-		}
-
 		// ---- Giddy-Up 2: caravan mounts forget the caravan's destination ------------------------------------
 		// MountUtility.Dismount sets a non-player animal's duty focus to the cell it stands on. For a trade caravan
 		// still in LordToil_Travel that duty is TravelOrLeave to the chill spot, so the animal parks where its rider
@@ -5075,8 +5047,6 @@ namespace Harmony3StrictCompat
 			["RimPacts.WorldComponent_RimPacts:CaravanGuardStep"] = 0x9AF75C085C4C990A,
 			["RimWorldWaylith.Imgui.ImGuiHost+Activation:.ctor"] = 0x368131030F47EA66,                   // game 1.7.5026 RimWorld.dll
 			["Verse.PawnRenderNode:AppendRequests"] = 0xA8F722FFCB119358,                                    // game 1.7.5021 (warcasket hides gene nodes)
-			["RimWorld.Pawn_ApparelTracker:Notify_ApparelRemoved"] = 0x0ECB5B62A44E2A7B,                     // game 1.7.5028, 2026-12-09 (removed warcasket keeps no lock)
-			["RimWorld.Pawn_ApparelTracker:ExposeData"] = 0xDDAC4C820090B61C,                                // game 1.7.5028, 2026-12-09
 			["RimWorld.WorkGiver_CookFillHopper:HopperFillFoodJob"] = 0x7BA01A8E80FC672A,                    // game 1.7.5021 (fill-hopper job needs a good store cell)
 			["RimWorld.TaleRecorder:RecordTale"] = 0xD3B487E376441665,                                       // game 1.7.5021 (Wounded tale keeps the room's last stats)
 			["RimWorld.TaleData_Surroundings:GenerateFrom"] = 0xC4EC6D8F8DB51CA8,
@@ -5174,7 +5144,6 @@ namespace Harmony3StrictCompat
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01
 			["ModSettingsFramework.PatchOperationSliderFloat:ApplyWorker"] = 0x30464CCBE8131A26,              // VEF 1.7 0ModSettingsFramework.dll, 2026-12-10 01:29
 			["ModSettingsFramework.PatchOperationSliderInt:ApplyWorker"] = 0x031CF8263F57C9FC,
-			["AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches:TargetMethods/MoveNext"] = 0x8496A96E0D2ADC73, // Alpha Skills 1.6 DLL of 2026-09-08 (Apply looked up without parameters)
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
@@ -5193,7 +5162,6 @@ namespace Harmony3StrictCompat
 			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__0"] = 0x856FAADAD8B68971,
 			["CommonSense.Utility+<>c__DisplayClass21_0:<CleanFilthToil>b__1"] = 0xE986308FE0DF7FD8,
 			["CommonSense.OpportunisticTasks:Cleaning_Opportunity"] = 0x9206B1590133AC68,
-			["CommonSense.OpportunisticTasks:MakeCleaningJob"] = 0xFF1979CC0F8C2B74,                  // Common Sense 2026-12-06 21:04 (inverted Any check)
 			["HaulersDream.CompositableLoadoutsCompat:InitKeepApi"] = 0x3F15140E9ED2D991,                    // Hauler's Dream 1.6 build, 2026-11-05
 			["HaulersDream.CompositableLoadoutsCompat:LoadoutWantedUnits"] = 0x89C4B3F40C058F43,
 			["HaulersDream.InventoryShare:AddSharableStacksForBill"] = 0x787053FD33B7A5CC,                  // Hauler's Dream 1.6 build, 2026-11-18 (shares other pawns' inventory stacks that only its batch job can take)
@@ -5204,9 +5172,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x95C48EC121E8FCEC,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0x13E92C105A64055A,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x861FA6DFFD65CB00,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xAED5208528704F06,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0xDD4357941ECB22E3,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x7C54F65200F0F910,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5257,16 +5225,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x3BB12D19CB688384,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x8D1C4BD13617C856,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0xC4CD5A5D02C8F130,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x7BBBB7B1B4C87058,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x6FCFDF77D4A9D65A,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x2D96ECAA7764DF1F,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0xC2ACEA4DDE27019B,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x4D15B35E3478FB3C,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x88FFFE4BF1B8B29A,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x11E2E60B056DCA5E,
-			["UIRethemed.Core.Theme:StatLine"] = 0x7841152F494A0469,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xE00484AB92BEDC6D,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0xCC5AF372748F362A,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0xF8F2BCD6C368FC3B,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x48A87BCFE9393645,
+			["UIRethemed.Core.HoverCard:AddText"] = 0x198DE460C741C36E,
+			["UIRethemed.Core.Theme:StatLine"] = 0x0420F101ED5F8EBE,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0xBE19AE8FC00BCB49,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x48DCD0CADFA81F10,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xAC448C4CB5D8FE8A,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xB8B321A6B6CD564C,                 // gear hover card subtitle, 2026-11-16
@@ -5330,11 +5298,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xC387093A90BF6276,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0x528ECB696ED32DC5,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x6ECF29967B065DAD,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x3DA31454847BFEF8,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x69E3D5CE3560217D,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0xACDFE60062D64E45,
-			["UIRethemed.Core.HoverCard:Region"] = 0x6E501040CA2A42B9,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xB2B911DAD1C5F721,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x14B0D4BABB86F5BC,
+			["UIRethemed.Core.HoverCard:Region"] = 0xA61C0D6137844559,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x9C12FA9B601FD903,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xBFDAE057A03C134C,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0xA31E5B2DD1029F38,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x2740117698D12DDF,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xC7065D0A7B1CD8EF,
@@ -5373,8 +5341,8 @@ namespace Harmony3StrictCompat
 			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x2CACE817E3D39587,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,
 			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xBB72D73E45026B1E,
-			["UIRethemed.Architect.DetailsPanel:Header"] = 0x767FB8780100AE33,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (names on two lines)
-			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x15ADEB2A96A6506C,
+			["UIRethemed.Architect.DetailsPanel:Header"] = 0xEB22DB607D0A5181,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-11 (names on two lines)
+			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x96B6CEDE3EA97814,
 			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EE6F0944B02FFF8,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
 			["Hospitality.JoyGiver_BuyStuff:CanEat"] = 0x304D1E10604FFCD2,                           // Hospitality 1.7
 			["Hospitality.JoyGiver_BuyStuff:Qualifies"] = 0xB8921C6506227CE6,                        // Hospitality 1.7
@@ -5425,8 +5393,8 @@ namespace Harmony3StrictCompat
 			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
 			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
 			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
-			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x67558FCA9A88CB91, // Fortified Features Framework 1.7, DLL of 2026-12-10 06:21 (silo scan with no silo on the map)
-			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x51B294AD4ADFBFD2,
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x442E8630F283F906, // Fortified Features Framework 1.7, DLL of 2026-12-11 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x7E5CDF422B89B3D2,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x06DF39214123D486,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFFAB76DE6290528B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
@@ -5509,7 +5477,7 @@ namespace Harmony3StrictCompat
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x4CEAF6D4AA9EA4A8,                               // VEF 1.7 DLL of 2026-12-04
-			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xB067C1074B29D092,             // Fortified Features Framework 1.7, DLL of 2026-12-10
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x0D04D3A65DDC6C97,             // Fortified Features Framework 1.7, DLL of 2026-12-11
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)
@@ -6029,29 +5997,6 @@ namespace Harmony3StrictCompat
 			}
 			codes[hits[0]].operand = smEvalThing;
 			codes.Insert(hits[0] + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Harmony3StrictCompatMod), nameof(SmGroundTiles))));
-			return codes;
-		}
-
-		// ---- Common Sense: opportunistic cleaning queues nothing when there is filth -----------------------------
-		// The 2026-12-06 build rewrote MakeCleaningJob's "no filth found" check from `Count() == 0` to `Any()` without
-		// negating it: it returns null when filth exists and an empty Clean job (succeeds at once) when there is none.
-		// That kills clean before working, clean after tending and doctor cleaning. Flip the branch after the Any call.
-		// The fingerprint flags the method once Common Sense ships its own fix; then drop this.
-		static IEnumerable<CodeInstruction> CsCleanWhenFilth(IEnumerable<CodeInstruction> instructions)
-		{
-			var codes = instructions.ToList();
-			int flipped = 0;
-			for (int i = 0; i < codes.Count - 1; i++)
-				if (codes[i].operand is MethodInfo { Name: "Any" } m && m.DeclaringType == typeof(Enumerable) && m.GetParameters().Length == 1)
-				{
-					var br = codes[i + 1];
-					if (br.opcode == OpCodes.Brfalse_S) br.opcode = OpCodes.Brtrue_S;
-					else if (br.opcode == OpCodes.Brfalse) br.opcode = OpCodes.Brtrue;
-					else continue;
-					flipped++;
-				}
-			if (flipped != 1)
-				Log.Error($"[Harmony3StrictCompat] Common Sense MakeCleaningJob: expected one Any() + brfalse, flipped {flipped}: redo the cleaning fix");
 			return codes;
 		}
 
@@ -12983,33 +12928,6 @@ namespace Harmony3StrictCompat
 					if (p != null && __1.AllCandidatePawns.Contains(p) && !p.Downed && !p.Deathresting && !__2.PawnParticipating(p))
 						__2.TryAssign(p, role, out _);
 			}
-		}
-	}
-
-	// Alpha Skills: its ritual postfix (ideological passion) targets Apply on RitualOutcomeEffectWorker_FromQuality and
-	// every subclass with AccessTools.DeclaredMethod(type, "Apply") and no parameter list. VFE Empire's DLL of 2026-12-10
-	// gave RitualOutcomeEffectWorker_ArtExhibit a second Apply (with a "failed" flag), the lookup threw
-	// AmbiguousMatchException, and Alpha Skills' whole PatchAll stopped in its static constructor ("Error in static
-	// constructor of AlphaSkills.Main", 2026-12-10), so every Alpha Skills patch after that class was missing.
-	// Prefix: the same targets, looked up by the overridden signature (float, Dictionary<Pawn, int>, LordJob_Ritual).
-	// ArtExhibit's 3-argument Apply calls its 4-argument one, so the postfix still runs once per ritual.
-	static class AlphaSkillsRitualApplyTargets
-	{
-		internal static void Init(Harmony harmony)
-		{
-			if (AccessTools.TypeByName("AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches") is not { } patches) return;
-			var targets = AccessTools.DeclaredMethod(patches, "TargetMethods");
-			Harmony3StrictCompatMod.Fingerprint("AlphaSkills.AlphaSkills_RitualOutcomeEffectWorker_FromQuality_Apply_Patches:TargetMethods/MoveNext", AccessTools.EnumeratorMoveNext(targets));
-			if (targets != null)
-				harmony.Patch(targets, prefix: new HarmonyMethod(typeof(AlphaSkillsRitualApplyTargets), nameof(BySignature)));
-		}
-
-		static bool BySignature(ref IEnumerable<MethodBase> __result)
-		{
-			var sig = new[] { typeof(float), typeof(Dictionary<Pawn, int>), typeof(LordJob_Ritual) };
-			__result = typeof(RitualOutcomeEffectWorker_FromQuality).AllSubclasses().Prepend(typeof(RitualOutcomeEffectWorker_FromQuality))
-				.Select(t => (MethodBase)AccessTools.DeclaredMethod(t, "Apply", sig)).Where(m => m != null).ToList();
-			return false;
 		}
 	}
 

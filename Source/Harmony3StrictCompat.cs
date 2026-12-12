@@ -1051,6 +1051,7 @@ namespace Harmony3StrictCompat
 			VteMinifiedControlUnitInspect.Init(harmony);
 			VteCeilingFanAngleWrap.Init(harmony);
 			NullifierKeepsGermlineXenotype.Init(harmony);
+			UirCompareSameWielder.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5447,6 +5448,8 @@ namespace Harmony3StrictCompat
 			["VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra"] = 0x546C150691849975,  // Vanilla Temperature Expanded 1.7, DLL of 2026-12-04 (minified AC control unit inspect)
 			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
+			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xF71E1889C3C35932,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
+			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
@@ -8095,6 +8098,45 @@ namespace Harmony3StrictCompat
 			if (!angle.DeclaringType.IsInstanceOfType(fan)) return;
 			float a = (float)angle.GetValue(fan);
 			if (a >= 360f) angle.SetValue(fan, a % 360f);
+		}
+	}
+
+	// ---- UI Rethemed - Inspector Tabs: Compare gear sets a wielder's melee numbers against a bare weapon ------------
+	// Vanilla's melee DPS and armor penetration stats add the bonuses of the pawn holding the weapon
+	// (StatWorker_MeleeAverageDPS.GetCurrentWeaponUser). The equipped side has one, the compared weapon on the ground
+	// has none, so the window favours whatever is equipped (2026-12-12: x1.22 damage and x2.2 penetration on one side
+	// only). While GearTab.AddCompared builds the compared side, that weapon's user is the comparing pawn.
+	// ponytail: bonuses the equipped weapon itself gives the pawn count for both sides; unequip it to rule them out.
+	static class UirCompareSameWielder
+	{
+		static Thing compared;
+		static Pawn wielder;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.InspectorTabs.GearTab:AddCompared") is not { } add) return;
+			if (Harmony3StrictCompatMod.Target("RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser") is not { } user) return;
+			harmony.Patch(user, postfix: new HarmonyMethod(typeof(UirCompareSameWielder), nameof(ComparingPawn)));
+			harmony.Patch(add, prefix: new HarmonyMethod(typeof(UirCompareSameWielder), nameof(Begin)),
+				finalizer: new HarmonyMethod(typeof(UirCompareSameWielder), nameof(End)));
+		}
+
+		static void Begin(Pawn pawn, Thing thing, bool isHeld)
+		{
+			if (isHeld) return;
+			compared = thing;
+			wielder = pawn;
+		}
+
+		static void End()
+		{
+			compared = null;
+			wielder = null;
+		}
+
+		static void ComparingPawn(Thing weapon, ref Pawn __result)
+		{
+			if (compared != null && weapon == compared) __result = wielder;
 		}
 	}
 

@@ -69,6 +69,7 @@
 - TD Enhancement Pack (personal tweak): the Deteriorating alert leaves out corpses.
 - UI Rethemed - Info Card + Alpha Prefabs: a prefab box's info card shows its floor-plan picture in the details, under the description.
 - UI Rethemed - Inspector Tabs: long opinion rows in hover cards wrap instead of overlapping.
+- UI Rethemed - Inspector Tabs: the Compare gear window counts the pawn's melee bonuses for both weapons, not only for the equipped one.
 - Flourish - Everyday Animations: the telescope pose mirrors with the telescope's art, so a West-rotated telescope is used from the eyepiece side too.
 - Flourish - Everyday Animations: in the telescope pose the telescope is drawn over the pawn and under its hands.
 - Fortified Features Framework: no empty "Mech modification" button on mechs when no mod supplies mech modification items.

@@ -1052,6 +1052,7 @@ namespace Harmony3StrictCompat
 			VteCeilingFanAngleWrap.Init(harmony);
 			NullifierKeepsGermlineXenotype.Init(harmony);
 			UirCompareSameWielder.Init(harmony);
+			Rm2EquipOnlyEquipment.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5448,6 +5449,7 @@ namespace Harmony3StrictCompat
 			["VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra"] = 0x546C150691849975,  // Vanilla Temperature Expanded 1.7, DLL of 2026-12-04 (minified AC control unit inspect)
 			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
+			["ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor"] = 0x9E063AA1ED5DAA63,      // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (equip option on weapons only)
 			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xF71E1889C3C35932,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
@@ -8098,6 +8100,26 @@ namespace Harmony3StrictCompat
 			if (!angle.DeclaringType.IsInstanceOfType(fan)) return;
 			float a = (float)angle.GetValue(fan);
 			if (a >= 360f) angle.SetValue(fan, a % 360f);
+		}
+	}
+
+	// ---- Reinforced Mechanoid 2: droids get an "Equip" option on anything ---------------------------------------------
+	// FloatMenuOptionProvider_MachineEquip.GetSingleOptionFor is a copy of vanilla's equip provider without its first
+	// test, so a Buffer or Spartan droid is offered "Equip" on furniture, items and corpses; the vanilla Equip job then
+	// despawns the thing into the weapon slot. Prefix: no option for a thing without CompEquippable, as in vanilla.
+	static class Rm2EquipOnlyEquipment
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor") is not { } option) return;
+			harmony.Patch(option, prefix: new HarmonyMethod(typeof(Rm2EquipOnlyEquipment), nameof(OnlyEquipment)));
+		}
+
+		static bool OnlyEquipment(Thing clickedThing, ref FloatMenuOption __result)
+		{
+			if (clickedThing.TryGetComp<CompEquippable>() != null) return true;
+			__result = null;
+			return false;
 		}
 	}
 

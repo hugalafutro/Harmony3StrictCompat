@@ -1053,6 +1053,7 @@ namespace Harmony3StrictCompat
 			NullifierKeepsGermlineXenotype.Init(harmony);
 			UirCompareSameWielder.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
+			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5450,6 +5451,7 @@ namespace Harmony3StrictCompat
 			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
 			["ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor"] = 0x9E063AA1ED5DAA63,      // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (equip option on weapons only)
+			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
 			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xF71E1889C3C35932,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
@@ -8120,6 +8122,55 @@ namespace Harmony3StrictCompat
 			if (clickedThing.TryGetComp<CompEquippable>() != null) return true;
 			__result = null;
 			return false;
+		}
+	}
+
+	// ---- UI Rethemed - Loading Screen: a long status is cut short in the title bar ---------------------------------
+	// LoadingWindow.TitleBar draws the status in the medium font in a 776 px window and truncates what does not fit, so
+	// Weather Reimagined's "preparing snow and shadows on the map (195 / 1234)" loses its numbers and ends in two
+	// ellipses (the cut and the marching dots). A status too wide for the medium font is drawn here in the small font
+	// instead: the original gets an empty title and no dots, and still draws the bar and the icon.
+	// ponytail: the 42 px text start and 8 px right margin copy CoreWidgets.TitleBar; a status too long for the small
+	// font is still truncated.
+	static class UirLoadingLongTitleSmallFont
+	{
+		static string title, dots;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.LoadingScreen.LoadingWindow:TitleBar") is not { } bar) return;
+			harmony.Patch(bar, prefix: new HarmonyMethod(typeof(UirLoadingLongTitleSmallFont), nameof(TakeLongTitle)),
+				postfix: new HarmonyMethod(typeof(UirLoadingLongTitleSmallFont), nameof(DrawLongTitle)));
+		}
+
+		static void TakeLongTitle(Rect bar, ref string doing, ref string marching)
+		{
+			title = null;
+			if (doing.NullOrEmpty()) return;
+			Text.Font = GameFont.Medium;
+			float width = Text.CalcSize(doing).x;
+			Text.Font = GameFont.Small;
+			if (width + 32f <= bar.width - 50f) return;   // fits with its dots: the mod draws it
+			title = doing;
+			dots = marching ?? "";
+			doing = "";
+			marching = "";
+		}
+
+		static void DrawLongTitle(Rect bar)
+		{
+			if (title == null) return;
+			Text.Font = GameFont.Small;
+			Text.Anchor = TextAnchor.MiddleLeft;
+			Text.WordWrap = false;
+			GUI.color = Color.white;
+			float x = bar.x + 42f, dotsWidth = Text.CalcSize("...").x + 4f, room = bar.xMax - 8f - dotsWidth - x;
+			string shown = title.Truncate(room);
+			float width = Mathf.Min(Text.CalcSize(shown).x, room);
+			Widgets.Label(new Rect(x, bar.y, width + 2f, bar.height), shown);
+			Widgets.Label(new Rect(x + width, bar.y, dotsWidth, bar.height), dots);
+			Text.Anchor = TextAnchor.UpperLeft;
+			Text.WordWrap = true;
 		}
 	}
 

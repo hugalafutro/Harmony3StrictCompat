@@ -5338,8 +5338,8 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0xED9E022B9869D83B,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
 			["DOORAJP.ColonyKit.InfoButtons:DrawInspect"] = 0x2A14F07E5859D192,                                   // Colony Tabs Framework 1.7, DLL of 2026-11-29 13:50 (Catalog "C" button)
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
-			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0x6D5D5720E96E2B62,                                // UI Rethemed - Info Card 1.7, DLL of 2026-11-22 16:52
-			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x41AE7C8472A0087F,
+			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0xA3EE8CB5304D5C02,                                // UI Rethemed - Info Card 1.7, DLL on disk 2026-12-12 13:51
+			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x74C82F9678B65B24,
 			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x20F90038D24C3E8B,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
 			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x2CACE817E3D39587,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
 			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,

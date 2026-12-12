@@ -1050,6 +1050,7 @@ namespace Harmony3StrictCompat
 			VgeMinifiedCapacitorInspect.Init(harmony);
 			VteMinifiedControlUnitInspect.Init(harmony);
 			VteCeilingFanAngleWrap.Init(harmony);
+			NullifierKeepsGermlineXenotype.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
 			ReachFloodMemo.Init(harmony);
@@ -5445,6 +5446,7 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.CompVariableEfficiencyBattery:PostSpawnSetup"] = 0x466DF75424799E51,  // Vanilla Gravship Expanded 1.7, DLL of 2026-12-04
 			["VanillaTemperatureExpanded.Comps.CompResourceSingleton:CompInspectStringExtra"] = 0x546C150691849975,  // Vanilla Temperature Expanded 1.7, DLL of 2026-12-04 (minified AC control unit inspect)
 			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
+			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
 			["SatelliteMinimap.MinimapWindow:Toggle"] = 0x2C37E6475E92163E,
@@ -8093,6 +8095,72 @@ namespace Harmony3StrictCompat
 			if (!angle.DeclaringType.IsInstanceOfType(fan)) return;
 			float a = (float)angle.GetValue(fan);
 			if (a >= 360f) angle.SetValue(fan, a % 360f);
+		}
+	}
+
+	// ---- Alpha Genes: xenotype nullifier labels a germline xenotype Baseliner ---------------------------------------
+	// CompTargetEffect_XenotypeNullifier.DoEffectOn calls SetXenotype(Baseliner), which clears the xenogenes and the
+	// label but never the germline genes: an impid stays an impid by genes and reads "Baseliner", and her children no
+	// longer inherit the xenotype (PregnancyUtility compares xenotypes, not genes). Transpiler: that one call goes
+	// through Nullify, which then puts back the label the germline genes stand for. Pawns without one stay Baseliner.
+	static class NullifierKeepsGermlineXenotype
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn") is not { } use) return;
+			harmony.Patch(use, transpiler: new HarmonyMethod(typeof(NullifierKeepsGermlineXenotype), nameof(Relabel)));
+		}
+
+		static IEnumerable<CodeInstruction> Relabel(IEnumerable<CodeInstruction> instructions)
+		{
+			var set = AccessTools.Method(typeof(Pawn_GeneTracker), nameof(Pawn_GeneTracker.SetXenotype));
+			int replaced = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(set))
+				{
+					replaced++;
+					ins.opcode = OpCodes.Call;
+					ins.operand = AccessTools.Method(typeof(NullifierKeepsGermlineXenotype), nameof(Nullify));
+				}
+				yield return ins;
+			}
+			if (replaced != 1)
+				Log.Error($"[Harmony3StrictCompat] Alpha Genes xenotype nullifier: expected 1 SetXenotype call, found {replaced}");
+		}
+
+		static void Nullify(Pawn_GeneTracker genes, XenotypeDef baseliner)
+		{
+			var before = genes.Xenotype;
+			genes.SetXenotype(baseliner);
+			if (before.inheritable)
+				genes.SetXenotypeDirect(before);
+			else if (genes.hybrid)
+				genes.xenotypeName = "Hybrid".Translate();
+			else if (genes.CustomXenotype is { inheritable: true } custom)
+			{
+				genes.xenotypeName = custom.name;
+				genes.iconDef = custom.iconDef;
+			}
+			else if (FromGermline(genes) is { } germline)
+				genes.SetXenotypeDirect(germline);
+		}
+
+		// A xenogerm implanted earlier already overwrote the label, so only the genes tell. Skin, hair and other
+		// random-pick genes don't count: a born pawn carries only some of them. Most matching genes wins.
+		static XenotypeDef FromGermline(Pawn_GeneTracker genes)
+		{
+			XenotypeDef best = null;
+			int bestCount = 0;
+			foreach (var xenotype in DefDatabase<XenotypeDef>.AllDefsListForReading)
+			{
+				if (!xenotype.inheritable) continue;
+				var needed = xenotype.genes.Where(g => g.passOnDirectly && !g.RandomChosen).ToList();
+				if (needed.Count <= bestCount || !needed.All(genes.HasEndogene)) continue;
+				best = xenotype;
+				bestCount = needed.Count;
+			}
+			return best;
 		}
 	}
 

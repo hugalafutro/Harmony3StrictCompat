@@ -8128,10 +8128,11 @@ namespace Harmony3StrictCompat
 	// ---- UI Rethemed - Loading Screen: a long status is cut short in the title bar ---------------------------------
 	// LoadingWindow.TitleBar draws the status in the medium font in a 776 px window and truncates what does not fit, so
 	// Weather Reimagined's "preparing snow and shadows on the map (195 / 1234)" loses its numbers and ends in two
-	// ellipses (the cut and the marching dots). A status too wide for the medium font is drawn here in the small font
-	// instead: the original gets an empty title and no dots, and still draws the bar and the icon.
+	// ellipses (the cut and the marching dots). A status too wide for the medium font is drawn here instead, in the
+	// largest font size from medium down to small at which it fits: the original gets an empty title and no dots, and
+	// still draws the bar and the icon.
 	// ponytail: the 42 px text start and 8 px right margin copy CoreWidgets.TitleBar; a status too long for the small
-	// font is still truncated.
+	// size is still truncated.
 	static class UirLoadingLongTitleSmallFont
 	{
 		static string title, dots;
@@ -8161,16 +8162,38 @@ namespace Harmony3StrictCompat
 		{
 			if (title == null) return;
 			Text.Font = GameFont.Small;
+			int smallest = Text.CurFontStyle.fontSize > 0 ? Text.CurFontStyle.fontSize : Text.CurFontStyle.font.fontSize;
+			Text.Font = GameFont.Medium;
+			if (!Text.CurFontStyle.font.dynamic) Text.Font = GameFont.Small;   // a bitmap font has one size: small as a whole
+			var style = Text.CurFontStyle;
+			int normal = style.fontSize, size = normal > 0 ? normal : style.font.fontSize;
 			Text.Anchor = TextAnchor.MiddleLeft;
 			Text.WordWrap = false;
 			GUI.color = Color.white;
-			float x = bar.x + 42f, dotsWidth = Text.CalcSize("...").x + 4f, room = bar.xMax - 8f - dotsWidth - x;
-			string shown = title.Truncate(room);
-			float width = Mathf.Min(Text.CalcSize(shown).x, room);
-			Widgets.Label(new Rect(x, bar.y, width + 2f, bar.height), shown);
-			Widgets.Label(new Rect(x + width, bar.y, dotsWidth, bar.height), dots);
-			Text.Anchor = TextAnchor.UpperLeft;
-			Text.WordWrap = true;
+			try
+			{
+				// The largest size from medium down to small at which the whole status and its dots fit.
+				float x = bar.x + 42f, dotsWidth, room;
+				while (true)
+				{
+					style.fontSize = size;
+					dotsWidth = Text.CalcSize("...").x + 4f;
+					room = bar.xMax - 8f - dotsWidth - x;
+					if (size <= smallest || Text.CalcSize(title).x <= room) break;
+					size--;
+				}
+				string shown = title.Truncate(room);
+				float width = Mathf.Min(Text.CalcSize(shown).x, room);
+				Widgets.Label(new Rect(x, bar.y, width + 2f, bar.height), shown);
+				Widgets.Label(new Rect(x + width, bar.y, dotsWidth, bar.height), dots);
+			}
+			finally
+			{
+				style.fontSize = normal;
+				Text.Font = GameFont.Small;
+				Text.Anchor = TextAnchor.UpperLeft;
+				Text.WordWrap = true;
+			}
 		}
 	}
 

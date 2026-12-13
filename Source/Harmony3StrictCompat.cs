@@ -5526,6 +5526,7 @@ namespace Harmony3StrictCompat
 			["WorldMapLife.WMLLife:DrawFlight"] = 0x0FC39A602348FE74, // World Map in Motion, 2026-12-13 (trail at ship height)
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
+			["RimWorld.GravshipUtility:GenerateGravship"] = 0x1EC5FF9850703DCD,                           // game 1.7, 2026-12-13 (crew check at takeoff)
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -6880,6 +6881,55 @@ namespace Harmony3StrictCompat
 				harmony.Patch(execute, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(AtStart)) { priority = Priority.Last });
 			if (Harmony3StrictCompatMod.Target("RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck") is { } arrived)
 				harmony.Patch(arrived, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(WhileWaiting)));
+			if (Harmony3StrictCompatMod.Target("RimWorld.RitualOutcomeEffectWorker_GravshipLaunch:Apply") is { } apply
+				&& Harmony3StrictCompatMod.Target("RimWorld.GravshipUtility:GenerateGravship") is { } generate)
+			{
+				harmony.Patch(apply, postfix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(RememberCrew)));
+				harmony.Patch(generate, prefix: new HarmonyMethod(typeof(GravshipNonCrewLeave), nameof(AtTakeoff)));
+			}
+		}
+
+		// The ritual ends when everyone is in place, and its cleanup clears pawnsToLeave and pawnsToBoard: the crowd sent
+		// off the ship and the crew are free again. The ship is only lifted off the map after the destination is picked
+		// on the world map, the confirmation, the camera pan and a long event, and the map ticks through all of that
+		// unless the player pauses. Seen 2026-12-13, twice in a row: a crew member had walked off again and was left
+		// behind, then a colonist not on the manifest walked back aboard and flew along. So the launch remembers who was
+		// crew (ritual participants and the animals and mechs told to board), and in the call that lifts the ship every
+		// player pawn on the wrong side is moved in place: no walking, there are no ticks left for it.
+		static Building_GravEngine launching;
+		static HashSet<Pawn> crew;
+
+		static void RememberCrew(LordJob_Ritual jobRitual)
+		{
+			var engine = jobRitual?.selectedTarget.Thing?.TryGetComp<CompPilotConsole>()?.engine;
+			if (engine?.launchInfo == null || jobRitual.assignments == null) return;
+			launching = engine;
+			crew = new HashSet<Pawn>(jobRitual.assignments.Participants);
+			if (engine.pawnsToBoard != null) crew.UnionWith(engine.pawnsToBoard);
+		}
+
+		static void AtTakeoff(Building_GravEngine engine)
+		{
+			if (engine == null || engine != launching || crew == null || engine.Map == null) return;
+			var aboard = crew;
+			launching = null;
+			crew = null;
+			var hull = engine.ValidSubstructure;
+			var moved = new List<string>();
+			foreach (var pawn in engine.Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList())
+			{
+				bool isCrew = aboard.Contains(pawn), onHull = hull.Contains(pawn.Position);
+				if (isCrew == onHull || pawn.Downed || pawn.RaceProps.IsDrone || pawn.roping?.IsRopedByPawn == true) continue;
+				if (!isCrew && (pawn.Drafted || pawn.InMentalState || pawn.GetLord() != null)) continue;
+				IntVec3 spot;
+				if (!(isCrew ? GravshipUtility.TryFindSpotOnGravship(pawn, engine, out spot) : GravshipUtility.TryFindSpotOffGravship(pawn, engine, out spot))) continue;
+				if (hull.Contains(spot) != isCrew) continue;
+				pawn.Position = spot;
+				pawn.Notify_Teleported();
+				moved.Add(pawn.LabelShort + (isCrew ? " (crew, aboard)" : " (off)"));
+			}
+			if (moved.Count > 0)
+				Log.Message($"[Harmony3StrictCompat] Gravship launch: {moved.Count} pawns moved at takeoff, they had walked on or off the ship after the ritual ended ({string.Join(", ", moved)})");
 		}
 
 		static void AtStart(TargetInfo target, RitualRoleAssignments assignments) => SendNonCrewOff(target, assignments, "");

@@ -1052,6 +1052,7 @@ namespace Harmony3StrictCompat
 			VteCeilingFanAngleWrap.Init(harmony);
 			NullifierKeepsGermlineXenotype.Init(harmony);
 			UirCompareSameWielder.Init(harmony);
+			UirPlantsCavePlantInLight.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -5476,6 +5477,7 @@ namespace Harmony3StrictCompat
 			["Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight"] = 0x376A289BCBB28AC0,
 			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
+			["UIRethemed.Plants.PlantHere:Cells"] = 0x16BDE2378485328E,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-13 (no light warning for cave plants that live in light)
 			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x4A4FB20DF1F81D40,     // Colony Manager Redux 0.25.0, DLL of 2026-12-11
@@ -8099,6 +8101,34 @@ namespace Harmony3StrictCompat
 			if (!angle.DeclaringType.IsInstanceOfType(fan)) return;
 			float a = (float)angle.GetValue(fan);
 			if (a >= 360f) angle.SetValue(fan, a % 360f);
+		}
+	}
+
+	// ---- UI Rethemed - Plants: "In the light" on cave plants that light does not hurt ----------------------------------
+	// PlantHere.Cells counts a lit cell as exposed when the crop is cavePlant or diesToLight. The game only damages a
+	// plant in light when diesToLight is set (Plant.DyingBecauseExposedToLight); Biomes! Caverns' dulcis and others are
+	// cavePlant only and grow at full speed under a lamp. The false warning also marks the crop as one that won't grow
+	// and hides every later check (cold, temperature). Transpiler: the cavePlant read becomes a diesToLight read.
+	static class UirPlantsCavePlantInLight
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("UIRethemed.Plants.PlantHere:Cells", args: Type.EmptyTypes) is not { } cells) return;
+			harmony.Patch(cells, transpiler: new HarmonyMethod(typeof(UirPlantsCavePlantInLight), nameof(OnlyDiesToLight)));
+		}
+
+		static IEnumerable<CodeInstruction> OnlyDiesToLight(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var cavePlant = AccessTools.Field(typeof(PlantProperties), nameof(PlantProperties.cavePlant));
+			var reads = codes.Where(c => c.LoadsField(cavePlant)).ToList();
+			if (reads.Count != 1)
+			{
+				Log.Error($"[Harmony3StrictCompat] UI Rethemed - Plants PlantHere.Cells reads cavePlant {reads.Count} times instead of once, light warning left as it is");
+				return codes;
+			}
+			reads[0].operand = AccessTools.Field(typeof(PlantProperties), nameof(PlantProperties.diesToLight));
+			return codes;
 		}
 	}
 

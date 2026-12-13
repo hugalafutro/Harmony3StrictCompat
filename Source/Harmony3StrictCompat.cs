@@ -1103,6 +1103,7 @@ namespace Harmony3StrictCompat
 			MinifiedContentsIdle.Init(harmony);
 			MutatorIconsQuietLog.Init(harmony);
 			VendingBuyMessageSetting.Init(harmony);
+			RanchAverageEggCount.Init(harmony);
 			AlphaPrefabsExportToBlueprintsContinued.Init(harmony);
 			VefHeavyWeaponUnspawnedDrop.Init(harmony);
 			VteSnobArtEndedJob.Init(harmony);
@@ -1110,6 +1111,7 @@ namespace Harmony3StrictCompat
 			CrewManifestPerShip.Init(harmony);
 			GravshipLaunchStateClearedOnLoad.Init(harmony);
 			WorldMapInMotionBuiltOnLoad.Init(harmony);
+			WorldMapInMotionTrailOnShip.Init(harmony);
 			ToyHandsReplaceFlourishHands.Init(harmony);
 			TextSizeCachePerFont.Init(harmony);
 			PsychicRitualLastCast.Init(harmony);
@@ -5366,7 +5368,7 @@ namespace Harmony3StrictCompat
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xF11D8CEC0E503DF3,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0xB62302F641B780F1,                                             // Quiet Wonders, DLL of 2026-12-13 (no moths under vac barrier roofs)
+			["QuietWonders.QWEffects:Moths"] = 0x002047C0E6F36325,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
@@ -5520,6 +5522,8 @@ namespace Harmony3StrictCompat
 			["AlphaPrefabs.BlueprintUtils:get_ModActive"] = 0xC3CD31156D4B5E6D,                          // Alpha Prefabs 1.7, 2026-12-11 (Export button with Blueprints (Continued))
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing"] = 0x1AD9DEB642426DA4, // game 1.7, 2026-12-13 (old floor out before new terrain)
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing"] = 0x0AD6E95DF85A4BB3, // game 1.7, 2026-12-13
+			["WorldMapLife.WMLLife:DrawFlight"] = 0x0FC39A602348FE74, // World Map in Motion, 2026-12-13 (trail at ship height)
+			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
 		};
 
@@ -6894,10 +6898,13 @@ namespace Harmony3StrictCompat
 			var engine = target.Thing?.TryGetComp<CompPilotConsole>()?.engine;
 			if (engine?.Map == null || engine.pawnsToLeave == null) return false;
 			var hull = engine.ValidSubstructure;
+			// Drones (hunter, wasp, sentry) have no board-or-leave job in their think tree. One in pawnsToLeave stays on
+			// the hull and the ritual waits for it for ever (2026-12-13: two hunter drones, launch never began).
+			engine.pawnsToLeave.RemoveWhere(p => p.RaceProps.IsDrone);
 			var sent = new List<string>();
 			foreach (var pawn in engine.Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList())
 			{
-				if (pawn.Downed || pawn.Drafted || pawn.InMentalState || pawn.GetLord() != null || !hull.Contains(pawn.Position)) continue;
+				if (pawn.Downed || pawn.Drafted || pawn.InMentalState || pawn.RaceProps.IsDrone || pawn.GetLord() != null || !hull.Contains(pawn.Position)) continue;
 				if (assignments != null && assignments.PawnParticipating(pawn)) continue;
 				if (engine.pawnsToBoard?.Contains(pawn) == true || engine.pawnsToLeave.Contains(pawn)) continue;
 				if (pawn.roping?.IsRopedByPawn == true) continue;
@@ -13918,6 +13925,60 @@ namespace Harmony3StrictCompat
 			if (built.Count == 0) return;
 			double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 			Log.Message($"[Harmony3StrictCompat] World Map in Motion: built {string.Join(", ", built)} during load in {ms:F0} ms");
+		}
+	}
+
+	// World Map in Motion draws a flying gravship's trail, glow and spark at cruise height, about 15 tile widths above
+	// the planet (tile size * 7 * 2.2), but the ship itself stays vanilla's icon at Gravship.DrawPos, on the surface.
+	// Seen at an angle the two drift apart as the camera moves (2026-12-13). Height factor 0 puts the trail at the
+	// ship. The method's other 2.2 is the launch ring's Pow exponent; only the height factor is followed by a mul.
+	internal static class WorldMapInMotionTrailOnShip
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("WorldMapLife.WMLLife:DrawFlight") is { } flight)
+				harmony.Patch(flight, transpiler: new HarmonyMethod(typeof(WorldMapInMotionTrailOnShip), nameof(Transpiler)));
+		}
+
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var heights = codes.Where((c, i) => c.opcode == OpCodes.Ldc_R4 && c.operand is float f && f == 2.2f
+				&& i + 1 < codes.Count && codes[i + 1].opcode == OpCodes.Mul).ToList();
+			if (heights.Count != 1)
+			{
+				Log.Error($"[Harmony3StrictCompat] World Map in Motion: expected 1 flight height factor, found {heights.Count}: gravship trail not moved to the ship");
+				return codes;
+			}
+			heights[0].operand = 0f;
+			return codes;
+		}
+	}
+
+	// The ranch outpost works out its products each time its text is drawn, and rolls eggCountRange every time. An animal
+	// with a range (foundry beetle 1~2) shows an egg number that flickers between the low and the high amount, and the
+	// delivery is one more such roll (2026-12-13). Transpiler: the range's average replaces the roll, in both places.
+	internal static class RanchAverageEggCount
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions") is { } products)
+				harmony.Patch(products, transpiler: new HarmonyMethod(typeof(RanchAverageEggCount), nameof(Transpiler)));
+		}
+
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var roll = AccessTools.PropertyGetter(typeof(IntRange), nameof(IntRange.RandomInRange));
+			var rolls = codes.Where(c => c.Calls(roll)).ToList();
+			if (rolls.Count != 1)
+			{
+				Log.Error($"[Harmony3StrictCompat] VOE Additional Outposts: expected 1 egg count roll, found {rolls.Count}: ranch egg number still flickers");
+				return codes;
+			}
+			// Average is a float; the conv.r4 that follows the roll leaves it as it is.
+			rolls[0].operand = AccessTools.PropertyGetter(typeof(IntRange), nameof(IntRange.Average));
+			return codes;
 		}
 	}
 

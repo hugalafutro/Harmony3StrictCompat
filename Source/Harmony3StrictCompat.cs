@@ -1046,6 +1046,7 @@ namespace Harmony3StrictCompat
 			WppFightTargetCheapValidatorMethod.Init(harmony);
 			StaleStatReads.Init(harmony);
 			BillIngredientSearchCap.Init(harmony);
+			OldFloorOutBeforeNewTerrain.Init(harmony);
 			SatelliteMinimapKeepsTextureColours.Init(harmony);
 			VgeMinifiedCapacitorInspect.Init(harmony);
 			VteMinifiedControlUnitInspect.Init(harmony);
@@ -5517,6 +5518,9 @@ namespace Harmony3StrictCompat
 			["ApexMechanoids.Building_RepairStation:CanAcceptPawn"] = 0x50F36BD9C38C78D2,                 // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
 			["ApexMechanoids.Building_RepairStation:TryFindAutoRepairCandidate"] = 0x848F33D6D659460B,    // Apex Mechanoids 1.7, DLL of 2026-11-22 04:58
 			["AlphaPrefabs.BlueprintUtils:get_ModActive"] = 0xC3CD31156D4B5E6D,                          // Alpha Prefabs 1.7, 2026-12-11 (Export button with Blueprints (Continued))
+			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing"] = 0x1AD9DEB642426DA4, // game 1.7, 2026-12-13 (old floor out before new terrain)
+			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing"] = 0x0AD6E95DF85A4BB3, // game 1.7, 2026-12-13
+			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -7986,6 +7990,83 @@ namespace Harmony3StrictCompat
 			if (!inVisit || !__state) return;
 			searched++;
 			if (!__result) failed++;
+		}
+	}
+
+	// ---- Vanilla: new terrain built before the old floor is out ----------------------------------------------------
+	// A terrain blueprint on a floored cell first gets a "remove floor" job (WorkGiver_ConstructDeliverResources.
+	// RemoveExistingFloorJob). When this pawn cannot take it (another pawn has reserved the floor cell, or the
+	// "remove floors" work type is disabled for it; [FSF] Complex Jobs moves that work giver to its own work type),
+	// JobOnThing goes on to deliver resources anyway. The blueprint becomes a frame, and frame work never looks at
+	// the floor again. Two results, both silent:
+	// - a foundation (Vanilla Gravship Expanded lets subarmor be drawn over substructure): Frame.CompleteConstruction
+	//   has destroyed the frame and its materials when TerrainGrid.SetFoundation refuses with "Tried to set foundation
+	//   ... but there is an under terrain there". The tile stays as it was (60+ subarmor tiles on 2026-12-13).
+	// - a plain floor: the pawn still walking to its remove-floor job (it targets the cell and ignores designations)
+	//   arrives after the new floor is laid and strips that one. Read from the code, not seen in a probe.
+	// Fix 1: no delivery and no frame for a terrain blueprint whose floor still has to come out; the blueprint
+	// waits for a pawn that removes the floor. Fix 2, for frames that already stand and for mods that deliver
+	// their own way: when a foundation frame is completed over a floor, the floor is removed first, with its
+	// materials dropped as for a remove-floor job. The first five skipped deliveries are logged with the reason.
+	static class OldFloorOutBeforeNewTerrain
+	{
+		static int held, cleared;
+
+		internal static void Init(Harmony harmony)
+		{
+			var me = typeof(OldFloorOutBeforeNewTerrain);
+			if (Harmony3StrictCompatMod.Target("RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing") is { } deliver)
+				harmony.Patch(deliver, postfix: new HarmonyMethod(me, nameof(NoDeliveryOverOldFloor)) { priority = Priority.Last });
+			// This giver answers "has a job" from its own copy of the tests, so it must give the same answer, or the
+			// game logs "provided target ... but yielded no actual job" (seen on the first launch, 2026-12-13).
+			if (Harmony3StrictCompatMod.Target("RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing") is { } has)
+				harmony.Patch(has, postfix: new HarmonyMethod(me, nameof(SameAnswerAsJob)) { priority = Priority.Last });
+			if (Harmony3StrictCompatMod.Target("RimWorld.Frame:CompleteConstruction") is { } complete)
+				harmony.Patch(complete, prefix: new HarmonyMethod(me, nameof(FloorOutUnderFoundation)));
+		}
+
+		static void NoDeliveryOverOldFloor(Pawn __0, Thing __1, ref Job __result)
+		{
+			if (__result == null || (__result.def != JobDefOf.HaulToContainer && __result.def != JobDefOf.PlaceNoCostFrame)) return;
+			if (__1 is not Blueprint blue || blue.def.entityDefToBuild is not TerrainDef || !blue.Spawned
+				|| !blue.Map.terrainGrid.CanRemoveTopLayerAt(blue.Position)) return;
+			__result = null;
+			if (++held > 5 && held != 500) return;
+			if (held == 500)
+			{
+				Log.Message("[Harmony3StrictCompat] Old floor first: 500 deliveries to terrain blueprints held back until their old floor was removed");
+				return;
+			}
+			var type = WorkGiverDefOf.ConstructRemoveFloors.workType;
+			string why = __0.WorkTypeIsDisabled(type)
+				? $"work type {type.defName} is disabled for it"
+				: $"the floor cell is reserved by {__0.Map.reservationManager.FirstRespectedReserver(blue.Position, __0, ReservationLayerDefOf.Floor)?.LabelShort ?? "nobody (other reason)"}";
+			Log.Message($"[Harmony3StrictCompat] Old floor first: {__0.LabelShort} ({__0.def.defName}) gets no delivery to {blue.def.entityDefToBuild.defName} at {blue.Position} while {blue.Map.terrainGrid.TopTerrainAt(blue.Position).defName} is still there: {why}");
+		}
+
+		static void SameAnswerAsJob(WorkGiver_Scanner __instance, Pawn __0, Thing __1, bool __2, ref bool __result)
+		{
+			if (!__result || __1 is not Blueprint blue || blue.def.entityDefToBuild is not TerrainDef || !blue.Spawned
+				|| !blue.Map.terrainGrid.CanRemoveTopLayerAt(blue.Position)) return;
+			// The pawn that can take the remove-floor job itself keeps the game's answer.
+			if (__0.CanReserve(blue.Position, 1, -1, ReservationLayerDefOf.Floor)
+				&& !__0.WorkTypeIsDisabled(WorkGiverDefOf.ConstructRemoveFloors.workType)) return;
+			__result = __instance.JobOnThing(__0, __1, __2) != null;
+		}
+
+		static bool FloorOutUnderFoundation(Frame __instance)
+		{
+			if (__instance.def.entityDefToBuild is not TerrainDef { isFoundation: true } || !__instance.Spawned) return true;
+			var grid = __instance.Map.terrainGrid;
+			var c = __instance.Position;
+			// Temporary terrain is handled by SetFoundation itself; a floor that cannot be removed keeps the game's error.
+			if (grid.UnderTerrainAt(c) == null || grid.TempTerrainAt(c) != null || !grid.CanRemoveTopLayerAt(c)) return true;
+			var floor = grid.TopTerrainAt(c);
+			grid.RemoveTopLayer(c);
+			if (++cleared == 1 || cleared == 100)
+				Log.Message($"[Harmony3StrictCompat] Old floor first: {cleared} foundation frame(s) completed over a floor, floor removed first (latest: {floor.defName} under {__instance.def.entityDefToBuild.defName} at {c})");
+			// The terrain change cancels a frame that can no longer stand there; then there is nothing to complete.
+			return !__instance.Destroyed;
 		}
 	}
 

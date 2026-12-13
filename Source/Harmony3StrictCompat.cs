@@ -5522,6 +5522,7 @@ namespace Harmony3StrictCompat
 			["AlphaPrefabs.BlueprintUtils:get_ModActive"] = 0xC3CD31156D4B5E6D,                          // Alpha Prefabs 1.7, 2026-12-11 (Export button with Blueprints (Continued))
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing"] = 0x1AD9DEB642426DA4, // game 1.7, 2026-12-13 (old floor out before new terrain)
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing"] = 0x0AD6E95DF85A4BB3, // game 1.7, 2026-12-13
+			["WorldMapLife.WMLLife:GravshipWay"] = 0x64B23E9C609CEBBB, // World Map in Motion, 2026-12-13 (no trail for a hidden ship)
 			["WorldMapLife.WMLLife:DrawFlight"] = 0x0FC39A602348FE74, // World Map in Motion, 2026-12-13 (trail at ship height)
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
@@ -13932,13 +13933,22 @@ namespace Harmony3StrictCompat
 	// the planet (tile size * 7 * 2.2), but the ship itself stays vanilla's icon at Gravship.DrawPos, on the surface.
 	// Seen at an angle the two drift apart as the camera moves (2026-12-13). Height factor 0 puts the trail at the
 	// ship. The method's other 2.2 is the launch ring's Pow exponent; only the height factor is followed by a mul.
+	// Vanilla flies a ship that changes planet layer entirely on the destination layer (GravshipUtility moves its
+	// tile there) and hides the icon while another layer is viewed. The mod drew the trail in both views, so a flight
+	// to an asteroid showed a trail without a ship in the planet view. No trail where vanilla hides the ship.
 	internal static class WorldMapInMotionTrailOnShip
 	{
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("WorldMapLife.WMLLife:DrawFlight") is { } flight)
 				harmony.Patch(flight, transpiler: new HarmonyMethod(typeof(WorldMapInMotionTrailOnShip), nameof(Transpiler)));
+			if (Harmony3StrictCompatMod.Target("WorldMapLife.WMLLife:GravshipWay") is { } way)
+				harmony.Patch(way, postfix: new HarmonyMethod(typeof(WorldMapInMotionTrailOnShip), nameof(OnlyWhereShipShows)));
 		}
+
+		// Same layer test as vanilla's WorldObjectSelectionUtility.HiddenBehindTerrainNow.
+		static void OnlyWhereShipShows(Gravship __0, ref bool __result) =>
+			__result = __result && (__0.VisibleInBackground || __0.Tile.Layer == PlanetLayer.Selected);
 
 		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
 		{

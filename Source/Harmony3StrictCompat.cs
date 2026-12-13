@@ -6879,16 +6879,20 @@ namespace Harmony3StrictCompat
 
 		static void AtStart(TargetInfo target, RitualRoleAssignments assignments) => SendNonCrewOff(target, assignments, "");
 
-		static void WhileWaiting(LordJob_Ritual ritual)
+		// The game's check has already answered when this runs. It only says "ready" on a 60th tick, the tick of this
+		// sweep, so a pawn that walked aboard since the last sweep was added to pawnsToLeave after the answer and
+		// flew off with the ship (2026-12-13: White, sent off in the tick the launch began). The answer is taken back.
+		static void WhileWaiting(LordJob_Ritual ritual, ref bool __result)
 		{
-			if (ritual != null && Find.TickManager.TicksGame % 60 == 0)
-				SendNonCrewOff(ritual.selectedTarget, ritual.assignments, " after walking aboard during the launch ritual");
+			if (ritual != null && Find.TickManager.TicksGame % 60 == 0
+				&& SendNonCrewOff(ritual.selectedTarget, ritual.assignments, " after walking aboard during the launch ritual"))
+				__result = false;
 		}
 
-		static void SendNonCrewOff(TargetInfo target, RitualRoleAssignments assignments, string when)
+		static bool SendNonCrewOff(TargetInfo target, RitualRoleAssignments assignments, string when)
 		{
 			var engine = target.Thing?.TryGetComp<CompPilotConsole>()?.engine;
-			if (engine?.Map == null || engine.pawnsToLeave == null) return;
+			if (engine?.Map == null || engine.pawnsToLeave == null) return false;
 			var hull = engine.ValidSubstructure;
 			var sent = new List<string>();
 			foreach (var pawn in engine.Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList())
@@ -6904,6 +6908,7 @@ namespace Harmony3StrictCompat
 			}
 			if (sent.Count > 0)
 				Log.Message($"[Harmony3StrictCompat] Gravship launch: {sent.Count} pawns on the ship that are not crew sent off it{when} ({string.Join(", ", sent)})");
+			return sent.Count > 0;
 		}
 	}
 

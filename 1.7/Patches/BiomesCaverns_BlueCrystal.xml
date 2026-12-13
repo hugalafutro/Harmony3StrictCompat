@@ -2,7 +2,8 @@
 <Patch>
   <!-- Biomes! Caverns (workshop 2969748433, 1.6/Defs/Items/BMT_Crystals.xml): BMT_ResourceBlueCrystal is a
        stone-block resource that also declares equipmentType Primary, a CompEquippable comp and weaponClasses,
-       but has no tools or verbs. Dev mode logs "Config error in BMT_ResourceBlueCrystal: is equipment but has
+       plus a melee tool. FrozenSnowFox Tweaks' "no improvised weapons" setting (on) strips the tools of every raw
+       resource but not a def's own equipment nodes, leaving equipment with no tools. Dev mode then logs "Config error in BMT_ResourceBlueCrystal: is equipment but has
        no verbs or tools". Strip the three equipment nodes.
        The PatchOperationTest steps make the whole sequence fail with a red patch error as soon as the author
        changes or removes any of them, i.e. the mod updated and this fix needs re-checking. -->

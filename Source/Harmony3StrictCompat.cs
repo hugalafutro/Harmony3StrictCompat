@@ -1106,7 +1106,6 @@ namespace Harmony3StrictCompat
 			VteSnobArtEndedJob.Init(harmony);
 			CrewManifestCandidatesOnly.Init(harmony);
 			CrewManifestPerShip.Init(harmony);
-			FleetConfirmRunsExcavationBeam.Init(harmony);
 			GravshipLaunchStateClearedOnLoad.Init(harmony);
 			WorldMapInMotionBuiltOnLoad.Init(harmony);
 			ToyHandsReplaceFlourishHands.Init(harmony);
@@ -1972,10 +1971,10 @@ namespace Harmony3StrictCompat
 		}
 
 		// Leo - Events + Biomes! Caverns (personal tweak): the "unexpected mineral seams" cave is a pocket map whose
-		// generator fixes the vanilla Underground biome. Pick one of the three Caverns biomes for each new cave, so
+		// generator fixes the vanilla Underground biome. Pick one of two Caverns biomes for each new cave, so
 		// its terrain, fungi and plants, weather and wildlife come from that biome. The tile copies the biome at
 		// generation, so an existing cave keeps its own. Caverns' stalagmite/crystal gen steps are added in XML.
-		static readonly string[] cavernBiomes = ["BMT_FungalForest", "BMT_CrystalCaverns", "BMT_EarthenDepths"];
+		static readonly string[] cavernBiomes = ["BMT_FungalForest", "BMT_CrystalCaverns"];   // not BMT_EarthenDepths: constant 95 C since 2026-12-12, overrides the cave's own 15 C
 		static void LeoSeamsRandomCavern(MapGeneratorDef generatorDef)
 		{
 			if (generatorDef?.defName == "LE_MineralSeams" && generatorDef.pocketMapProperties != null
@@ -5109,8 +5108,8 @@ namespace Harmony3StrictCompat
 			["MVCF.Utilities.VerbStatsUtility:CreateAverageStat"] = 0x84176811F378C4DC,                           // StatDef overload
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs"] = 0xEBB2B7BE6E76805E,
 			["MVCF.Utilities.VerbStatsUtility:DisplayStatsForVerbs/MoveNext"] = 0xA4DD7A2F7F4A707B,
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0xEE98B4677B7FB749,       // VEF 1.7, 2026-12-05 (NaN __state sentinel; still mutates shared range)
-			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0xA1B32DD2D655A4DC,
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0xF016C9608CB03F43,       // VEF 1.7, 2026-12-12 (NaN __state sentinel; still mutates shared range)
+			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x3E2CE933C3DFA2A5,
 			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0xC0C2E8626AE0A3CB,                            // Triumphant Research, DLL of 2026-12-06 03:58 (Debug build)
 			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
 			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
@@ -5122,8 +5121,8 @@ namespace Harmony3StrictCompat
 			["Hospitality.Utilities.ItemUtility:PocketHeadgear"] = 0xEC7B03B8570A7845,                       // Hospitality 1.7, DLL of 2026-11-20 21:09 (rebuild, body unchanged)
 			["QuickFast.Source.H_ApparelPatches:ShouldHideApparel"] = 0x1CBEA167E2B1AAE0,               // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
 			["QuickFast.Source.H_ApparelPatches:PatherCheck"] = 0xA11BAE4D3E37B457,                     // Dubs Apparel Tweaks 1.7, DLL of 2026-10-14 11:20
-			["VEF.Apparels.CompShieldField:Draw"] = 0x9D10EBB116FCE240,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-05
-			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x5D4FA37E4D19ACDE,                    // VEF 1.7, 2026-11-19
+			["VEF.Apparels.CompShieldField:Draw"] = 0x3557237DFD409A4D,                                  // VEF 1.7 VEF.dll, DLL of 2026-12-12
+			["VEF.Apparels.CompShieldBubble:CompAllowVerbCast"] = 0x24BE79EB5AD8E038,                    // VEF 1.7, 2026-12-12
 			["ZCB.BackstoryReplacementPatch:Postfix"] = 0x09102092F88BEC1B,                                // Childhood Backstories 1.7 DLL of 2026-10-25 21:37
 			["ZCB.ZCBackstoryDef:IsAcceptable"] = 0x7D3BF4CD4DE2E581,
 			["AlteredCarbon.AC_Utils:IsEmptySleeve"] = 0x22D013499DE9F5AD,                                // Altered Carbon 2 1.6 DLL, 2026-10-29
@@ -5214,7 +5213,7 @@ namespace Harmony3StrictCompat
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_1"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility+<>c:<GetMainBed>b__16_2"] = 0x1D302CAA9DBAE5A2,
 			["SensibleBedOwnership.Utility:AllAssignedBedsAndDeathrestCaskets"] = 0x8560CE17C9797D18,
-			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0x69839C98908FFB91,                  // VEF 1.7, 2026-11-16
+			["VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"] = 0xD95B2F6712008EAD,                  // VEF 1.7, 2026-12-12
 			["VEF.Weapons.TeslaProjectile:Impact"] = 0x2877259552046754,                                       // VEF 1.7, 2026-11-18 (tesla fire follows vanilla ignition rules)
 			["AdaptiveStorage.StorageGraphicWorker:GetGraphicFor"] = 0x2899906440FC5118,                     // ASF 1.6 build, 2025-11-12
 			["RimPacts.WorldComponent_RimPacts:DismissExilePawn"] = 0xDA6EB5C1167E2B11,                        // RimPacts 1.7, 2026-11-17 (ForcefullyKept/Spawned guards; still no successor)
@@ -5485,7 +5484,7 @@ namespace Harmony3StrictCompat
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
-			["VEF.Abilities.Ability:AICanUseOn"] = 0x4CEAF6D4AA9EA4A8,                               // VEF 1.7 DLL of 2026-12-04
+			["VEF.Abilities.Ability:AICanUseOn"] = 0x0BA076CC4F903E82,                               // VEF 1.7 DLL of 2026-12-12
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x0D04D3A65DDC6C97,             // Fortified Features Framework 1.7, DLL of 2026-12-11
 			["RimWorld.Skyfaller:SpawnThings"] = 0xADE3478E6DEEF121,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0xF55D35240411FDEF,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
@@ -5495,13 +5494,11 @@ namespace Harmony3StrictCompat
 			["VanillaTraitsExpanded.WaitTickAction_Patch:Postfix"] = 0x37B4A233B704F781,                // Vanilla Traits Expanded 1.7 DLL, 2026-12-02 (snob art view after the job ended)
 			["GravshipCrewManifestSaver.Patch_Dialog_BeginGravshipLaunch_Constructor:Postfix"] = 0x623F0E60E41AA291, // Gravship Crew Manifest Saver 1.4, 2026-12-02 (saved crew outside the launch candidate pool)
 			["GravshipCrewManifestSaver.Patch_RitualBehaviorWorker_GravshipLaunch_TryExecuteOn:Postfix"] = 0xAA153C75F655BC0C, // same DLL (one manifest per ship)
-			["GravshipFleet.Patch_FleetDrawsTheLandingPanel:Confirm"] = 0xCA9796314723BB1C,            // Gravship Fleet 1.7 DLL, 2026-12-10 (its Confirm button skips the Excavation Beam)
 			["VanillaGravshipExpanded.Dialog_BeginRitual_ShowRitualBeginWindow_Patch:ClearLaunchState"] = 0x4C317694A439C18D, // VGE 1.7 DLL, 2026-12-10 (launch order left over from before a load)
 			["Verse.Game:LoadGame"] = 0x13A14694D99A7C9D,                                                // game 1.7, 2026-12-10 (same fix)
 			["Verse.Game:InitNewGame"] = 0xFDE26D5473DDC8E2,                                             // game 1.7, 2026-12-10 (same fix)
 			["ComfortBunny.Bunny:Pose"] = 0x0B84A5A6E5158527,
 			["YayoAnimation.HarmonyPatches.PawnPatches.HandsPatch:DrawLayer"] = 0xC3AD118EE27C6C7B,
-			["ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation"] = 0xB213296D00EDC998, // Excavation Beam (3852776043), 2026-12-10 (same fix)
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x50C09CF6B015CD85,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0xA36086EC64068D8A,                           // game 1.7.5028, 2026-12-04
 			["RimWorld.CompScanner:get_CanUseNow"] =0x13B1BEE2619D77D1,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
@@ -13823,32 +13820,6 @@ namespace Harmony3StrictCompat
 			foreach (var name in new[] { "Verse.Game:LoadGame", "Verse.Game:InitNewGame" })
 				if (Harmony3StrictCompatMod.Target(name) is { } method)
 					harmony.Patch(method, prefix: prefix);
-		}
-	}
-
-	// Gravship Fleet draws its own landing panel: a prefix on WorldComponent_GravshipController.WorldComponentOnGUI
-	// returns false, and its Confirm button calls VGE's TryBeginLanding (or BeginLanding) itself. Excavation Beam hooks
-	// the landing confirm inside that skipped vanilla method, so with Fleet active the beam never runs: its On button and
-	// power gauge still draw (a postfix), VGE shows its crash landing popup, and the hull lands on the rock it should
-	// have cleared (2026-12-10, pit gate asteroid). Ask the beam first, as its own confirm hook would: true means the beam
-	// took the landing (sweep started) or refused it with a message, so Fleet's confirm must not land the ship.
-	internal static class FleetConfirmRunsExcavationBeam
-	{
-		static Type componentType;
-		static MethodInfo handle;
-
-		internal static void Init(Harmony harmony)
-		{
-			if (Harmony3StrictCompatMod.Target("GravshipFleet.Patch_FleetDrawsTheLandingPanel:Confirm") is not { } confirm
-				|| (handle = Harmony3StrictCompatMod.Target("ExcavationBeam.MapComponent_ExcavationLanding:HandleConfirmation")) == null) return;
-			componentType = handle.DeclaringType;
-			harmony.Patch(confirm, prefix: new HarmonyMethod(typeof(FleetConfirmRunsExcavationBeam), nameof(BeamFirst)));
-		}
-
-		static bool BeamFirst(WorldComponent_GravshipController __0, GravshipLandingMarker __1)
-		{
-			var component = __1?.Map?.components.Find(c => c.GetType() == componentType);
-			return component == null || !(bool)handle.Invoke(component, new object[] { __1, __0 });
 		}
 	}
 

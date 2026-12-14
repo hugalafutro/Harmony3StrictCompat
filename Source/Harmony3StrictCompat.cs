@@ -1118,6 +1118,8 @@ namespace Harmony3StrictCompat
 			VqeaGeneChoicePawnName.Init(harmony);
 			VqeaRejectionOrderFree.Init(harmony);
 			HospitalityBedThoughtsPassedBed.Init(harmony);
+			HospitalityScoreLeavingMood.Init(harmony);
+			TrainingDummyWeaponSkin.Init(harmony);
 			FacelessHeadHediffNodes.Init(harmony);
 		}
 
@@ -5488,6 +5490,8 @@ namespace Harmony3StrictCompat
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
+			["VFEMedieval.JobDriver_TrainAtDummy:DrawEquipmentAiming"] = 0xE0C2E6C06FF5E9E9,         // VFE Medieval 2 1.6 folder, DLL of 2026-10-25 (training dummy weapon skin)
+			["Hospitality.LordToil_VisitPoint:GetVisitScore"] = 0xD76F4A6FE4281972,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (visit score)
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x0BA076CC4F903E82,                               // VEF 1.7 DLL of 2026-12-12
 			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x0D04D3A65DDC6C97,             // Fortified Features Framework 1.7, DLL of 2026-12-11
@@ -14038,6 +14042,58 @@ namespace Harmony3StrictCompat
 			}
 			// Average is a float; the conv.r4 that follows the roll leaves it as it is.
 			rolls[0].operand = AccessTools.PropertyGetter(typeof(IntRange), nameof(IntRange.Average));
+			return codes;
+		}
+	}
+
+	// Hospitality (personal tweak): half of a guest's visit score is the mood gained since arrival, and the arrival mood is
+	// raised by up to 0.25 for good goodwill. Guests of an allied faction who arrive happy cannot gain enough, so a group
+	// leaving at 100% mood gets "Their stay was okay. (Score: 37)", and since the score is also the goodwill target, the
+	// visit costs goodwill (2026-12-14). Postfix: the score is the guest's current mood, so 50% shows as 0, 75% as 50 and
+	// 100% as 100. A guest without a mood need keeps Hospitality's 0.
+	internal static class HospitalityScoreLeavingMood
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Hospitality.LordToil_VisitPoint:GetVisitScore") is { } score)
+				harmony.Patch(score, postfix: new HarmonyMethod(typeof(HospitalityScoreLeavingMood), nameof(Postfix)));
+		}
+
+		static void Postfix(Pawn pawn, ref float __result)
+		{
+			if (pawn.needs?.mood is { } mood) __result = mood.CurLevel;
+		}
+	}
+
+	// VFE Medieval 2: a pawn at the training dummy has its weapon drawn by the job's own copy of vanilla
+	// DrawEquipmentAiming, which still reads Graphic.MatSingle. For a Graphic_Random weapon (every Odyssey unique weapon)
+	// that getter picks a random skin on each call, so the skin changed every frame (unique charge rifle, 2026-12-14).
+	// Vanilla uses MatSingleFor(eq), the skin that belongs to the item. Transpiler: both reads do the same.
+	internal static class TrainingDummyWeaponSkin
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("VFEMedieval.JobDriver_TrainAtDummy:DrawEquipmentAiming") is { } draw)
+				harmony.Patch(draw, transpiler: new HarmonyMethod(typeof(TrainingDummyWeaponSkin), nameof(Transpiler)));
+		}
+
+		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var random = AccessTools.PropertyGetter(typeof(Graphic), nameof(Graphic.MatSingle));
+			var own = AccessTools.Method(typeof(Graphic), nameof(Graphic.MatSingleFor));
+			int found = codes.Count(c => c.Calls(random));
+			if (found != 2)
+			{
+				Log.Error($"[Harmony3StrictCompat] VFE Medieval 2 training dummy: expected 2 MatSingle reads, found {found}: unique weapon skins still flicker");
+				return codes;
+			}
+			for (int i = codes.Count - 1; i >= 0; i--)
+				if (codes[i].Calls(random))
+				{
+					codes[i].operand = own;
+					codes.Insert(i, new CodeInstruction(OpCodes.Ldarg_1).MoveLabelsFrom(codes[i])); // eq
+				}
 			return codes;
 		}
 	}

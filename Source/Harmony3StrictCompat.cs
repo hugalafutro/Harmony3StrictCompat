@@ -1057,6 +1057,7 @@ namespace Harmony3StrictCompat
 			UirPlantsCavePlantInLight.Init(harmony);
 			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
+			LivingBondsSkygazeOffSchedule.Init(harmony);
 			ForgetfulMechDeadMechanitor.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -5534,6 +5535,7 @@ namespace Harmony3StrictCompat
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
 			["ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech"] = 0x1BC47D955C5954FC, // Forgetful Mech Resurrection 1.7, DLL of 2026-10-20 (dead mechanitor)
+			["LivingBonds.JobGiver_FamilySkygaze:TryGiveJob"] = 0x2BD8F77FD7DB6CAB, // Living Bonds 1.7, DLL of 2026-12-06 (skygazing off schedule)
 			["RimWorld.GravshipUtility:GenerateGravship"] = 0x1EC5FF9850703DCD,                           // game 1.7, 2026-12-13 (crew check at takeoff)
 		};
 
@@ -8423,6 +8425,26 @@ namespace Harmony3StrictCompat
 		}
 
 		static void DropSearchRow(List<FloatMenuOption> options) => options?.RemoveAll(searchRow.IsInstanceOfType);
+	}
+
+	// ---- Living Bonds: skygazing guest runs in circles outside recreation hours ----------------------------------------
+	// JobDriver_FamilySkygaze gains joy through JoyUtility.JoyTickCheckEnd, which ends the job (InterruptForced) when
+	// the pawn's timetable hour does not allow joy. The lord duty then gives the job again at another random cell, so
+	// the pawn walks from cell to cell for the whole gathering (2026-12-14, Bongo: 15 jobs in 300 ticks). Vanilla
+	// gathering jobs set doUntilGatheringEnded, which skips that test; the postfix sets it here too.
+	static class LivingBondsSkygazeOffSchedule
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("LivingBonds.JobGiver_FamilySkygaze:TryGiveJob") is { } give)
+				harmony.Patch(give, postfix: new HarmonyMethod(typeof(LivingBondsSkygazeOffSchedule), nameof(UntilGatheringEnds)));
+		}
+
+		static void UntilGatheringEnds(Job __result)
+		{
+			if (__result != null)
+				__result.doUntilGatheringEnded = true;
+		}
 	}
 
 	// ---- Forgetful Mech Resurrection: save error after a mechanitor dies ----------------------------------------------

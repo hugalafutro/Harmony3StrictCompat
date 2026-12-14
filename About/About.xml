@@ -261,6 +261,7 @@
 - Hospitality: colonists no longer get "Slept on ground" when they leave a medical bed (after surgery, or once healed).
 - Vanilla (Anomaly): the psychic ritual window puts back the invoker, chanters and defenders of the last cast (never the target; busy, downed or deathresting pawns are left out).
 - Facial Animation: no hediff face pieces (bionic eyes, psylink "third eye" and other Prothesis Texture head parts) on races and xenotypes turned off in Facial Animation (faceless heads such as Kosmians).
+- Living Bonds: a pawn invited to "Skygazing together" outside its recreation hours lies down with the others instead of walking from spot to spot.
 - Forgetful Mech Resurrection: no error on every save after a mechanitor has died; the mod's dead mech records are saved again.
 - Vanilla (seen with Vanilla Gravship Expanded subarmor): replacing floors or substructure no longer leaves tiles undone; the old floor comes out before the new terrain is delivered or completed.</description>
 </ModMetaData>

@@ -436,6 +436,7 @@ namespace Harmony3StrictCompat
 			VqeGenetronGraphicsRefill.Init(harmony);
 			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
 			GravshipTakesItsAreas.Init(harmony);
+			PrisonAreaLossProbe.Init(harmony);
 			GravshipLaunchDialogFitsText.Init(harmony);
 			AirtightCheckCardinalOnly.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
@@ -1054,6 +1055,7 @@ namespace Harmony3StrictCompat
 			NullifierKeepsGermlineXenotype.Init(harmony);
 			UirCompareSameWielder.Init(harmony);
 			UirPlantsCavePlantInLight.Init(harmony);
+			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -6544,12 +6546,67 @@ namespace Harmony3StrictCompat
 		{
 			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
 				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
+			if (moveableLabel != null && Harmony3StrictCompatMod.Target("RimWorld.GravshipPlacementUtility:CopyAreasIntoMap") is { } land)
+				harmony.Patch(land, prefix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(RestoreCarried)));
+		}
+
+		// Prisoner Realism's Prison Commons and Prison Work are areas of their own class. CopyAreas only knows Home,
+		// allowed areas, snow clear and pollution clear, so what was painted on the ship's prison stayed on the old map
+		// (and the clear below removed it): the ship arrived with an unpainted prison (2026-12-14). Carry them: the
+		// hull's cells ride in the ship's allowed-area list under a marker label, which the ship saves with the rest
+		// if the game is saved mid-flight, and are painted into the same area class on the map the ship lands on.
+		// Without this mod at landing, vanilla makes an allowed area named after the marker from such an entry.
+		const string CarryMarker = "H3SC-carry:";
+		static readonly string[] carriedAreaTypes = { "PrisonerRealism.Area_PrisonCommons", "PrisonerRealism.Area_PrisonWork" };
+		static readonly FieldInfo moveableLabel = AccessTools.Field(typeof(MoveableArea), "label");
+
+		static void CarryModAreas(Gravship ship, Map map, IntVec3 origin, HashSet<IntVec3> hull)
+		{
+			if (moveableLabel == null)
+				return;
+			foreach (var area in map.areaManager.AllAreas)
+			{
+				string type = area.GetType().FullName;
+				if (!carriedAreaTypes.Contains(type))
+					continue;
+				MoveableArea_Allowed carried = null;
+				foreach (var cell in hull)
+					if (area[cell])
+						(carried ??= new MoveableArea_Allowed(ship, area)).Add(cell - origin);
+				if (carried == null)
+					continue;
+				moveableLabel.SetValue(carried, CarryMarker + type);
+				ship.areas.allowedAreas.Add(carried);
+			}
+		}
+
+		static void RestoreCarried(Gravship __0, Map __1, IntVec3 __2)
+		{
+			var list = __0.areas.allowedAreas;
+			for (int i = list.Count - 1; i >= 0; i--)
+			{
+				if (moveableLabel.GetValue(list[i]) is not string label || !label.StartsWith(CarryMarker))
+					continue;
+				var carried = list[i];
+				list.RemoveAt(i);
+				var type = AccessTools.TypeByName(label.Substring(CarryMarker.Length));
+				if (type == null)
+					continue; // its mod was removed mid-flight
+				var areas = __1.areaManager.AllAreas;
+				var area = areas.FirstOrDefault(a => a.GetType() == type);
+				if (area == null)
+					areas.Add(area = (Area)Activator.CreateInstance(type, __1.areaManager)); // as PrisonAreaTools.GetArea does
+				foreach (var relative in carried.RelativeCells)
+					if ((__2 + relative).InBounds(__1))
+						area[__2 + relative] = true;
+			}
 		}
 
 		static readonly FieldInfo shipThings = AccessTools.Field(typeof(Gravship), "things");
 
-		static void ClearOldMap(Gravship __instance, Map __0, HashSet<IntVec3> __2)
+		static void ClearOldMap(Gravship __instance, Map __0, IntVec3 __1, HashSet<IntVec3> __2)
 		{
+			CarryModAreas(__instance, __0, __1, __2);
 			foreach (var area in __0.areaManager.AllAreas)
 				foreach (var cell in __2)
 					area[cell] = false;
@@ -6605,6 +6662,66 @@ namespace Harmony3StrictCompat
 
 			foreach (var c in halo)
 				home[c] = false;
+		}
+	}
+
+	// ---- Prisoner Realism: probe for the Prison Commons / Prison Work area vanishing (temporary) ---------------------
+	// 2026-12-13: 117 commons cells painted on the home map (ground prison, no ship on them) were gone two hours
+	// later in the same game. Ruled out: saving, loading, the hull clear above, vanilla, Prisoner Realism's own code
+	// and every mod that walks AreaManager.AllAreas. Nothing reproduces it, so log the next loss: a stack trace when
+	// cells of these areas are cleared (once per frame), and a timestamped error when an area that held cells is gone
+	// from its map's list or empty without a logged clear. Remove once the cause is known.
+	static class PrisonAreaLossProbe
+	{
+		static Type commons, work;
+		static int lastClearFrame = -1;
+		static readonly Dictionary<(int map, Type type), int> lastCount = new Dictionary<(int, Type), int>();
+
+		internal static void Init(Harmony harmony)
+		{
+			commons = AccessTools.TypeByName("PrisonerRealism.Area_PrisonCommons");
+			work = AccessTools.TypeByName("PrisonerRealism.Area_PrisonWork");
+			if (commons == null && work == null)
+				return;
+			if (Harmony3StrictCompatMod.Target("Verse.Area:Set") is { } set)
+				harmony.Patch(set, prefix: new HarmonyMethod(typeof(PrisonAreaLossProbe), nameof(CellCleared)));
+			if (Harmony3StrictCompatMod.Target("Verse.AreaManager:AreaManagerUpdate") is { } update)
+				harmony.Patch(update, postfix: new HarmonyMethod(typeof(PrisonAreaLossProbe), nameof(Watch)));
+		}
+
+		static void CellCleared(Area __instance, IntVec3 c, bool val)
+		{
+			if (val || !__instance[c])
+				return;
+			var type = __instance.GetType();
+			if ((type != commons && type != work) || Time.frameCount == lastClearFrame)
+				return;
+			lastClearFrame = Time.frameCount;
+			Log.Warning($"[Harmony3StrictCompat] prison area probe: {type.Name} cell {c} cleared on map {__instance.Map?.uniqueID} ({__instance.TrueCount} cells before, tick {Find.TickManager.TicksGame}); first clear of this frame:\n{Environment.StackTrace}");
+		}
+
+		static void Watch(AreaManager __instance)
+		{
+			if (__instance.map == null)
+				return;
+			Check(__instance, commons);
+			Check(__instance, work);
+		}
+
+		static void Check(AreaManager manager, Type type)
+		{
+			if (type == null)
+				return;
+			Area area = null;
+			var areas = manager.AllAreas;
+			for (int i = 0; i < areas.Count; i++)
+				if (areas[i].GetType() == type) { area = areas[i]; break; }
+			int now = area?.TrueCount ?? 0;
+			var key = (manager.map.uniqueID, type);
+			lastCount.TryGetValue(key, out int before);
+			if (before > 0 && now == 0)
+				Log.Error($"[Harmony3StrictCompat] prison area probe: {type.Name} on map {manager.map.uniqueID} lost all {before} cells since the last frame ({(area == null ? "area object gone from the map's area list" : "area still listed, grid empty")}, tick {Find.TickManager.TicksGame}, frame {Time.frameCount}, last logged clear frame {lastClearFrame}). Look at the log lines just above for what ran.");
+			lastCount[key] = now;
 		}
 	}
 
@@ -8278,6 +8395,32 @@ namespace Harmony3StrictCompat
 			reads[0].operand = AccessTools.Field(typeof(PlantProperties), nameof(PlantProperties.diesToLight));
 			return codes;
 		}
+	}
+
+	// ---- UI Rethemed - Plants + Searchable Menus: empty card in the plant picker ----------------------------------------
+	// Searchable Menus' prefix on the FloatMenu constructor inserts its search row (FloatSubMenus.FloatMenuSearch, from the Float Sub-Menus library) as the first option
+	// of any menu at or over its threshold. UI Rethemed - Plants builds one card per option of the game's "plant to grow"
+	// menu, so the search row becomes a blank card under "Other" ("A choice another mod added to the menu"). Prefix on
+	// the picker's constructor: the search row is taken out of the list. The picker has its own search field, and if
+	// the picker fails and reopens the game's menu from the same list, Searchable Menus adds its row again.
+	static class UirPlantsNoSearchRowCard
+	{
+		static Type searchRow;
+
+		internal static void Init(Harmony harmony)
+		{
+			searchRow = AccessTools.TypeByName("FloatSubMenus.FloatMenuSearch");
+			if (searchRow == null || AccessTools.TypeByName("UIRethemed.Plants.PlantPicker") is not { } picker) return;
+			var ctor = AccessTools.Constructor(picker, [typeof(List<IPlantToGrowSettable>), typeof(List<FloatMenuOption>), typeof(string)]);
+			if (ctor == null)
+			{
+				Log.Error("[Harmony3StrictCompat] UIRethemed.Plants.PlantPicker constructor no longer takes (settables, options, title): its mod updated, remove or redo this fix");
+				return;
+			}
+			harmony.Patch(ctor, prefix: new HarmonyMethod(typeof(UirPlantsNoSearchRowCard), nameof(DropSearchRow)));
+		}
+
+		static void DropSearchRow(List<FloatMenuOption> options) => options?.RemoveAll(searchRow.IsInstanceOfType);
 	}
 
 	// ---- Reinforced Mechanoid 2: droids get an "Equip" option on anything ---------------------------------------------

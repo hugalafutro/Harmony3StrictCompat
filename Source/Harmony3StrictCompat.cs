@@ -1057,6 +1057,7 @@ namespace Harmony3StrictCompat
 			UirPlantsCavePlantInLight.Init(harmony);
 			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
+			ForgetfulMechDeadMechanitor.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
 			SmytToolsAtPawnHeight.Init(harmony);
@@ -5532,6 +5533,7 @@ namespace Harmony3StrictCompat
 			["WorldMapLife.WMLLife:DrawFlight"] = 0x0FC39A602348FE74, // World Map in Motion, 2026-12-13 (trail at ship height)
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x6F0E416D5D82C217,                                 // game 1.7, 2026-12-13
+			["ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech"] = 0x1BC47D955C5954FC, // Forgetful Mech Resurrection 1.7, DLL of 2026-10-20 (dead mechanitor)
 			["RimWorld.GravshipUtility:GenerateGravship"] = 0x1EC5FF9850703DCD,                           // game 1.7, 2026-12-13 (crew check at takeoff)
 		};
 
@@ -8421,6 +8423,29 @@ namespace Harmony3StrictCompat
 		}
 
 		static void DropSearchRow(List<FloatMenuOption> options) => options?.RemoveAll(searchRow.IsInstanceOfType);
+	}
+
+	// ---- Forgetful Mech Resurrection: save error after a mechanitor dies ----------------------------------------------
+	// The mod keeps two tables: mechRefs (dead mech -> its mechanitor) and mechanitorMechs (mechanitor -> their dead
+	// mechs). On save it drops dead mechanitors from the second only. When one of their mech corpses is gone later,
+	// RemoveMech looks the mechanitor up with the plain indexer and throws KeyNotFoundException, so every save from
+	// then on loses the mod's data (2026-12-14, enemy mechanitor "Lakin"). Prefix: with no entry left for the
+	// mechanitor only the mech's own reference is removed.
+	static class ForgetfulMechDeadMechanitor
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech") is { } remove)
+				harmony.Patch(remove, prefix: new HarmonyMethod(typeof(ForgetfulMechDeadMechanitor), nameof(DropOrphan)));
+		}
+
+		static bool DropOrphan(Pawn __0, Dictionary<Pawn, Pawn> ___mechRefs, IDictionary ___mechanitorMechs)
+		{
+			if (!___mechRefs.TryGetValue(__0, out var mechanitor) || ___mechanitorMechs.Contains(mechanitor))
+				return true;
+			___mechRefs.Remove(__0);
+			return false;
+		}
 	}
 
 	// ---- Reinforced Mechanoid 2: droids get an "Equip" option on anything ---------------------------------------------

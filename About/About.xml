@@ -252,6 +252,7 @@
 - World Map in Motion: no gravship trail in a world view that hides the ship, such as the planet view during a flight to an asteroid.
 - Vanilla Outposts Expanded - Additional Outposts: a ranch shows and delivers the average egg amount; the number no longer flickers.
 - Vanilla Factions Expanded - Medieval 2: unique weapons keep their own skin at the training dummy instead of flickering between all skins.
+- Reinforced Mechanoid 2 (Continued): a level 0 gestalt engine shows 0 bandwidth and cannot connect mechs it could never control; mechs already connected get control when the engine reaches level 1.
 - Comfort Bunny with Flourish - Everyday Animations: a child holding their comfort toy shows only the toy's hands, not a second pair from Flourish.
 - Vanilla Psycasts Expanded + Too Many Mods: hostile duplicates from the duplicator obelisk no longer post "Psylink level gained" letters.
 - Genderbending Corrupted Obelisk: hostile duplicates get no "duplicate" family relation (no "my duplicate died" after killing one).

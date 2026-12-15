@@ -1048,6 +1048,7 @@ namespace Harmony3StrictCompat
 			UirPlantsCavePlantInLight.Init(harmony);
 			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
+			GestaltEngineControlGroups.Init(harmony);
 			LivingBondsSkygazeOffSchedule.Init(harmony);
 			LivingBondsNoPrisonChairs.Init(harmony);
 			WorkGiver_DoBillSplitButchery.Init(harmony);
@@ -5444,6 +5445,10 @@ namespace Harmony3StrictCompat
 			["VanillaTemperatureExpanded.Comps.CompCeilingFan:CompTick"] = 0xB2EEBFA2E3D8C2AE,               // Vanilla Temperature Expanded 1.7, DLL on disk 2026-12-11 (fan angle wraps at 360)
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
 			["ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor"] = 0x9E063AA1ED5DAA63,      // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (equip option on weapons only)
+			["GestaltEngine.CompGestaltEngine:PostSpawnSetup"] = 0x6B4F72709CD034BE,                                  // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (gestalt engine control groups)
+			["GestaltEngine.CompGestaltEngine:SetLevel"] = 0x13977F0545D14684,
+			["GestaltEngine.Pawn_MechanitorTracker_TotalBandwidth:Postfix"] = 0x0EC9EB0D9944A015,
+			["GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix"] = 0xFCF962DDDF01E3FC,
 			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
 			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xC7B37E8A08A1E516,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
@@ -8617,6 +8622,49 @@ namespace Harmony3StrictCompat
 			if (clickedThing.TryGetComp<CompEquippable>() != null) return true;
 			__result = null;
 			return false;
+		}
+	}
+
+	// ---- Gestalt Engine (Reinforced Mechanoid 2): mechs linked to the engine stay uncontrolled ----------------------
+	// A level 0 engine has no control group, but the mod adds the +6 of its hidden pawn's mechlink to the bandwidth, so
+	// the engine shows 6 and offers "Connect mechanoid". The linked mech uses bandwidth without ever being controlled
+	// ("Insufficient bandwidth") and can go feral. Level 1 adds a group but leaves linked mechs out of it, and the
+	// engine does not reconnect a mech it already oversees. Bandwidth is 0 while the engine has no control group, and
+	// linked mechs without a group are assigned after every level change and spawn (load included).
+	static class GestaltEngineControlGroups
+	{
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Pawn, object> enginePawns = new();
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("GestaltEngine.CompGestaltEngine:PostSpawnSetup") is not { } spawn
+				|| Harmony3StrictCompatMod.Target("GestaltEngine.CompGestaltEngine:SetLevel") is not { } setLevel) return;
+			// Fingerprints only: the two values this fix brings back in line.
+			Harmony3StrictCompatMod.Target("GestaltEngine.Pawn_MechanitorTracker_TotalBandwidth:Postfix");
+			Harmony3StrictCompatMod.Target("GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix");
+			var assign = new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(AssignLinkedMechs));
+			harmony.Patch(spawn, postfix: assign);
+			harmony.Patch(setLevel, postfix: assign);
+			// Last: the mod's own postfix on this getter replaces the result.
+			harmony.Patch(AccessTools.PropertyGetter(typeof(Pawn_MechanitorTracker), nameof(Pawn_MechanitorTracker.TotalBandwidth)),
+				postfix: new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(NoBandwidthWithoutGroup)) { priority = Priority.Last });
+		}
+
+		static void NoBandwidthWithoutGroup(Pawn_MechanitorTracker __instance, ref int __result)
+		{
+			if (__result > 0 && enginePawns.TryGetValue(__instance.Pawn, out _) && __instance.TotalAvailableControlGroups == 0)
+				__result = 0;
+		}
+
+		static void AssignLinkedMechs(Pawn ___dummyPawn)
+		{
+			enginePawns.GetValue(___dummyPawn, static _ => new object());
+			var tracker = ___dummyPawn.mechanitor;
+			if (tracker.controlGroups.Count == 0) return;
+			// Copy: OverseenPawns is one reused list, and assigning a mech refills it.
+			foreach (var mech in tracker.OverseenPawns.ToList())
+				if (!tracker.controlGroups.Any(g => g.AssignedMechs.Any(a => a.pawn == mech)))
+					tracker.AssignPawnControlGroup(mech);
 		}
 	}
 

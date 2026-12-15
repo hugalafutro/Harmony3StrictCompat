@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Vanilla Gravship Expanded - Chapter 1 (workshop 3609835606) + [FSF] Complex Jobs (workshop 2069684319).
+       The compact stove carries the butcher table's recipes, but its only work giver, VGE_DoBillsCook, is Cooking
+       work. With Complex Jobs butchering is its own work type (FSFButcher), so a pawn set to butcher and not to cook
+       ignores butcher bills on the stove.
+       Adds a second giver for the stove in FSFButcher (priority 90, as Complex Jobs' DoBillsButcherFlesh) and moves
+       both onto the compat DLL's WorkGiver_DoBillSplitButchery: the butcher giver starts only butchery recipes, the
+       cooking giver only the others. See that class in Source/Harmony3StrictCompat.cs.
+       PatchOperationFindMod matches any mod in its list, so the two mods are nested to require both. -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>[FSF] Complex Jobs</li>
+    </mods>
+    <match Class="PatchOperationFindMod">
+      <mods>
+        <li>Vanilla Gravship Expanded - Chapter 1</li>
+      </mods>
+      <match Class="PatchOperationSequence">
+        <operations>
+          <li Class="PatchOperationTest">
+            <xpath>Defs/WorkTypeDef[defName="FSFButcher"]</xpath>
+          </li>
+          <li Class="PatchOperationReplace">
+            <xpath>Defs/WorkGiverDef[defName="VGE_DoBillsCook"]/giverClass</xpath>
+            <value><giverClass>Harmony3StrictCompat.WorkGiver_DoBillSplitButchery</giverClass></value>
+          </li>
+          <li Class="PatchOperationAdd">
+            <xpath>Defs</xpath>
+            <value>
+              <WorkGiverDef>
+                <defName>H3SC_VGE_DoBillsButcherCompactStove</defName>
+                <label>butcher at compact stove</label>
+                <giverClass>Harmony3StrictCompat.WorkGiver_DoBillSplitButchery</giverClass>
+                <workType>FSFButcher</workType>
+                <priorityInType>90</priorityInType>
+                <fixedBillGiverDefs>
+                  <li>VGE_CompactStove</li>
+                </fixedBillGiverDefs>
+                <verb>butcher</verb>
+                <gerund>butchering at</gerund>
+                <requiredCapacities>
+                  <li>Manipulation</li>
+                </requiredCapacities>
+                <prioritizeSustains>true</prioritizeSustains>
+              </WorkGiverDef>
+            </value>
+          </li>
+        </operations>
+      </match>
+    </match>
+  </Operation>
+</Patch>

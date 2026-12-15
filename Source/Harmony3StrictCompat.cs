@@ -1058,6 +1058,7 @@ namespace Harmony3StrictCompat
 			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
 			LivingBondsSkygazeOffSchedule.Init(harmony);
+			WorkGiver_DoBillSplitButchery.Init(harmony);
 			ForgetfulMechDeadMechanitor.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -5394,6 +5395,7 @@ namespace Harmony3StrictCompat
 			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xACF6A53DD19EF74E,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
 			["RimWorld.WorkGiver_Scanner:PotentialWorkThingsGlobal"] = 0x085B7607B50E566B,           // game 1.7.5014, 2026-11-22 (bill work givers search their own benches)
 			["RimWorld.WorkGiver_DoBill:JobOnThing"] = 0x979F82089F2AB53C,
+			["RimWorld.Bill:PawnAllowedToStartAnew"] = 0xC4DD8D9000ED83ED,                           // game 1.7, 2026-12-15 (compact stove butchering is Butcher work)
 			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x00BC28F71638EF9B,
 			["Verse.GenClosest:ClosestThingReachable"] = 0x3ACE17F730EA1D3F,
 			["RimWorld.WorkGiver_Merge:PotentialWorkThingsGlobal"] = 0xFBE86D2F96A0434F,             // game 1.7.5014, 2026-11-22 (merge search: only stacks with a possible partner)
@@ -8444,6 +8446,41 @@ namespace Harmony3StrictCompat
 		{
 			if (__result != null)
 				__result.doUntilGatheringEnded = true;
+		}
+	}
+
+	// ---- VGE compact stove + [FSF] Complex Jobs: butchering there is Cooking work ------------------------------------
+	// The compact stove inherits the butcher table's recipes (VEF RecipeInheritanceExtension), but its only work giver
+	// is VGE_DoBillsCook (Cooking). Complex Jobs moves butchering into its own FSFButcher work type, so a pawn with
+	// Butcher on and Cooking off never touches a butcher bill on the stove (2026-12-15, 38 devourer corpses).
+	// 1.7/Patches/VGE_CompactStoveButcherWork.xml adds a second giver for the stove in FSFButcher and gives both this
+	// class. It names itself while it searches the bench; the postfix on Bill.PawnAllowedToStartAnew then lets the
+	// butcher giver start only butchery recipes (specialProducts Butchery) and the cooking giver only the rest.
+	// Every other work giver leaves the field null and is not affected.
+	public class WorkGiver_DoBillSplitButchery : WorkGiver_DoBill
+	{
+		[ThreadStatic] static WorkGiverDef searching;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("RimWorld.Bill:PawnAllowedToStartAnew") is { } allowed)
+				harmony.Patch(allowed, postfix: new HarmonyMethod(typeof(WorkGiver_DoBillSplitButchery), nameof(OwnSideOnly)));
+		}
+
+		public override Job JobOnThing(Pawn pawn, Thing thing, bool forced = false)
+		{
+			var outer = searching;
+			searching = def;
+			try { return base.JobOnThing(pawn, thing, forced); }
+			finally { searching = outer; }
+		}
+
+		static void OwnSideOnly(Bill __instance, ref bool __result)
+		{
+			if (!__result || searching == null) return;
+			bool butchery = __instance.recipe?.specialProducts?.Contains(SpecialProductType.Butchery) == true;
+			if (butchery != (searching.workType?.defName == "FSFButcher"))
+				__result = false;
 		}
 	}
 

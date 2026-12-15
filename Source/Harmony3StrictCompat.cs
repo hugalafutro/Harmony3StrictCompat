@@ -5085,7 +5085,7 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:Prefix"] = 0xAD4B699E06C29F70,              // VGE 1.7, DLL of 2026-12-04 (keeps the map when a colonist stays)
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:CanEverKeepThisMap"] = 0x39CC9942684F2E49,
 			["VanillaGravshipExpanded.WorldComponent_GravshipController_TakeoffEnded_Patch:ShouldAlwaysKeepThisMap"] = 0xEA75BDCC26C6EAFF,
-			["GravshipFleet.FleetLaunchHold:Hold"] = 0x9D06C470CD36959F,                                     // Gravship Fleet 1.7, DLL of 2026-10-25 21:37 (lets LeaveShip visitors walk off)
+			["GravshipFleet.FleetLaunchHold:Hold"] = 0x69077941E15698DD,                                     // Gravship Fleet 1.7, DLL of 2026-12-15 (lets LeaveShip visitors walk off)
 			["RimWorld.RitualBehaviorWorker_GravshipLaunch:TryExecuteOn"] = 0x0C28A21A6827CD5C,                // game 1.7.5021 (non-crew pawns leave the ship at launch)
 			["RimWorld.StageEndTrigger_RoleArrivedAndSpectatorsOnSubstructure:ArrivedCheck"] = 0xE4DE6EDAF33914EA,
 			["BetterGravshipLaunch.LeaveShip:SendOff"] = 0x616F2E879F55FDAB,                                // Better Gravship Launch 2026-12-10 (non-crew send-off stands down)
@@ -5185,9 +5185,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0xAED5208528704F06,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0xDD4357941ECB22E3,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0x7C54F65200F0F910,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0x9E0E186CE7AB86A0,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x97B6FF15927CE0E8,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0xAE7750CB8D6726C8,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5238,23 +5238,23 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x7BBBB7B1B4C87058,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x9933191D0694A0C3,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
 			["UIRethemed.Core.CoreWidgets:Icon"] = 0x6FCFDF77D4A9D65A,
 			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x2D96ECAA7764DF1F,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0xCC5AF372748F362A,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0xF8F2BCD6C368FC3B,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x48A87BCFE9393645,
-			["UIRethemed.Core.HoverCard:AddText"] = 0x198DE460C741C36E,
-			["UIRethemed.Core.Theme:StatLine"] = 0x0420F101ED5F8EBE,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xBE19AE8FC00BCB49,
-			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x48DCD0CADFA81F10,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
-			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xAC448C4CB5D8FE8A,
-			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0xB8B321A6B6CD564C,                 // gear hover card subtitle, 2026-11-16
-			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x44D8EFC7B2D3ED48,
-			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0x3475839AF961A37D,
-			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0x548E7343D9CEA8E5,             // compare side colours, 2026-11-20
-			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0xE609A14CAA46EB0F,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0x211AE4D0647FAE75,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x8E56775E1ED01363,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x8172F9DD881C7418,
+			["UIRethemed.Core.HoverCard:AddText"] = 0xD523C0F171E6A94B,
+			["UIRethemed.Core.Theme:StatLine"] = 0xAD136B63F2CBE1C7,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0xE72B9D8F23C00EA8,
+			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x1BFEA6EB7C1759CD,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xDA546E7DEC14BFC0,
+			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x7D1AA03405603E8D,                 // gear hover card subtitle, 2026-11-16
+			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x6DC934DEDE45DB92,
+			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0x60DEE6F59EAF353C,
+			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0x482D7164D34A97FE,             // compare side colours, 2026-11-20
+			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0x7467CFD7292CB3E9,
 			["SmartMedicine.Dialog_StockUp:<DoWindowContents>b__10_0"] = 0x287F2659618CDD5B,        // Smart Medicine - Continued 1.7, 2026-11-08 (DLL of 2026-11-02)
 			["Verse.AI.HaulAIUtility:PawnCanAutomaticallyHaul"] = 0x3571B35AE202D2A4,                            // game 1.7.5011, 2026-11-16
 			["RimWorld.JobGiver_DropUnusedInventory:Drop"] = 0xB5B8F612693B34DE,                                  // game 1.7.5000, 2026-11-09
@@ -5287,7 +5287,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
-			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x2D9198DCF7C5B85A,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0xA66FE1E21F370C92,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,                           // Colony Manager Redux 0.25.0, DLL of 2026-12-11 13:54
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
@@ -5311,11 +5311,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xC387093A90BF6276,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0x528ECB696ED32DC5,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x6ECF29967B065DAD,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x69E3D5CE3560217D,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x431ECA02B122CD5B,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0xACDFE60062D64E45,
-			["UIRethemed.Core.HoverCard:Region"] = 0xA61C0D6137844559,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0x9C12FA9B601FD903,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0xBFDAE057A03C134C,
+			["UIRethemed.Core.HoverCard:Region"] = 0xD71C90C85861B44D,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xE91BFB7908E92BC8,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x7B566A224675C69D,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0xA31E5B2DD1029F38,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x2740117698D12DDF,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xC7065D0A7B1CD8EF,
@@ -5461,7 +5461,7 @@ namespace Harmony3StrictCompat
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
 			["ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor"] = 0x9E063AA1ED5DAA63,      // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (equip option on weapons only)
 			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
-			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xF71E1889C3C35932,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
+			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0x904B65AE611264E4,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
@@ -6960,7 +6960,7 @@ namespace Harmony3StrictCompat
 	}
 
 	// ---- Gravship Fleet: launch hold stops visitors the launch told to leave ---------------------------------------
-	// While a launch ritual runs, FleetLaunchHold (every 15 ticks) stops any pawn on the hull walking to a cell off
+	// While a launch ritual runs, FleetLaunchHold (every tick since the 2026-12-15 DLL, every 15 ticks before) stops any pawn on the hull walking to a cell off
 	// the ship and puts it on Wait_MaintainPosture; only ritual participants and drafted pawns are exempt. The ritual
 	// itself sends non-hostile visitors off the ship (Building_GravEngine.pawnsToLeave, job LeaveShip), so those still
 	// aboard were stopped a few ticks in; the LeaveShip goto then ended aboard, CheckFailedToBoardOrLeave said "X cannot

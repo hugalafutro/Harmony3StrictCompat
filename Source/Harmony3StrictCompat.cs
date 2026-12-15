@@ -1059,6 +1059,7 @@ namespace Harmony3StrictCompat
 			Rm2EquipOnlyEquipment.Init(harmony);
 			LivingBondsSkygazeOffSchedule.Init(harmony);
 			WorkGiver_DoBillSplitButchery.Init(harmony);
+			ComfortBunnyPhotoAspect.Init(harmony);
 			ForgetfulMechDeadMechanitor.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -5249,13 +5250,13 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Core.HoverCard:AddText"] = 0xD523C0F171E6A94B,
 			["UIRethemed.Core.Theme:StatLine"] = 0xAD136B63F2CBE1C7,
 			["UIRethemed.Core.Theme:HoverGlow"] = 0xE72B9D8F23C00EA8,
-			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0x1BFEA6EB7C1759CD,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
-			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0xDA546E7DEC14BFC0,
-			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x7D1AA03405603E8D,                 // gear hover card subtitle, 2026-11-16
-			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x6DC934DEDE45DB92,
-			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0x60DEE6F59EAF353C,
-			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0x482D7164D34A97FE,             // compare side colours, 2026-11-20
-			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0x7467CFD7292CB3E9,
+			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0xDA5E588959DC72AE,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x4CAA6D066E5F5A63,
+			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x2F5B8B0CFEC6AF7C,                 // gear hover card subtitle, 2026-11-16
+			["UIRethemed.InspectorTabs.GearTab:VanillaSlotFor"] = 0x0D76959E52BFCF5E,
+			["UIRethemed.InspectorTabs.GearTab:DrawStatsPanel"] = 0x31D4F335ADEB05C5,
+			["UIRethemed.InspectorTabs.GearCompareWindow:Contents"] = 0xCD9B57BD83B78EF8,             // compare side colours, 2026-11-20
+			["UIRethemed.InspectorTabs.GearCompareWindow:Row"] = 0xB501AB2CC0E9D121,
 			["SmartMedicine.Dialog_StockUp:<DoWindowContents>b__10_0"] = 0x287F2659618CDD5B,        // Smart Medicine - Continued 1.7, 2026-11-08 (DLL of 2026-11-02)
 			["Verse.AI.HaulAIUtility:PawnCanAutomaticallyHaul"] = 0x3571B35AE202D2A4,                            // game 1.7.5011, 2026-11-16
 			["RimWorld.JobGiver_DropUnusedInventory:Drop"] = 0xB5B8F612693B34DE,                                  // game 1.7.5000, 2026-11-09
@@ -5288,7 +5289,7 @@ namespace Harmony3StrictCompat
 			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
 			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
-			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0xA66FE1E21F370C92,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
+			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
 			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,                           // Colony Manager Redux 0.25.0, DLL of 2026-12-11 13:54
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
@@ -5395,6 +5396,10 @@ namespace Harmony3StrictCompat
 			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xACF6A53DD19EF74E,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
 			["RimWorld.WorkGiver_Scanner:PotentialWorkThingsGlobal"] = 0x085B7607B50E566B,           // game 1.7.5014, 2026-11-22 (bill work givers search their own benches)
 			["RimWorld.WorkGiver_DoBill:JobOnThing"] = 0x979F82089F2AB53C,
+			["RimWorld.GravshipPlacementUtility:CopyAreasIntoMap"] = 0x741628964B888B3E,              // game 1.7, 2026-12-15
+			["Verse.Area:Set"] = 0x638B6BC4CE156F71,                                                 // game 1.7, 2026-12-15
+			["Verse.AreaManager:AreaManagerUpdate"] = 0x25979A21F54EBBE5,                            // game 1.7, 2026-12-15
+			["ComfortBunny.ReceivePhoto:Render"] = 0x82A0527790AF6EDC,                               // Comfort Bunny 1.7, DLL of 2026-12-09 (camera aspect left pinned)
 			["RimWorld.Bill:PawnAllowedToStartAnew"] = 0xC4DD8D9000ED83ED,                           // game 1.7, 2026-12-15 (compact stove butchering is Butcher work)
 			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x00BC28F71638EF9B,
 			["Verse.GenClosest:ClosestThingReachable"] = 0x3ACE17F730EA1D3F,
@@ -5463,7 +5468,7 @@ namespace Harmony3StrictCompat
 			["AlphaGenes.CompTargetEffect_XenotypeNullifier:DoEffectOn"] = 0xA000F9513A932821,                      // Alpha Genes 1.7, DLL on disk 2026-12-12 (nullifier keeps the germline xenotype)
 			["ReinforcedMechanoids.FloatMenuOptionProvider_MachineEquip:GetSingleOptionFor"] = 0x9E063AA1ED5DAA63,      // Reinforced Mechanoid 2 (Continued) 1.7, DLL on disk 2026-12-12 (equip option on weapons only)
 			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
-			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0x904B65AE611264E4,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
+			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xC7B37E8A08A1E516,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
 			["SatelliteMinimap.MinimapWindow:OpenLayersMenu"] = 0xE47E83E43EE95A27,
@@ -8481,6 +8486,27 @@ namespace Harmony3StrictCompat
 			bool butchery = __instance.recipe?.specialProducts?.Contains(SpecialProductType.Butchery) == true;
 			if (butchery != (searching.workType?.defName == "FSFButcher"))
 				__result = false;
+		}
+	}
+
+	// ---- Comfort Bunny: map camera aspect stays pinned after a "receive toy" photo -------------------------------------
+	// ReceivePhoto.Render borrows Find.Camera, sets aspect 4:3 and afterwards writes the old value back. Any write to
+	// Camera.aspect makes Unity stop following the render target's shape, so from the first photo on the map camera
+	// keeps the screen's 16:9 for every later off-screen render: UI Rethemed - Saves renders it into a 512x512 square
+	// and its save pictures come out squeezed sideways (2026-12-15: photo 07:11, every preview from 07:16 on).
+	// Finalizer: hand the aspect back to Unity once the photo is done, also when Render throws.
+	static class ComfortBunnyPhotoAspect
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("ComfortBunny.ReceivePhoto:Render") is { } render)
+				harmony.Patch(render, finalizer: new HarmonyMethod(typeof(ComfortBunnyPhotoAspect), nameof(FollowTargetAgain)));
+		}
+
+		static void FollowTargetAgain()
+		{
+			var camera = Find.Camera;
+			if (camera != null) camera.ResetAspect();
 		}
 	}
 

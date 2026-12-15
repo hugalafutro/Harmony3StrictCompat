@@ -5402,6 +5402,8 @@ namespace Harmony3StrictCompat
 			["Verse.AreaManager:AreaManagerUpdate"] = 0x25979A21F54EBBE5,                            // game 1.7, 2026-12-15
 			["HaulersDream.StorageCommitments:MeasureGroupUncached"] = 0x6A776AD2EB083DFF,                   // Hauler's Dream 1.6 build, DLL of 2026-08-10 (room scan counts en-route claims)
 			["HaulersDream.StorageCommitments:EnoughFor"] = 0x506577B291B666C8,                              // same; fingerprint only: the 24-stack floor the fix adds to
+			["LivingBonds.LivingBondsUtility:TryFindPairOfChairs"] = 0xFC7524C50EDDA9E6,                     // Living Bonds prison chairs
+			["Verse.AI.ReservationUtility:CanReserveSittableOrSpot"] = 0x87CD408E7A22E297,                   // same; the (Pawn, IntVec3, Thing, bool) overload
 			["ComfortBunny.ReceivePhoto:Render"] = 0x82A0527790AF6EDC,                               // Comfort Bunny 1.7, DLL of 2026-12-09 (camera aspect left pinned)
 			["RimWorld.Bill:PawnAllowedToStartAnew"] = 0xC4DD8D9000ED83ED,                           // game 1.7, 2026-12-15 (compact stove butchering is Butcher work)
 			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x00BC28F71638EF9B,

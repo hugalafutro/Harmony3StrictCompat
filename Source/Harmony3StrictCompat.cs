@@ -1058,6 +1058,7 @@ namespace Harmony3StrictCompat
 			UirPlantsNoSearchRowCard.Init(harmony);
 			Rm2EquipOnlyEquipment.Init(harmony);
 			LivingBondsSkygazeOffSchedule.Init(harmony);
+			LivingBondsNoPrisonChairs.Init(harmony);
 			WorkGiver_DoBillSplitButchery.Init(harmony);
 			ComfortBunnyPhotoAspect.Init(harmony);
 			HdRoomScanCountsClaims.Init(harmony);
@@ -8454,6 +8455,37 @@ namespace Harmony3StrictCompat
 		{
 			if (__result != null)
 				__result.doUntilGatheringEnded = true;
+		}
+	}
+
+	// ---- Living Bonds: colonists pick chairs inside the prison for shared activities ----------------------------------
+	// LivingBondsUtility.TryFindPairOfChairs (read book together, shared drink, casual interactions) takes the nearest
+	// two adjacent seats and tests forbidden, reservation, reach and allowed area only: no room test, where vanilla
+	// chair searches use IsSociallyProper (2026-12-15, Sarmiento and Xilichite reading in the prison). Both seats go
+	// through ReservationUtility.CanReserveSittableOrSpot, so while that search runs, a seat in a prison cell cannot
+	// be reserved by a non-prisoner and the search moves on to the next pair.
+	static class LivingBondsNoPrisonChairs
+	{
+		[ThreadStatic] static bool searching;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("LivingBonds.LivingBondsUtility:TryFindPairOfChairs") is not { } find
+				|| Harmony3StrictCompatMod.Target("Verse.AI.ReservationUtility:CanReserveSittableOrSpot", args: [typeof(Pawn), typeof(IntVec3), typeof(Thing), typeof(bool)]) is not { } canReserve)
+				return;
+			harmony.Patch(find, prefix: new HarmonyMethod(typeof(LivingBondsNoPrisonChairs), nameof(Begin)),
+				finalizer: new HarmonyMethod(typeof(LivingBondsNoPrisonChairs), nameof(End)));
+			harmony.Patch(canReserve, postfix: new HarmonyMethod(typeof(LivingBondsNoPrisonChairs), nameof(NotInPrison)));
+		}
+
+		static void Begin() => searching = true;
+
+		static void End() => searching = false;
+
+		static void NotInPrison(Pawn pawn, IntVec3 exactSittingPos, ref bool __result)
+		{
+			if (__result && searching && !pawn.IsPrisoner && exactSittingPos.GetRoom(pawn.Map)?.IsPrisonCell == true)
+				__result = false;
 		}
 	}
 

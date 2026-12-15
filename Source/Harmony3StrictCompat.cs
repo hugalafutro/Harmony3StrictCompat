@@ -990,15 +990,6 @@ namespace Harmony3StrictCompat
 				else if (Target("TD_Enhancement_Pack.JumpToSelection:Postfix") is { } tdJump)
 					harmony.Patch(tdJump, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccTipInLastSlot)));
 			}
-			if (Target("UIRethemed.ColonistCard.StatusBar:Take") is { } uirccTake)
-			{
-				uirccEffects = AccessTools.Field(uirccTake.DeclaringType, "effects")?.GetValue(null) as IList;
-				var effectType = AccessTools.Inner(uirccTake.DeclaringType, "Effect");
-				uirccEffectDef = effectType == null ? null : AccessTools.Field(effectType, "def");
-				uirccEffectLabel = effectType == null ? null : AccessTools.Field(effectType, "label");
-				if (uirccEffects != null && uirccEffectDef != null && uirccEffectLabel != null)
-					harmony.Patch(uirccTake, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccNameInspiration)));
-			}
 			// Rows is fingerprinted only: the height worked out below mirrors its 174 px column / 28 px row grid.
 			if (Target("UIRethemed.ColonistCard.Card:LaidOutHeight") is { } uirccLaidOut && Target("UIRethemed.ColonistCard.Card:Several") is { } uirccSeveral
 				&& Target("UIRethemed.ColonistCard.SelectionCard:Rows") != null)
@@ -1161,10 +1152,7 @@ namespace Harmony3StrictCompat
 			if (__state) vgeCountVacRoofed.SetValue(null, false);
 		}
 
-		// ---- UI Rethemed - Colonist Card: name the inspiration (visual tweak) ----
-		// The status pill shows the status def's label, so every inspiration reads just "Inspired". Its Effect struct has
-		// a label override (UIR fills it for bleeding); fill it with the pawn's inspiration ("Inspired creativity",
-		// "Frenzy: shoot") right after Take adds the effect. The hover card still lists the full line with time left.
+		// ---- UI Rethemed - Colonist Card: short card for several selected things (personal tweak) ----
 		static FieldInfo uirccDynamicHeight;
 		static float uirccRowsTop;
 		static int uirccRowsColumns;
@@ -1187,21 +1175,6 @@ namespace Harmony3StrictCompat
 			// 12 = the margins under the rows; 1 spare so rounding at a card scale other than 1 never costs the last row.
 			// More rows than the full height holds: unchanged, UIR scrolls.
 			__result = Mathf.Min(__result, uirccRowsTop + rows * 28f - 4f + 12f + 1f);
-		}
-
-		static IList uirccEffects;
-		static FieldInfo uirccEffectDef, uirccEffectLabel;
-
-		static void UirccNameInspiration(Pawn pawn, bool __result)
-		{
-			if (!__result || pawn?.Inspiration?.def == null) return;
-			for (int i = uirccEffects.Count - 1; i >= 0; i--)
-			{
-				object effect = uirccEffects[i];
-				if ((uirccEffectDef.GetValue(effect) as Def)?.defName != "UIRethemedColonistCard_Inspired" || uirccEffectLabel.GetValue(effect) != null) continue;
-				uirccEffectLabel.SetValue(effect, pawn.Inspiration.def.LabelCap.Resolve());
-				uirccEffects[i] = effect;
-			}
 		}
 
 		// ---- Log archive (personal tooling) ----
@@ -5163,7 +5136,7 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
-			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x582F1E9189E3DC0F,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x19FDB15C64B37683,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-15
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
 			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
@@ -5333,8 +5306,8 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.Placement:TopStart"] = 0x1283484B910AD543,
 			["UIRethemed.Notifications.FoodReadout:Read"] = 0x88BE6BB779CEDD47,                          // UIR Notifications 1.7, 2026-11-17
 			["UIRethemed.Notifications.FoodReadout:Draw"] = 0xB37E72516A5FF8D3,
-			["UIRethemed.ColonistCard.InfoList:Defer"] = 0x9B568349FBAF24BC,                            // UIR Colonist Card 1.7, DLL of 2026-11-30
-			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x89E4A2A0D0C37937,                          // UIR Colonist Card 1.7, DLL of 2026-11-30
+			["UIRethemed.ColonistCard.InfoList:Defer"] = 0xA6C973D7AD3AEB55,                            // UIR Colonist Card 1.7, DLL of 2026-12-15
+			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0xE1BA4E23C5784315,                          // UIR Colonist Card 1.7, DLL of 2026-12-15
 			["AutoCastSpecialistCommands.AutoCastToilInjector:Inject"] = 0x68EDEC90F35FF797,             // Auto-Cast Specialist Commands 1.7, 2026-10-12
 			["AutoCastSpecialistCommands.Patch_JobDriver_Mine_MakeNewToils:Postfix"] = 0x9FAC641C9EE82C39,
 			["AutoCastSpecialistCommands.Patch_Pawn_GetGizmos:GizmoOnGUIPrefix"] = 0xDA6444EC5E5D0564,
@@ -5353,10 +5326,9 @@ namespace Harmony3StrictCompat
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0xA3EE8CB5304D5C02,                                // UI Rethemed - Info Card 1.7, DLL on disk 2026-12-12 13:51
 			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x74C82F9678B65B24,
-			["UIRethemed.ColonistCard.StatusBar:Take"] = 0x20F90038D24C3E8B,                            // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30
-			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x2CACE817E3D39587,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-11-30 (short card for several selected things)
-			["UIRethemed.ColonistCard.Card:Several"] = 0x488622CD3118B374,
-			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xBB72D73E45026B1E,
+			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x9D095923820A1081,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-15 (short card for several selected things)
+			["UIRethemed.ColonistCard.Card:Several"] = 0x9C8BE4E73BBE888F,
+			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xB142FC818CE1CDC9,
 			["UIRethemed.Architect.DetailsPanel:Header"] = 0xEB22DB607D0A5181,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-11 (names on two lines)
 			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x96B6CEDE3EA97814,
 			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EE6F0944B02FFF8,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
@@ -14302,6 +14274,9 @@ namespace Harmony3StrictCompat
 	// the planet (tile size * 7 * 2.2), but the ship itself stays vanilla's icon at Gravship.DrawPos, on the surface.
 	// Seen at an angle the two drift apart as the camera moves (2026-12-13). Height factor 0 puts the trail at the
 	// ship. The method's other 2.2 is the launch ring's Pow exponent; only the height factor is followed by a mul.
+	// The spark and glow also sit about 3 tile widths behind that point (0.42 of the ship size), and the landing glow as
+	// far ahead (0.4), at the tail and nose of the mod's own ship art. Vanilla's icon keeps its screen size, so zoomed in
+	// they show beside it (2026-12-15). Offset 0 puts them under the icon's centre.
 	// Vanilla flies a ship that changes planet layer entirely on the destination layer (GravshipUtility moves its
 	// tile there) and hides the icon while another layer is viewed. The mod drew the trail in both views, so a flight
 	// to an asteroid showed a trail without a ship in the planet view. No trail where vanilla hides the ship.
@@ -14330,6 +14305,16 @@ namespace Harmony3StrictCompat
 				return codes;
 			}
 			heights[0].operand = 0f;
+			// heading * (size * 0.42) and heading * (size * 0.4)
+			var scale = AccessTools.Method(typeof(Vector3), "op_Multiply", [typeof(Vector3), typeof(float)]);
+			var offsets = codes.Where((c, i) => c.opcode == OpCodes.Ldc_R4 && i + 2 < codes.Count
+				&& codes[i + 1].opcode == OpCodes.Mul && codes[i + 2].Calls(scale)).ToList();
+			if (offsets.Count != 2)
+			{
+				Log.Error($"[Harmony3StrictCompat] World Map in Motion: expected 2 glow offsets along the heading, found {offsets.Count}: gravship spark not centred on the ship");
+				return codes;
+			}
+			foreach (var offset in offsets) offset.operand = 0f;
 			return codes;
 		}
 	}

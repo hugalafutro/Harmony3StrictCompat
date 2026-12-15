@@ -102,7 +102,6 @@
 - UI Rethemed - Architect: all groups start folded on the first open after a game launch, instead of last session's group showing open under another selection.
 - UI Rethemed - Inspector Tabs: the Social tab no longer keeps rows from before a save load (second mother or father, colonists listed twice, "null relation" errors on hover).
 - UI Rethemed - Colonist Card + TD Enhancement Pack: the "jump to selection" eye button shows its tooltip on itself, not over another header button.
-- UI Rethemed - Colonist Card (visual tweak): the status pill names the inspiration ("Inspired creativity") instead of "Inspired".
 - UI Rethemed - Colonist Card (personal tweak): with several things selected and "dynamic height" on, the card is only as tall as the list needs and the list spreads over several columns.
 - Quiet Wonders + Vanilla Gravship Expanded: no moths at lights under a vac barrier roof.
 - UI Rethemed - Quests + Quality Colors (Continued) (visual tweak): quest reward tiles and their hover card titles are drawn in the item's quality colour, and the market value sits on the line under the name instead of beside it.
@@ -249,6 +248,7 @@
 - Vanilla Gravship Expanded with Gravship Fleet: a launch left half-ordered before loading a save no longer blocks every launch with "Another gravship is being given its destination".
 - World Map in Motion: its world layers are built during loading, not in the first frame you zoom from orbit to the planet.
 - World Map in Motion: a flying gravship's trail stays attached to the ship when the camera moves.
+- World Map in Motion: a flying gravship's spark and glow sit at the centre of the ship icon at every zoom level.
 - World Map in Motion: no gravship trail in a world view that hides the ship, such as the planet view during a flight to an asteroid.
 - Vanilla Outposts Expanded - Additional Outposts: a ranch shows and delivers the average egg amount; the number no longer flickers.
 - Vanilla Factions Expanded - Medieval 2: unique weapons keep their own skin at the training dummy instead of flickering between all skins.

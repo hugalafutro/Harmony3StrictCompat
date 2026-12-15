@@ -1091,7 +1091,6 @@ namespace Harmony3StrictCompat
 			CatalogButtonsInUir.Init(harmony);
 			NewSettlementWantForSettlers.Init(harmony);
 			KanbanOwnerlessSettings.Init(harmony);
-			RfgKindListCopy.Init(harmony);
 			NoGearForBabies.Init(harmony);
 			NoSitesOnVolcano.Init(harmony);
 			VefAutoCastValidTarget.Init(harmony);
@@ -5484,7 +5483,6 @@ namespace Harmony3StrictCompat
 			["Impact.WeaponEqualizer:Equalize"] = 0xEF0B66E9178B4A5A,
 			["Impact.WeaponEqualizer:GetClamps"] = 0x55A423DD45A86ED9,
 			["Impact.WeaponEqualizer:ShouldEqualize"] = 0xB7CD4110FA07356C,
-			["raceQuestPawn.PawnGenerator_GeneratePawn:Prefix"] = 0x32F29F1316F7D889,                // Real Faction Guest (Continued), DLL of 2026-10-21 (kind list read as a copy)
 			["RimWorld.PawnApparelGenerator:GenerateStartingApparelFor"] = 0x072D95C165C8055C,       // game 1.7, 2026-11-30 (no gear for babies)
 			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0x666417F8E6F5588B,
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0x444D3080B28A968E,
@@ -12646,47 +12644,14 @@ namespace Harmony3StrictCompat
 			Log.Message($"[Harmony3StrictCompat] IMPACT weapon survey: {rows.Count} weapons written to {path} (remove weaponsurvey.on from the mod folder to turn off)");
 		}
 	}
-	// ---- Real Faction Guest (Continued): its kind swap no longer grows the faction's raid lists ----------------
-	// Its prefix on PawnGenerator.GeneratePawn collects a faction's pawn kinds with
-	// `options = pawnGroupMaker.options; options.AddRange(traders); options.AddRange(guards)`: no copy, so every
-	// generated pawn of a modded faction (and every factionless refugee roll) appends that faction def's trader and
-	// guard kinds to its own combat options list, again and again until the game restarts. Raids, caravans and
-	// settlements built from those group makers then roll traders and guards as fighters with growing weight, and
-	// the lists grow without bound. The prefix now reads a copy of the list.
-	static class RfgKindListCopy
-	{
-		internal static void Init(Harmony harmony)
-		{
-			if (Harmony3StrictCompatMod.Target("raceQuestPawn.PawnGenerator_GeneratePawn:Prefix") is not { } prefix) return;
-			harmony.Patch(prefix, transpiler: new HarmonyMethod(typeof(RfgKindListCopy), nameof(Transpiler)));
-		}
-
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-		{
-			var options = AccessTools.Field(typeof(PawnGroupMaker), nameof(PawnGroupMaker.options));
-			int found = 0;
-			foreach (var ins in instructions)
-			{
-				yield return ins;
-				if (ins.LoadsField(options))
-				{
-					found++;
-					yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(RfgKindListCopy), nameof(Copy)));
-				}
-			}
-			if (found != 2) Log.Error($"[Harmony3StrictCompat] Real Faction Guest: expected 2 reads of PawnGroupMaker.options, found {found}: redo the kind list fix");
-		}
-
-		static List<PawnGenOption> Copy(List<PawnGenOption> options) => new(options);
-	}
-
 	// ---- Pawn generation: babies get no gear --------------------------------------------------------------------
 	// PawnGenerator.GenerateGearFor has no age check: a baby is generated with whatever its pawn kind carries. The
 	// vanilla baby sources use kinds that give a baby nothing usable, but Real Faction Guest swaps the kind of the
 	// Biotech pod crash baby for one of its faction's kinds: on 2026-11-30 a newborn Tribesperson arrived with a
 	// tranquilizer blowgun equipped (and a refused tuque, with a warning in the log). A baby has no Gear tab, so
-	// the weapon could not even be seen or dropped there. The three gear generators now skip babies. Patched one
-	// by one, not on GenerateGearFor: that one is a three-line private method a caller may inline.
+	// the weapon could not even be seen or dropped there. Real Faction Guest (DLL of 2026-12-15) skips Newborn
+	// requests, but the pod crash asks for DevelopmentalStage.Baby. The three gear generators now skip babies. Patched
+	// one by one, not on GenerateGearFor: that one is a three-line private method a caller may inline.
 	static class NoGearForBabies
 	{
 		internal static void Init(Harmony harmony)

@@ -265,5 +265,6 @@
 - Forgetful Mech Resurrection: no error on every save after a mechanitor has died; the mod's dead mech records are saved again.
 - Vanilla (seen with Vanilla Gravship Expanded subarmor): replacing floors or substructure no longer leaves tiles undone; the old floor comes out before the new terrain is delivered or completed.
 - Vanilla Gravship Expanded - Chapter 1 + [FSF] Complex Jobs: butcher bills on a compact stove are Butcher work (cooking bills stay Cook work).
-- Comfort Bunny: save pictures (UI Rethemed - Saves) are no longer squeezed sideways after a child received a comfort toy.</description>
+- Comfort Bunny: save pictures (UI Rethemed - Saves) are no longer squeezed sideways after a child received a comfort toy.
+- Hauler's Dream: several haulers bringing chunks, corpses or other single items at once no longer leave part of them on the floor beside storage that has room.</description>
 </ModMetaData>

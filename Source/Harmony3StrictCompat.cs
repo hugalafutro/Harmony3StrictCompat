@@ -1060,6 +1060,7 @@ namespace Harmony3StrictCompat
 			LivingBondsSkygazeOffSchedule.Init(harmony);
 			WorkGiver_DoBillSplitButchery.Init(harmony);
 			ComfortBunnyPhotoAspect.Init(harmony);
+			HdRoomScanCountsClaims.Init(harmony);
 			ForgetfulMechDeadMechanitor.Init(harmony);
 			UirLoadingLongTitleSmallFont.Init(harmony);
 			ApexRepairStationCheapTestsFirst.Init(harmony);
@@ -5399,6 +5400,8 @@ namespace Harmony3StrictCompat
 			["RimWorld.GravshipPlacementUtility:CopyAreasIntoMap"] = 0x741628964B888B3E,              // game 1.7, 2026-12-15
 			["Verse.Area:Set"] = 0x638B6BC4CE156F71,                                                 // game 1.7, 2026-12-15
 			["Verse.AreaManager:AreaManagerUpdate"] = 0x25979A21F54EBBE5,                            // game 1.7, 2026-12-15
+			["HaulersDream.StorageCommitments:MeasureGroupUncached"] = 0x6A776AD2EB083DFF,                   // Hauler's Dream 1.6 build, DLL of 2026-08-10 (room scan counts en-route claims)
+			["HaulersDream.StorageCommitments:EnoughFor"] = 0x506577B291B666C8,                              // same; fingerprint only: the 24-stack floor the fix adds to
 			["ComfortBunny.ReceivePhoto:Render"] = 0x82A0527790AF6EDC,                               // Comfort Bunny 1.7, DLL of 2026-12-09 (camera aspect left pinned)
 			["RimWorld.Bill:PawnAllowedToStartAnew"] = 0xC4DD8D9000ED83ED,                           // game 1.7, 2026-12-15 (compact stove butchering is Butcher work)
 			["RimWorld.JobGiver_Work:TryIssueJobPackage"] = 0x00BC28F71638EF9B,
@@ -8507,6 +8510,66 @@ namespace Harmony3StrictCompat
 		{
 			var camera = Find.Camera;
 			if (camera != null) camera.ResetAspect();
+		}
+	}
+
+	// ---- Hauler's Dream: items left on the floor beside storage that has room ------------------------------------------
+	// StorageCommitments.MeasureGroupUncached stops counting a storage group's room once it has seen EnoughFor(def) =
+	// 24 stacks' worth and reports that floor as the room (ObservedFloor). FreeUnitsFor then subtracts what other
+	// haulers carry toward the group from the floor. For a stack limit of 1 (chunks, corpses, weapons, apparel) the
+	// floor is 24 units: once others have 24 en route, the result is 0, Patch_IsGoodStoreCell_HonourCommitments
+	// refuses every cell, and a pawn already unloading puts the rest on a home-area cell ("no storage for ..."),
+	// although the group has room (2026-12-15: skips at 50 of 210 stacks, Shamble stored 7 of 24 chunks the second
+	// Sarmiento claimed 24). Chunks dropped that way are never hauled again (no Haul designation).
+	// Transpiler: the scan target becomes the floor plus every unit already claimed for that group and def. With room
+	// for all of it the answer stays above the claims; with less room the scan runs to the end and the count is exact.
+	static class HdRoomScanCountsClaims
+	{
+		static FieldInfo claims, rowGroup, rowDef, rowUnits;
+
+		internal static void Init(Harmony harmony)
+		{
+			var scan = Harmony3StrictCompatMod.Target("HaulersDream.StorageCommitments:MeasureGroupUncached");
+			if (scan == null || Harmony3StrictCompatMod.Target("HaulersDream.StorageCommitments:EnoughFor") == null) return;
+			claims = AccessTools.Field(AccessTools.TypeByName("HaulersDream.HaulersDreamGameComponent"), "storageClaims");
+			var row = AccessTools.TypeByName("HaulersDream.Core.StorageClaimRow");
+			rowGroup = AccessTools.Field(row, "Group");
+			rowDef = AccessTools.Field(row, "Def");
+			rowUnits = AccessTools.Field(row, "Units");
+			if (claims == null || rowGroup == null || rowDef == null || rowUnits == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Hauler's Dream storage claim rows not found: its mod updated, redo the room scan fix");
+				return;
+			}
+			harmony.Patch(scan, transpiler: new HarmonyMethod(typeof(HdRoomScanCountsClaims), nameof(AddClaimsToTarget)));
+		}
+
+		static IEnumerable<CodeInstruction> AddClaimsToTarget(IEnumerable<CodeInstruction> instructions)
+		{
+			int added = 0;
+			foreach (var ins in instructions)
+			{
+				yield return ins;
+				if (ins.operand is MethodInfo m && m.Name == "EnoughFor")
+				{
+					yield return new CodeInstruction(OpCodes.Ldarg_2);   // group
+					yield return new CodeInstruction(OpCodes.Ldarg_1);   // thing
+					yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HdRoomScanCountsClaims), nameof(PlusClaims)));
+					added++;
+				}
+			}
+			if (added != 1)
+				Log.Error($"[Harmony3StrictCompat] Hauler's Dream MeasureGroupUncached has {added} EnoughFor calls (expected 1): its mod updated, redo the room scan fix");
+		}
+
+		static int PlusClaims(int enough, ISlotGroup group, Thing thing)
+		{
+			if (group == null || thing == null || !(claims.GetValue(null) is Array rows) || rows.Length == 0) return enough;
+			long total = enough;
+			foreach (object row in rows)
+				if (ReferenceEquals(rowGroup.GetValue(row), group) && ReferenceEquals(rowDef.GetValue(row), thing.def))
+					total += Math.Max(0, (int)rowUnits.GetValue(row));
+			return (int)Math.Min(total, int.MaxValue - 1);
 		}
 	}
 

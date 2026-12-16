@@ -436,7 +436,6 @@ namespace Harmony3StrictCompat
 			VqeGenetronGraphicsRefill.Init(harmony);
 			VgeSynthesizerUnlinkWithoutNet.Init(harmony);
 			GravshipTakesItsAreas.Init(harmony);
-			PrisonAreaLossProbe.Init(harmony);
 			GravshipLaunchDialogFitsText.Init(harmony);
 			AirtightCheckCardinalOnly.Init(harmony);
 			VgeVacBarrierColorGizmos.Init(harmony);
@@ -5449,6 +5448,7 @@ namespace Harmony3StrictCompat
 			["GestaltEngine.CompGestaltEngine:SetLevel"] = 0x13977F0545D14684,
 			["GestaltEngine.Pawn_MechanitorTracker_TotalBandwidth:Postfix"] = 0x0EC9EB0D9944A015,
 			["GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix"] = 0xFCF962DDDF01E3FC,
+			["RimWorld.WealthWatcher:ForceRecount"] = 0x2813E13211A617DA,                                             // game 1.7.5028, 2026-12-16 (recount must not abort map init)
 			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
 			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xC7B37E8A08A1E516,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0x0A1BD426C53F7AD6,
@@ -6654,66 +6654,6 @@ namespace Harmony3StrictCompat
 
 			foreach (var c in halo)
 				home[c] = false;
-		}
-	}
-
-	// ---- Prisoner Realism: probe for the Prison Commons / Prison Work area vanishing (temporary) ---------------------
-	// 2026-12-13: 117 commons cells painted on the home map (ground prison, no ship on them) were gone two hours
-	// later in the same game. Ruled out: saving, loading, the hull clear above, vanilla, Prisoner Realism's own code
-	// and every mod that walks AreaManager.AllAreas. Nothing reproduces it, so log the next loss: a stack trace when
-	// cells of these areas are cleared (once per frame), and a timestamped error when an area that held cells is gone
-	// from its map's list or empty without a logged clear. Remove once the cause is known.
-	static class PrisonAreaLossProbe
-	{
-		static Type commons, work;
-		static int lastClearFrame = -1;
-		static readonly Dictionary<(int map, Type type), int> lastCount = new Dictionary<(int, Type), int>();
-
-		internal static void Init(Harmony harmony)
-		{
-			commons = AccessTools.TypeByName("PrisonerRealism.Area_PrisonCommons");
-			work = AccessTools.TypeByName("PrisonerRealism.Area_PrisonWork");
-			if (commons == null && work == null)
-				return;
-			if (Harmony3StrictCompatMod.Target("Verse.Area:Set") is { } set)
-				harmony.Patch(set, prefix: new HarmonyMethod(typeof(PrisonAreaLossProbe), nameof(CellCleared)));
-			if (Harmony3StrictCompatMod.Target("Verse.AreaManager:AreaManagerUpdate") is { } update)
-				harmony.Patch(update, postfix: new HarmonyMethod(typeof(PrisonAreaLossProbe), nameof(Watch)));
-		}
-
-		static void CellCleared(Area __instance, IntVec3 c, bool val)
-		{
-			if (val || !__instance[c])
-				return;
-			var type = __instance.GetType();
-			if ((type != commons && type != work) || Time.frameCount == lastClearFrame)
-				return;
-			lastClearFrame = Time.frameCount;
-			Log.Warning($"[Harmony3StrictCompat] prison area probe: {type.Name} cell {c} cleared on map {__instance.Map?.uniqueID} ({__instance.TrueCount} cells before, tick {Find.TickManager.TicksGame}); first clear of this frame:\n{Environment.StackTrace}");
-		}
-
-		static void Watch(AreaManager __instance)
-		{
-			if (__instance.map == null)
-				return;
-			Check(__instance, commons);
-			Check(__instance, work);
-		}
-
-		static void Check(AreaManager manager, Type type)
-		{
-			if (type == null)
-				return;
-			Area area = null;
-			var areas = manager.AllAreas;
-			for (int i = 0; i < areas.Count; i++)
-				if (areas[i].GetType() == type) { area = areas[i]; break; }
-			int now = area?.TrueCount ?? 0;
-			var key = (manager.map.uniqueID, type);
-			lastCount.TryGetValue(key, out int before);
-			if (before > 0 && now == 0)
-				Log.Error($"[Harmony3StrictCompat] prison area probe: {type.Name} on map {manager.map.uniqueID} lost all {before} cells since the last frame ({(area == null ? "area object gone from the map's area list" : "area still listed, grid empty")}, tick {Find.TickManager.TicksGame}, frame {Time.frameCount}, last logged clear frame {lastClearFrame}). Look at the log lines just above for what ran.");
-			lastCount[key] = now;
 		}
 	}
 
@@ -8641,13 +8581,37 @@ namespace Harmony3StrictCompat
 				|| Harmony3StrictCompatMod.Target("GestaltEngine.CompGestaltEngine:SetLevel") is not { } setLevel) return;
 			// Fingerprints only: the two values this fix brings back in line.
 			Harmony3StrictCompatMod.Target("GestaltEngine.Pawn_MechanitorTracker_TotalBandwidth:Postfix");
-			Harmony3StrictCompatMod.Target("GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix");
+			if (Harmony3StrictCompatMod.Target("GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix") is { } groups)
+				harmony.Patch(groups, prefix: new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(NamelessPawnIsNoEngine)));
+			if (Harmony3StrictCompatMod.Target("RimWorld.WealthWatcher:ForceRecount") is { } recount)
+				harmony.Patch(recount, finalizer: new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(RecountMustNotAbortMapInit)));
 			var assign = new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(AssignLinkedMechs));
 			harmony.Patch(spawn, postfix: assign);
 			harmony.Patch(setLevel, postfix: assign);
 			// Last: the mod's own postfix on this getter replaces the result.
 			harmony.Patch(AccessTools.PropertyGetter(typeof(Pawn_MechanitorTracker), nameof(Pawn_MechanitorTracker.TotalBandwidth)),
 				postfix: new HarmonyMethod(typeof(GestaltEngineControlGroups), nameof(NoBandwidthWithoutGroup)) { priority = Priority.Last });
+		}
+
+		// The mod's postfix reads pawn.Name.ToStringFull of any mechanitor that is no engine. A pawn without a name
+		// throws there: Altered Carbon's nameless stack preview pawn gets a mechlink hediff from an AV xenotype gene
+		// while a neural stack's market value is read. During a load that is Map.FinalizeInit's wealth recount, and
+		// the exception ends FinalizeInit before any map component's FinalizeInit: Prisoner Realism then never
+		// repaints its Prison Commons / Prison Work areas and the next save writes them empty (seen 2026-12-12,
+		// 12-13 and 12-15, "Error in Map.FinalizeLoading()"). An engine's pawn always has a name, so a nameless
+		// pawn needs nothing from that postfix.
+		// __0, not __instance: the patched method is a static postfix, and Harmony passes null for the __instance of
+		// a static method, whatever its own parameters are called. That null threw here on every call (2026-12-16:
+		// the engine failed to spawn on load, and surgery on a mechanitor ended at the anesthetic).
+		static bool NamelessPawnIsNoEngine(Pawn_MechanitorTracker __0) => __0?.Pawn?.Name != null;
+
+		// Same data loss from any other mod's exception under a stat worker: a wealth recount that throws is logged
+		// and the map goes on initialising with the wealth it had.
+		static Exception RecountMustNotAbortMapInit(Exception __exception)
+		{
+			if (__exception != null)
+				Log.Error($"[Harmony3StrictCompat] wealth recount threw; swallowed so the map finishes initialising (map components would otherwise skip FinalizeInit):\n{__exception}");
+			return null;
 		}
 
 		static void NoBandwidthWithoutGroup(Pawn_MechanitorTracker __instance, ref int __result)

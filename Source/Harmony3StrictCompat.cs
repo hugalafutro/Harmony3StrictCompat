@@ -34,6 +34,8 @@ namespace Harmony3StrictCompat
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SkipConditionalPrefix)));
 			harmony.Patch(AccessTools.Method(typeof(PatchOperation), nameof(PatchOperation.Apply)),
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ObsoleteOpPrefix)));
+			harmony.Patch(AccessTools.Method(typeof(PatchProcessor), nameof(PatchProcessor.Patch)),
+				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(PatchDeclaredMethod)) { priority = Priority.First });
 			var sbo = Target("SensibleBedOwnership.Patch_ReservationManager:Prefix");
 			if (sbo != null)
 				harmony.Patch(sbo, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SboUnspawnedBedPrefix)));
@@ -6072,6 +6074,30 @@ namespace Harmony3StrictCompat
 		};
 
 		static string Key(MethodInfo m) => $"{m.Module.Assembly.GetName().Name}|{m.DeclaringType?.Name}|{m.Name}";
+
+		// ---- Patches aimed at an inherited method go to the declaring type ----------------------------------
+		// Harmony 3 refuses a MethodInfo taken from a subclass that does not override the method ("You can only
+		// patch implemented methods/constructors. Patch the declared method ... instead"); Harmony 2 patched the
+		// declaring type's method. TD Enhancement Pack's PatchFluffy asks for ManagerTab_X:PreOpen on a fixed list
+		// of Colony Manager tabs; Colony Manager Redux 0.26.0 (2026-12-17) has tabs on that list without their own
+		// PreOpen (Power, Production, Trading, Overview), so the static constructor threw. A type whose static
+		// constructor failed throws again on every later use, and PatchFluffy's prefixes were already attached to
+		// the Foraging, Forestry, Hunting, Mining, Livestock and Import/Export tabs. Hand Harmony the declared
+		// method, as Harmony 2 did. Only requests that would otherwise throw are changed.
+		// The hook is on PatchProcessor.Patch, not on the two-line constructor, which the JIT may inline.
+		static readonly AccessTools.FieldRef<PatchProcessor, MethodBase> processorOriginal =
+			AccessTools.FieldRefAccess<PatchProcessor, MethodBase>("original");
+		static readonly AccessTools.FieldRef<PatchProcessor, Harmony> processorInstance =
+			AccessTools.FieldRefAccess<PatchProcessor, Harmony>("instance");
+		static void PatchDeclaredMethod(PatchProcessor __instance)
+		{
+			var original = processorOriginal(__instance);
+			if (original is null || original.IsDeclaredMember()) return;
+			var declared = original.GetDeclaredMember();
+			if (declared is null || declared == original) return;
+			Log.Message($"[Harmony3StrictCompat] {processorInstance(__instance)?.Id}: patch of inherited {original.ReflectedType?.Name}.{original.Name} goes to {declared.DeclaringType?.FullName}.{declared.Name}");
+			processorOriginal(__instance) = declared;
+		}
 
 		static void PatchCtorPrefix(HarmonyMethod method)
 		{

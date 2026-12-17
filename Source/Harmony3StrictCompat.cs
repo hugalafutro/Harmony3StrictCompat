@@ -5267,7 +5267,7 @@ namespace Harmony3StrictCompat
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,                           // Colony Manager Redux 0.25.0, DLL of 2026-12-11 13:54
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8F4078996C306406,                           // Colony Manager Redux 0.26.0, DLL of 2026-12-17 07:34
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x04FCC7C113848BF8,                           // game 1.7.5014, 2026-11-21 (no group frame)
@@ -5478,9 +5478,9 @@ namespace Harmony3StrictCompat
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
 			["UIRethemed.Plants.PlantHere:Cells"] = 0x16BDE2378485328E,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-13 (no light warning for cave plants that live in light)
 			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x4BA6BD5D5CCB23E9,
-			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x4A4FB20DF1F81D40,     // Colony Manager Redux 0.25.0, DLL of 2026-12-11
-			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0xBC9B83029E5F365E,
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8F4078996C306406,
+			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0xE0E691AC8CDEBFD3,     // Colony Manager Redux 0.26.0, DLL of 2026-12-17
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0xF64573DD6C1371E8,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
@@ -6147,6 +6147,11 @@ namespace Harmony3StrictCompat
 		//    so Facial Animation's own eyes take the colour, and it loads earlier, so VPR's replaces find nothing:
 		//    four red errors on every start from 2026-11-26. Loaded the other way round, Genetic Biotech would remove
 		//    VPR's nodes anyway, so the replace has nothing to give.
+		//  - Rimsenal Factions (Continued) (3530301107) adds faction weapon tags to GD_BSLauncher and
+		//    GD_INGrenadeLauncher. Rimsenal core (update of 2026-12-17 07:02) replaced both, and GD_SKGrenadeLauncher,
+		//    with the player-crafted GD_MultiRifle, which carries no weapon tags and generateAllowChance 0, so
+		//    there is nothing to tag: two red errors on every start. The Greydale pawn kinds keep their other
+		//    tags. (The same dead defs in Too Many Mods' base stockpile lists are removed by LocalTweaks.)
 		//    Key: xpath -> substring the patch's sourceFile must contain.
 		// The op still runs (a present node is still replaced); only its result counts as success, which also
 		// clears the error XML Extensions queued for it and keeps PatchOperation.Complete quiet. If the mod
@@ -6155,6 +6160,8 @@ namespace Harmony3StrictCompat
 		{
 			["/Defs/GeneDef[defName=\"Eyes_Red\"]/renderNodeProperties"] = "2275310562",
 			["/Defs/GeneDef[defName=\"Eyes_Gray\"]/renderNodeProperties"] = "2275310562",
+			["Defs/ThingDef[defName=\"GD_BSLauncher\"]/weaponTags"] = "3530301107",
+			["Defs/ThingDef[defName=\"GD_INGrenadeLauncher\"]/weaponTags"] = "3530301107",
 		};
 		static readonly FieldInfo successField = AccessTools.Field(typeof(PatchOperation), "success");
 		static readonly object successAlways = Enum.Parse(successField.FieldType, "Always");

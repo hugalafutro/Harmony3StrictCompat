@@ -228,7 +228,8 @@
 - (tooling): the previous run's Player.log and Hauler's Dream debug log are copied to Logs/Archive at startup (newest 30 kept).
 - (tooling, temporary): a job that restarts ten times a tick logs what it points at (job-loop probe).
 - (tooling, temporary): Loadout Compositing per-tag bills log their target, cached and live count and tagged pawns when they decide to craft and when they finish (per-tag bill probe).
-- Real Faction Guest (Continued): its pawn kind swap no longer appends trader and guard kinds to the faction's own raid lists on every generated pawn.
+- Real Faction Guest (Continued): its pawn kind swap no longer turns a requested human into a mechanoid or animal of the faction.
+- Mo'Events (Continued): "Tribal aid" comes from a tribal faction, and does not fire without one.
 - Pawn generation (seen with Real Faction Guest): babies are generated without apparel, inventory or weapon.
 - Quest sites (seen with Alpha Books ruined library): no longer placed on a Vanilla Landmarks Expanded volcano tile, where the site burned inside the lava.
 - Vanilla Expanded Framework: auto-casting pawns no longer retry an ability every tick on a target it cannot affect (stream of "X is mentally broken." messages with the reject sound).

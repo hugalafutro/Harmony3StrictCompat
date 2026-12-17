@@ -1083,6 +1083,8 @@ namespace Harmony3StrictCompat
 			NewSettlementWantForSettlers.Init(harmony);
 			KanbanOwnerlessSettings.Init(harmony);
 			NoGearForBabies.Init(harmony);
+			RfgHumanlikeKindStays.Init(harmony);
+			MoTribalAidFromTribe.Init(harmony);
 			NoSitesOnVolcano.Init(harmony);
 			VefAutoCastValidTarget.Init(harmony);
 			HospitalityRogueGuestsHomeOnly.Init(harmony);
@@ -5523,6 +5525,8 @@ namespace Harmony3StrictCompat
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x7FB246B2394F879C,                                 // game 1.7, 2026-12-13
 			["ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech"] = 0x1BC47D955C5954FC, // Forgetful Mech Resurrection 1.7, DLL of 2026-10-20 (dead mechanitor)
+			["raceQuestPawn.PawnGenerator_GeneratePawn:Prefix"] = 0xDA69CB1FC87E4F68,                    // Real Faction Guest 1.7, DLL of 2026-12-15 (faction branch has no humanlike filter)
+			["MoreIncidents.MOIncidentWorker_PodCrashTribal:TryExecuteWorker"] = 0x101E888C846FEE75,     // Mo'Events 1.7, DLL of 2026-11-16 (tribal aid faction pick)
 			["LivingBonds.JobGiver_FamilySkygaze:TryGiveJob"] = 0x2BD8F77FD7DB6CAB, // Living Bonds 1.7, DLL of 2026-12-06 (skygazing off schedule)
 			["RimWorld.GravshipUtility:GenerateGravship"] = 0x4B8C92FE1A227438,                           // game 1.7, 2026-12-13 (crew check at takeoff)
 		};
@@ -12652,6 +12656,93 @@ namespace Harmony3StrictCompat
 		}
 
 		static bool NotBaby(Pawn __0) => !__0.DevelopmentalStage.Baby(); // by position: the three generators name the pawn differently
+	}
+
+	// ---- Real Faction Guest: a humanlike kind stays humanlike ----------------------------------------------------------
+	// For a modded faction and a vanilla kind, the mod's GeneratePawn prefix takes the faction kind nearest in combat
+	// power from the faction's group makers, mechanoids and animals included (its other branch, for factionless
+	// refugees, does filter on humanlike). Rimsenal Spacer lists mechanoids among its fighters, so a requested
+	// Villager (Mo'Events "Tribal aid", 2026-12-17) arrived as a downed Mech_Psiloid nobody can treat. When the swap
+	// turns a humanlike kind into another race, the nearest humanlike non-trader kind of the faction is used instead,
+	// or the requested kind when the faction has none.
+	static class RfgHumanlikeKindStays
+	{
+		static bool logged;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("raceQuestPawn.PawnGenerator_GeneratePawn:Prefix") is { } swap)
+				harmony.Patch(swap, prefix: new HarmonyMethod(typeof(RfgHumanlikeKindStays), nameof(Remember)),
+					postfix: new HarmonyMethod(typeof(RfgHumanlikeKindStays), nameof(KeepHumanlike)));
+		}
+
+		static void Remember(ref PawnGenerationRequest request, out PawnKindDef __state) => __state = request.KindDef;
+
+		static void KeepHumanlike(ref PawnGenerationRequest request, PawnKindDef __state)
+		{
+			var swapped = request.KindDef;
+			if (swapped == __state || __state?.RaceProps?.Humanlike != true || swapped?.RaceProps == null || swapped.RaceProps.Humanlike) return;
+			request.KindDef = NearestHumanlike(request.Faction?.def, __state);
+			if (logged) return;
+			logged = true;
+			Log.Message($"[Harmony3StrictCompat] Real Faction Guest: {__state.defName} of {request.Faction?.Name} would have become {swapped.defName}; using {request.KindDef.defName}");
+		}
+
+		internal static PawnKindDef NearestHumanlike(FactionDef faction, PawnKindDef wanted)
+		{
+			var best = wanted;
+			float bestGap = float.MaxValue;
+			if (faction?.pawnGroupMakers == null) return best;
+			foreach (var maker in faction.pawnGroupMakers)
+				foreach (var option in maker.options.Concat(maker.traders).Concat(maker.guards))
+				{
+					var kind = option.kind;
+					if (kind?.RaceProps?.Humanlike != true || kind.trader) continue;
+					float gap = Mathf.Abs(kind.combatPower - wanted.combatPower);
+					if (gap < bestGap) { best = kind; bestGap = gap; }
+				}
+			return best;
+		}
+	}
+
+	// ---- Mo'Events: "Tribal aid" comes from a tribe ---------------------------------------------------------------------
+	// The letter says one of the tribes sent an injured friend, but the worker asks for any non-hostile faction of
+	// Neolithic tech or higher (the argument is a minimum), hidden and defeated ones included. The pick is now a
+	// visible, undefeated, humanlike faction of Neolithic tech or lower; with none, the event does not fire.
+	static class MoTribalAidFromTribe
+	{
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("MoreIncidents.MOIncidentWorker_PodCrashTribal:TryExecuteWorker") is { } worker)
+				harmony.Patch(worker, prefix: new HarmonyMethod(typeof(MoTribalAidFromTribe), nameof(NeedsTribe)),
+					transpiler: new HarmonyMethod(typeof(MoTribalAidFromTribe), nameof(PickTribe)));
+		}
+
+		static bool NeedsTribe(ref bool __result) => Tribe(null, false, false, false, TechLevel.Undefined) != null || (__result = false);
+
+		static IEnumerable<CodeInstruction> PickTribe(IEnumerable<CodeInstruction> instructions)
+		{
+			var pick = AccessTools.Method(typeof(FactionManager), nameof(FactionManager.RandomNonHostileFaction));
+			int found = 0;
+			foreach (var instruction in instructions)
+			{
+				if (instruction.Calls(pick))
+				{
+					found++;
+					yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(MoTribalAidFromTribe), nameof(Tribe))).WithLabels(instruction.labels);
+				}
+				else yield return instruction;
+			}
+			if (found != 1) Log.Error($"[Harmony3StrictCompat] Mo'Events tribal aid: expected one RandomNonHostileFaction call, found {found}");
+		}
+
+		// Same parameters as FactionManager.RandomNonHostileFaction, so it can stand in for the call.
+		static Faction Tribe(FactionManager manager, bool allowHidden, bool allowDefeated, bool allowNonHumanlike, TechLevel minTechLevel)
+		{
+			Find.FactionManager.AllFactionsListForReading.Where(f => !f.IsPlayer && !f.Hidden && !f.defeated && !f.temporary && f.def.humanlikeFaction
+				&& f.def.techLevel != TechLevel.Undefined && f.def.techLevel <= TechLevel.Neolithic && !f.HostileTo(Faction.OfPlayer)).TryRandomElement(out var tribe);
+			return tribe;
+		}
 	}
 
 	// Vanilla Landmarks Expanded volcano (mutator VEE_Volcano) fills most of the map with lava. A quest site placed

@@ -5165,9 +5165,9 @@ namespace Harmony3StrictCompat
 			["HaulersDream.Alert_CannotUnloadInventory:Evaluate"] = 0x976491A9A63822D1,                       // Hauler's Dream 1.6 build, 2026-11-18
 			["HaulersDream.SharedInventoryApproach:MaybeApproach"] = 0xC4CDEDBB3FBEAFB1,                      // Hauler's Dream 1.6 build, 2026-11-28
 			["UIRethemed.Quests.RewardTiles:Of"] = 0xB224BEE3491FB587,                                 // UI Rethemed - Quests 1.7, 2026-11-15 11:06
-			["UIRethemed.Core.Theme:LabelTruncated"] = 0x9E0E186CE7AB86A0,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
-			["UIRethemed.Core.Theme:Label"] = 0x97B6FF15927CE0E8,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
-			["UIRethemed.Core.HoverCard:Register"] = 0xAE7750CB8D6726C8,
+			["UIRethemed.Core.Theme:LabelTruncated"] = 0xBE5717A367B33D88,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07 (quest reward quality colours)
+			["UIRethemed.Core.Theme:Label"] = 0x05C4F2B3429125EB,                                    // UI Rethemed - Core 1.7, DLL of 2026-12-07 (single-line text cut at the edge)
+			["UIRethemed.Core.HoverCard:Register"] = 0x972C915303D354A5,
 			["HaulersDream.InventorySurplus:KeepCountOf"] = 0x04CE467AFB2AB712,                                 // Hauler's Dream 1.6 build, 2026-11-11
 			["SmartMedicine.StockUpUtility:StockUpCount"] = 0x6CFF64A881BBB050,                                   // (Pawn, ThingDef) overload, Smart Medicine 1.7, 2026-11-11
 			["HaulersDream.StorageCommitments:get_InsideSpaceScan"] = 0x212C16560ED8173E,                     // Hauler's Dream 1.6 build, 2026-11-06
@@ -5188,11 +5188,6 @@ namespace Harmony3StrictCompat
 			["KanbanStockpileContinue.KanbanStockpileAPI:InvokeExcessRemoved"] = 0xDEEB48913A6ABFF4,
 			["KanbanStockpileContinue.StorageSettings_CopyFrom_Patch:CopyFrom"] = 0x03124597F110B0CD,         // 2026-11-22 (ownerless storage settings no longer share one Kanban slot)
 			["KanbanStockpileContinue.StorageSettings_ExposeData_Patch:Postfix"] = 0x1C02896D5C8FB951,
-			["UIRethemed.Ideology.StyleTip+Content:get_Width"] = 0x5F8988FF18236D28,                          // UI Rethemed - Ideology 1.7, 2026-11-11 11:53 (rest: DLL of 2026-11-23 11:15)
-			["UIRethemed.Ideology.StyleTip+Content:Height"] = 0xE355FF3E32750D41,
-			["UIRethemed.Ideology.StyleTip+Content:CellWidth"] = 0x43C267056C65FF5A,
-			["UIRethemed.Ideology.StyleTip+Content:SectionHeight"] = 0x3DD868E15EC87627,
-			["UIRethemed.Ideology.StyleTip+Content:Draw"] = 0x0D3A57AEE905D2F2,
 			["TooManyMods.Compat_MerchantGuild_TradeArrivalOption:.cctor"] = 0x8DD5B3B38F9ACDDF,              // TMM VFEM2_VF.dll, 2026-01-24 (built for Vehicle Framework 1.6)
 			["RimPacts.WorldComponent_RimPacts:ApplyProtectionFailure"] = 0xB370425BA8483DE8,                  // RimPacts 1.7, 2026-11-17 (no route check)
 			["RimPacts.WorldComponent_RimPacts:IsProtectedByTradePact"] = 0x786746778135B518,
@@ -5218,16 +5213,16 @@ namespace Harmony3StrictCompat
 			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
-			["UIRethemed.Core.CoreWidgets:Button"] = 0x9933191D0694A0C3,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
-			["UIRethemed.Core.CoreWidgets:Icon"] = 0x6FCFDF77D4A9D65A,
-			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x2D96ECAA7764DF1F,
+			["UIRethemed.Core.CoreWidgets:Button"] = 0x99D5D0B6F94F6874,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
+			["UIRethemed.Core.CoreWidgets:Icon"] = 0x242991C852C8CEA4,
+			["UIRethemed.Core.CoreWidgets:ButtonWidth"] = 0x68DC79BBEC229568,
 			["UIRethemed.Factions.ModCompat:get_HeaderButtonsWidth"] = 0x89EA6B5602E230B4,
-			["UIRethemed.Core.HoverCard:LineHeight"] = 0x211AE4D0647FAE75,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
-			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x8E56775E1ED01363,
-			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0x8172F9DD881C7418,
-			["UIRethemed.Core.HoverCard:AddText"] = 0xD523C0F171E6A94B,
-			["UIRethemed.Core.Theme:StatLine"] = 0xAD136B63F2CBE1C7,
-			["UIRethemed.Core.Theme:HoverGlow"] = 0xE72B9D8F23C00EA8,
+			["UIRethemed.Core.HoverCard:LineHeight"] = 0xDF60B36E3DD03E03,                        // UI Rethemed - Core 1.7, DLL of 2026-12-07 (moved from Inspector Tabs 2026-11-19)
+			["UIRethemed.Core.HoverCard:DrawGroup"] = 0x3064D285667CBCA8,
+			["UIRethemed.Core.HoverCard:GroupBodyWidth"] = 0xFB3CA52AB14C64D1,
+			["UIRethemed.Core.HoverCard:AddText"] = 0xEDCE7878C3963707,
+			["UIRethemed.Core.Theme:StatLine"] = 0xAA5958FFD1BF2F51,
+			["UIRethemed.Core.Theme:HoverGlow"] = 0x1F35AD4E4E9586EF,
 			["UIRethemed.InspectorTabs.GearTab:RefreshVacuumGauge"] = 0xDA5E588959DC72AE,                // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["UIRethemed.InspectorTabs.GearTab:SlotLabel"] = 0x4CAA6D066E5F5A63,
 			["UIRethemed.InspectorTabs.GearTab:BuildThingCard"] = 0x2F5B8B0CFEC6AF7C,                 // gear hover card subtitle, 2026-11-16
@@ -5269,7 +5264,7 @@ namespace Harmony3StrictCompat
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8F4078996C306406,                           // Colony Manager Redux 0.26.0, DLL of 2026-12-17 07:34
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x92B678A273E87929,                           // Colony Manager Redux 0.26.0, DLL of 2026-12-17 07:34
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x04FCC7C113848BF8,                           // game 1.7.5014, 2026-11-21 (no group frame)
@@ -5291,11 +5286,11 @@ namespace Harmony3StrictCompat
 			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xC387093A90BF6276,
 			["UIRethemed.Notifications.Placement:ColumnX"] = 0x528ECB696ED32DC5,
 			["UIRethemed.Notifications.Placement:get_Position"] = 0x6ECF29967B065DAD,
-			["UIRethemed.Core.ThemeMotion:Hover"] = 0x431ECA02B122CD5B,
+			["UIRethemed.Core.ThemeMotion:Hover"] = 0x00FF8ED825C54FFD,
 			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0xACDFE60062D64E45,
-			["UIRethemed.Core.HoverCard:Region"] = 0xD71C90C85861B44D,
-			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xE91BFB7908E92BC8,
-			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x7B566A224675C69D,
+			["UIRethemed.Core.HoverCard:Region"] = 0x09EE35CA2C56B01E,
+			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xDA9D80EFEE8AC3D3,
+			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x65BF76B82AE64E06,
 			["UIRethemed.Notifications.Placement:BesideX"] = 0xA31E5B2DD1029F38,
 			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x2740117698D12DDF,
 			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xC7065D0A7B1CD8EF,
@@ -5352,8 +5347,8 @@ namespace Harmony3StrictCompat
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0x83D3AA9246A7FC7E,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
-			["QuietWonders.QWLife:FindAsleepRooms"] = 0xF11D8CEC0E503DF3,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0x002047C0E6F36325,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
+			["QuietWonders.QWLife:FindAsleepRooms"] = 0x13C9BADB63EAC044,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
+			["QuietWonders.QWEffects:Moths"] = 0xEDA594602E414399,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
@@ -5480,9 +5475,9 @@ namespace Harmony3StrictCompat
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
 			["UIRethemed.Plants.PlantHere:Cells"] = 0x16BDE2378485328E,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-13 (no light warning for cave plants that live in light)
 			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8F4078996C306406,
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x92B678A273E87929,
 			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0xE0E691AC8CDEBFD3,     // Colony Manager Redux 0.26.0, DLL of 2026-12-17
-			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0xF64573DD6C1371E8,
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x34B5B2EC3928D956,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
@@ -5523,7 +5518,7 @@ namespace Harmony3StrictCompat
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing"] = 0x89D392C0934A73F0, // game 1.7, 2026-12-13 (old floor out before new terrain)
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing"] = 0x9E8CDDEDCEEFD2D3, // game 1.7, 2026-12-13
 			["WorldMapLife.WMLLife:GravshipWay"] = 0x64B23E9C609CEBBB, // World Map in Motion, 2026-12-13 (no trail for a hidden ship)
-			["WorldMapLife.WMLLife:DrawFlight"] = 0x0FC39A602348FE74, // World Map in Motion, 2026-12-13 (trail at ship height)
+			["WorldMapLife.WMLLife:DrawFlight"] = 0x6F98DF783A2FC181, // World Map in Motion, 2026-12-13 (trail at ship height)
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x7FB246B2394F879C,                                 // game 1.7, 2026-12-13
 			["ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech"] = 0x1BC47D955C5954FC, // Forgetful Mech Resurrection 1.7, DLL of 2026-10-20 (dead mechanitor)
@@ -7239,96 +7234,6 @@ namespace Harmony3StrictCompat
 			{
 				Log.Warning("[Harmony3StrictCompat] Useful Marks extra conditions not loaded: " + e);
 			}
-		}
-	}
-
-	// ---- UI Rethemed - Ideology: style hover card taller than the screen ----
-	// Its style card (StyleTip.Content) is always 340 wide with 5 icon columns (8 for the faded "overridden by"
-	// sections). A style that restyles ~95 things (e.g. a full Mesoamerican-type pack) makes a card about 1600 high,
-	// so most of it runs off the screen. Widen the card in whole multiples of 340 (up to 4x, and never wider than
-	// the screen) until it fits, and scale the column counts with the width so the icons keep their size.
-	[StaticConstructorOnStartup]
-	static class UirStyleCardFits
-	{
-		const float BaseWidth = 340f;
-		static MethodInfo heightOf;
-		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, float[]> widths = new();
-
-		static UirStyleCardFits()
-		{
-			var width = Harmony3StrictCompatMod.Target("UIRethemed.Ideology.StyleTip+Content:get_Width");
-			if (width == null) return;
-			heightOf = Harmony3StrictCompatMod.Target("UIRethemed.Ideology.StyleTip+Content:Height");
-			var cellWidth = Harmony3StrictCompatMod.Target("UIRethemed.Ideology.StyleTip+Content:CellWidth");
-			var sectionHeight = Harmony3StrictCompatMod.Target("UIRethemed.Ideology.StyleTip+Content:SectionHeight");
-			var draw = Harmony3StrictCompatMod.Target("UIRethemed.Ideology.StyleTip+Content:Draw");
-			if (heightOf == null || cellWidth == null || sectionHeight == null || draw == null) return;
-			foreach (var m in new[] { cellWidth, sectionHeight, draw })
-				if (!HasColumnConstants(m))
-				{
-					Log.Error($"[Harmony3StrictCompat] UI Rethemed - Ideology {m.Name}: column constants not found, style card fix skipped");
-					return;
-				}
-			var harmony = new Harmony("sammael.harmony3strictcompat");
-			harmony.Patch(cellWidth, transpiler: new HarmonyMethod(typeof(UirStyleCardFits), nameof(ColumnsFromWidthArg)));
-			harmony.Patch(sectionHeight, transpiler: new HarmonyMethod(typeof(UirStyleCardFits), nameof(ColumnsFromWidthArg)));
-			harmony.Patch(draw, transpiler: new HarmonyMethod(typeof(UirStyleCardFits), nameof(ColumnsFromRectArg)));
-			harmony.Patch(width, postfix: new HarmonyMethod(typeof(UirStyleCardFits), nameof(WidthThatFits)));
-		}
-
-		// each of the three methods holds exactly one "faded ? 8 : 5"
-		static bool HasColumnConstants(MethodInfo m)
-		{
-			var codes = PatchProcessor.GetOriginalInstructions(m);
-			return codes.Count(c => c.opcode == OpCodes.Ldc_I4_5) == 1 && codes.Count(c => c.opcode == OpCodes.Ldc_I4_8) == 1;
-		}
-
-		static int Scale(float width) => Mathf.Max(1, Mathf.RoundToInt(width / BaseWidth));
-		static int Columns(float width) => 5 * Scale(width);
-		static int SmallColumns(float width) => 8 * Scale(width);
-
-		// CellWidth(Section, float width) and SectionHeight(Section, float width): static, width is argument 1
-		static IEnumerable<CodeInstruction> ColumnsFromWidthArg(IEnumerable<CodeInstruction> instructions)
-		{
-			foreach (var code in instructions)
-			{
-				bool five = code.opcode == OpCodes.Ldc_I4_5, eight = code.opcode == OpCodes.Ldc_I4_8;
-				if (!five && !eight) { yield return code; continue; }
-				yield return new CodeInstruction(OpCodes.Ldarg_1).MoveLabelsFrom(code);
-				yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(UirStyleCardFits), five ? nameof(Columns) : nameof(SmallColumns)));
-			}
-		}
-
-		// Draw(Rect rect, float alpha, float age): instance, rect is argument 1
-		static IEnumerable<CodeInstruction> ColumnsFromRectArg(IEnumerable<CodeInstruction> instructions)
-		{
-			foreach (var code in instructions)
-			{
-				bool five = code.opcode == OpCodes.Ldc_I4_5, eight = code.opcode == OpCodes.Ldc_I4_8;
-				if (!five && !eight) { yield return code; continue; }
-				yield return new CodeInstruction(OpCodes.Ldarga_S, (byte)1).MoveLabelsFrom(code);
-				yield return new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Rect), nameof(Rect.width)));
-				yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(UirStyleCardFits), five ? nameof(Columns) : nameof(SmallColumns)));
-			}
-		}
-
-		static void WidthThatFits(object __instance, ref float __result)
-		{
-			// the card adds a 30 high title and 16 of padding; keep a small margin to the screen edges
-			float room = UI.screenHeight - 30f - 16f - 24f;
-			int most = Mathf.Clamp(Mathf.FloorToInt((UI.screenWidth - 44f) / BaseWidth), 1, 4);
-			if (!widths.TryGetValue(__instance, out var cached) || cached[0] != room || cached[1] != most)
-			{
-				float best = BaseWidth;
-				for (int k = 1; k <= most; k++)
-				{
-					best = BaseWidth * k;
-					if ((float)heightOf.Invoke(__instance, new object[] { best }) <= room) break;
-				}
-				widths.Remove(__instance);
-				widths.Add(__instance, cached = new[] { room, most, best });
-			}
-			__result = cached[2];
 		}
 	}
 

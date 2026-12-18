@@ -418,6 +418,7 @@ namespace Harmony3StrictCompat
 			harmony.Patch(AccessTools.PropertyGetter(typeof(MinifiedThing), nameof(MinifiedThing.LabelNoCount)),
 				prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(EmptyMinifiedLabel)));
 			Target("RimWorld.Selector:SelectUnderMouse"); // fingerprint only: its lambda numbering can shift on a game update
+			Target("VEF.Buildings.CompRandomBuildingGraphic:ChangeGraphic"); // fingerprint only, read here before other mods patch it (ReBuild: Doors and Corners prefixes it since 2026-12-18); patched in VefGraphicOnAdaptiveStorage
 			if (Target("RimWorld.Selector+<>c:<SelectUnderMouse>b__45_0") is { } selectOrder)
 				harmony.Patch(selectOrder, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(PlantGrowerSelectedFirst)));
 			if (Target("Verse.GizmoGridDrawer:DrawGizmoGrid") is { } gizmoGrid)

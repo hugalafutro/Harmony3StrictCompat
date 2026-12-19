@@ -5050,8 +5050,8 @@ namespace Harmony3StrictCompat
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,
 			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
 			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0xB6482A87A90DA315,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
-			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0xE2868FDECD3D475D,                              // Event Image Popup, DLL of 2026-11-23 (only Dialog_NodeTree inside a letter or incident scope)
-			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xD979001311134365,
+			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0xFCF267C64C254102,                              // Event Image Popup, DLL of 2026-12-19 (only Dialog_NodeTree inside a letter or incident scope)
+			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0x04DD78729EF2F718,
 			["RimWorld.CompShuttle:CompTick"] = 0xD2077644A5130B15,
 			["RimWorld.CompRechargeable:CompTick"] = 0xEC6B05C5CFC241B6,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
 			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x5876435E247BE0A4,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
@@ -5353,11 +5353,11 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0x7CD931989E387D5B,                           // WOWGAG 1.7, DLL of 2026-12-16 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x2F44002A4764F7E4,
-			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x20DBE1EC191C6947,                       // WOWGAG 1.7, DLL of 2026-12-16 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x14FDF9D5FA9E52C1,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-16 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0xCD564F8A3B128B60,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xC722124B8CB357C4,                           // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xA70D1BA3B1640155,
+			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x9DF63391BADE5205,                       // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x783A6A0C6A1DACE6,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-19 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x196358D4E49C31B8,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
@@ -5390,8 +5390,8 @@ namespace Harmony3StrictCompat
 			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
 			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
 			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
-			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x442E8630F283F906, // Fortified Features Framework 1.7, DLL of 2026-12-11 (silo scan with no silo on the map)
-			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x7E5CDF422B89B3D2,
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x43A9B1E7BE38B7C6, // Fortified Features Framework 1.7, DLL of 2026-12-18 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x7BF6FCF5C4CAA420,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x4ACC2844F7AC7465,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFD9B9D4C7460B43B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
@@ -5486,7 +5486,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.LordToil_VisitPoint:GetVisitScore"] = 0xD76F4A6FE4281972,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (visit score)
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x0BA076CC4F903E82,                               // VEF 1.7 DLL of 2026-12-12
-			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0x0D04D3A65DDC6C97,             // Fortified Features Framework 1.7, DLL of 2026-12-11
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xBB8F564AD15DDFFD,             // Fortified Features Framework 1.7, DLL of 2026-12-18
 			["RimWorld.Skyfaller:SpawnThings"] = 0x73312D1A1EF370B1,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0x66204AEE509F1FB5,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Fortifications - Industrial: the hydrant triggers on fire by itself, like the vanilla firefoam popper
+       (CompHydrantFireTrigger in Harmony3StrictCompat.cs). One burst still costs 10 chemfuel. -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>Fortifications - Industrial</li>
+    </mods>
+    <match Class="PatchOperationAdd">
+      <xpath>Defs/ThingDef[defName="FT_FirefoamPopper"]/comps</xpath>
+      <value>
+        <li>
+          <compClass>Harmony3StrictCompat.CompHydrantFireTrigger</compClass>
+        </li>
+      </value>
+    </match>
+  </Operation>
+</Patch>

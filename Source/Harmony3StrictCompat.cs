@@ -14466,4 +14466,33 @@ namespace Harmony3StrictCompat
 	{
 		public override void PostDraw() => VqeaInjectorPawn.Draw(parent);
 	}
+
+	// Fortifications - Industrial hydrant (FT_FirefoamPopper): its description says it pops when it detects fire, but
+	// it only has the manual "Trigger" job. This comp (added by 1.7/Patches/FortificationsIndustrial_HydrantAutoTrigger.xml)
+	// is the vanilla popper's CompProximityFuse (fire reachable within 3 cells, checked every 250 ticks) with the
+	// hydrant's own burst (Fortified.CompUseEffect_Extinguish needs a pawn, so the same explosion is made here) and
+	// its fuel cost per use. Under one use of fuel it does nothing.
+	public class CompHydrantFireTrigger : ThingComp
+	{
+		CompRefuelable fuel;
+		float cost = 10f;
+
+		public override void PostSpawnSetup(bool respawningAfterLoad)
+		{
+			fuel = parent.GetComp<CompRefuelable>();
+			if (parent.GetComp<CompUsable>() is { } usable && Traverse.Create(usable.props).Field("fuelCostsPerUse") is { } f && f.FieldExists())
+				cost = f.GetValue<int>();
+		}
+
+		public override void CompTick()
+		{
+			if (!parent.IsHashIntervalTick(250) || !parent.Spawned || fuel == null || fuel.Fuel < cost) return;
+			if (GenClosest.ClosestThingReachable(parent.Position, parent.Map, ThingRequest.ForDef(ThingDefOf.Fire), PathEndMode.OnCell,
+				TraverseParms.For(TraverseMode.NoPassClosedDoors), 3f) == null) return;
+			GenExplosion.DoExplosion(parent.Position, parent.Map, parent.def.specialDisplayRadius, DamageDefOf.Extinguish, null, 999,
+				explosionSound: SoundDefOf.Explosion_FirefoamPopper, weapon: parent.def, postExplosionSpawnThingDef: ThingDefOf.Filth_FireFoam,
+				postExplosionSpawnChance: 1f, postExplosionSpawnThingCount: 1, applyDamageToExplosionCellsNeighbors: true);
+			fuel.ConsumeFuel(cost);
+		}
+	}
 }

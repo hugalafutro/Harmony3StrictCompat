@@ -768,13 +768,13 @@ namespace Harmony3StrictCompat
 				uirTemperatureCard = Enum.Parse(uirReadoutCard.FieldType, "Temperature");
 				harmony.Patch(uirReadoutFace, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirTemperatureOverlayClick)));
 			}
-			var uirToggle = Target("UIRethemed.MainBar.BarControls:Toggle");
+			var uirClick = Target("UIRethemed.MainBar.BarControls:Click");
 			var uirSetSpeed = Target("UIRethemed.MainBar.BarControls:SetSpeed");
 			tdSettings = Harmony3StrictCompatMod.FieldByName("TD_Enhancement_Pack.Mod:settings");
 			tdStopSlowdown = tdSettings == null ? null : AccessTools.Field(tdSettings.FieldType, "stopForcedSlowdown");
-			if (uirToggle != null && uirSetSpeed != null && tdStopSlowdown != null)
+			if (uirClick != null && uirSetSpeed != null && tdStopSlowdown != null)
 			{
-				harmony.Patch(uirToggle, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirSpeedTileShiftClick)));
+				harmony.Patch(uirClick, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirSpeedTileShiftClick)));
 				harmony.Patch(uirSetSpeed, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirSpeedFlyoutShiftClick)));
 			}
 			if (Target("AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe") is { } ambRecover)
@@ -1455,6 +1455,8 @@ namespace Harmony3StrictCompat
 		// draws offscreen. Same rule on UIR's controls, behind TD's own setting: Shift-click on the speed tile ends the
 		// slowdown (instead of opening the flyout) while one is running; Shift-click on a flyout speed ends it and picks
 		// that speed. Combat keeps re-signalling the slowdown, so it can come back, as with TD on vanilla controls.
+		// The tile prefix sits on BarControls.Click, not Toggle: since 2026-12-19 Toggle also opens a flyout on hover
+		// (speedOnHover, a repaint event), and a click on a flyout that hover opened only marks it clicked.
 		static FieldInfo tdSettings, tdStopSlowdown;
 		static readonly AccessTools.FieldRef<TimeSlower, int> forceNormalSpeedUntil = AccessTools.FieldRefAccess<TimeSlower, int>("forceNormalSpeedUntil");
 		static readonly Action<TimeSpeed> playSpeedSound = AccessTools.MethodDelegate<Action<TimeSpeed>>(AccessTools.Method(typeof(TimeControls), "PlaySoundOf"));
@@ -5050,8 +5052,8 @@ namespace Harmony3StrictCompat
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,
 			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
 			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0xB6482A87A90DA315,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
-			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0xFCF267C64C254102,                              // Event Image Popup, DLL of 2026-12-19 (only Dialog_NodeTree inside a letter or incident scope)
-			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0x04DD78729EF2F718,
+			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0x00132F0F81DC7AF4,                              // Event Image Popup, DLL of 2026-12-19 (only Dialog_NodeTree inside a letter or incident scope)
+			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0x1711E1938DBBA604,
 			["RimWorld.CompShuttle:CompTick"] = 0xD2077644A5130B15,
 			["RimWorld.CompRechargeable:CompTick"] = 0xEC6B05C5CFC241B6,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
 			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x5876435E247BE0A4,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
@@ -5138,9 +5140,9 @@ namespace Harmony3StrictCompat
 			["VanillaRacesExpandedSanguophage.JobGiver_GetCorpseHemogen:TryGiveJob"] = 0x00285EA300E503C6,   // VRE Sanguophage 1.6 build, 2026-10-01
 			["ModSettingsFramework.PatchOperationSliderFloat:ApplyWorker"] = 0x30464CCBE8131A26,              // VEF 1.7 0ModSettingsFramework.dll, 2026-12-10 01:29
 			["ModSettingsFramework.PatchOperationSliderInt:ApplyWorker"] = 0x031CF8263F57C9FC,
-			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8774F1B773D667FE,       // TD Enhancement Pack 1.7, 2026-11-12
-			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x54FBB3FD87CA2948,
-			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0xA1C6010BAEEDD973,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
+			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8688253F003CA978,       // TD Enhancement Pack 1.7, 2026-11-12
+			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x95405C5EC985CBB7,
+			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0x8181B612024A371A,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
 			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x19FDB15C64B37683,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-15
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
@@ -5258,10 +5260,10 @@ namespace Harmony3StrictCompat
 			["Hospitality.IncidentWorker_VisitorGroup:GetSpawnDirection"] = 0x8A0B1B4B83F5FB7D,
 			["Hospitality.Hospitality_MapComponent:RefuseGuestsUntilWeHaveBeds"] = 0x261DB3C7B0ACC899,
 			["StylishDialogs.CollageSettings:OpensOnArrival"] = 0x31D947C90CF84EF9,                  // Stylish Dialogs 1.7, DLL of 2026-12-06 21:03 (Notice category gates visitor question letters)
-			["UIRethemed.MainBar.MenuWindow:Face"] = 0xC49EB99F1DBB9D7D,                               // UI Rethemed - Main Bar 1.7, Face and ReadoutFace from the DLL of 2026-11-29 15:30 (token shift only), the rest 2026-11-19 14:17
-			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0xFA76802CC7D70941,
-			["UIRethemed.MainBar.BarControls:Toggle"] = 0x8B359CF8796161A3,
-			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x71E7452A5F9EBDD4,
+			["UIRethemed.MainBar.MenuWindow:Face"] = 0xA350417FDC590BE9,                               // UI Rethemed - Main Bar 1.7, DLL of 2026-12-19 15:39 (speed tile prefix on Click: Toggle also opens flyouts on hover)
+			["UIRethemed.MainBar.BarControls:ReadoutFace"] = 0xD40BD983A2FBA4C9,
+			["UIRethemed.MainBar.BarControls:Click"] = 0x4EA25D22B4C5CA28,
+			["UIRethemed.MainBar.BarControls:SetSpeed"] = 0x423787BA738509BB,
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
@@ -5280,7 +5282,7 @@ namespace Harmony3StrictCompat
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:CanStackWithAny"] = 0xFB49FAB0301CD932,
 			["EPrimeReadouts.GameCounts:AccumulateMap"] = 0x255B59E8018120AB,                           // EPrime's Readouts 1.7 DLLs, 2026-12-02 (belt stock; first 2026-11-21)
 			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
-			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x09D80ABDB9276A61,                               // Flourish - Combat Animations 2.1.5
+			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x75531E1DC71219AB,                               // Flourish - Combat Animations 2.1.5
 			["SmartDeconstruct.SmartDeconstructMod:getDesignation"] = 0x53C1CCCAD3316AC2,               // Smart Deconstruct 1.7
 			["UIRethemed.Notifications.StatusRow:Draw"] = 0xB549FE1D13FD9FC6,                               // UI Rethemed - Notifications 1.7, 2026-11-17 12:21 (hover card and motion now in Core)
 			["UIRethemed.Notifications.StatusRow:WidthFor"] = 0x42F95E7EEE9FBF57,
@@ -5321,7 +5323,7 @@ namespace Harmony3StrictCompat
 			["IdeologyPatch.LookChangeDesiredFix.LookChangeDesiredUtility:CanUseStyle"] = 0x59A806A930DD6F06, // 1trickPwnyta's Ideology Patch 1.6 DLL, 2026-11-21
 			["UIRethemed.ColonistCard.Card:get_ThemingHeader"] = 0xE0BB7E0F75774563,                     // UI Rethemed - Colonist Card 1.7, 2026-11-15 03:21
 			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0xAEE7C5E3526C174D,                        // the (bool order) overload, DLL of 2026-12-05
-			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0xED9E022B9869D83B,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
+			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0x596F21452BB436ED,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
 			["DOORAJP.ColonyKit.InfoButtons:DrawInspect"] = 0x2A14F07E5859D192,                                   // Colony Tabs Framework 1.7, DLL of 2026-11-29 13:50 (Catalog "C" button)
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0xA3EE8CB5304D5C02,                                // UI Rethemed - Info Card 1.7, DLL on disk 2026-12-12 13:51
@@ -5348,19 +5350,19 @@ namespace Harmony3StrictCompat
 			["RimWorld.AnomalyUtility:TryDuplicatePawn"] = 0x83D3AA9246A7FC7E,                         // game 1.7.5028, 2026-12-03 (hostile copies lose GCO's duplicate relation)
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
-			["QuietWonders.QWLife:FindAsleepRooms"] = 0x13C9BADB63EAC044,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0xEDA594602E414399,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
+			["QuietWonders.QWLife:FindAsleepRooms"] = 0xB7FFE3BCD8488C00,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
+			["QuietWonders.QWEffects:Moths"] = 0xA22F8A8ED90E951B,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xC722124B8CB357C4,                           // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0xA70D1BA3B1640155,
-			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0x9DF63391BADE5205,                       // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x783A6A0C6A1DACE6,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-19 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x196358D4E49C31B8,
-			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0xD6C9082F3F3DD595,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
-			["JobEffects.ToolAnimator:DrawHolster"] = 0x0D62022B84296E31,
-			["JobEffects.ArmRenderer:DrawArms"] = 0x5722EEF4AA2F23CF,
+			["GUIPerformancePatch.GppTls:Transpile"] = 0xB2EFAEA5E503ACC6,                           // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x9A3E632BE87947BF,
+			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0xA3E7183A006DD87B,                       // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x627BC85D9FE4ACF8,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-19 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["GUIPerformancePatch.GppFightTarget:Post"] = 0x9D2970269D468BB6,
+			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0x9EC6B3E2194EF8E0,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
+			["JobEffects.ToolAnimator:DrawHolster"] = 0x8A6974A2FE1FA56D,
+			["JobEffects.ArmRenderer:DrawArms"] = 0x95B2A54D9310BEC4,
 			["Verse.Reachability:CheckRegionBasedReachability"] = 0xAA8FAA3E4073A50B,                // game 1.7.5014, 2026-11-22 (reach flood memo)
 			["Verse.Reachability:QueueNewOpenRegion"] = 0xFA6B5CCF45870EFD,
 			["Verse.Reachability:CanReach"] = 0x49F0BF7A57E8E1D5,
@@ -5431,9 +5433,9 @@ namespace Harmony3StrictCompat
 			["Verse.CellInspectorDrawer:DrawMapInspector"] = 0xAC885AEF50EFF98C,
 			["Verse.CellInspectorDrawer:DrawWorldInspector"] = 0xB74C8C907324A8A7,
 			["Verse.Widgets:GetIconFor"] = 0xCAAD517F39B2A76C,                                         // (Thing, ...) overload, game 1.7.5014, 2026-11-22 (VEF floor graphic icon scale)
-			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:PotentialWorkThingsGlobal"] = 0x666AFF20872A52D4, // TD Enhancement Pack - Continued 1.7, 2026-11-20
-			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:NeedsRefill"] = 0xAB9469258996AC3D,          // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (urgent refill: cheap tests first)
-			["TD_Enhancement_Pack.Alert_NoBill:GetReport"] = 0x749F608E209682C4,
+			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:PotentialWorkThingsGlobal"] = 0x6B194DE993E18FAD, // TD Enhancement Pack - Continued 1.7, 2026-11-20
+			["TD_Enhancement_Pack.WorkGiver_HaulUrgentlyRefill:NeedsRefill"] = 0x33D2C3F09D5FF6F2,          // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (urgent refill: cheap tests first)
+			["TD_Enhancement_Pack.Alert_NoBill:GetReport"] = 0xCCD4217D374F59EC,
 			["HospitalityCasino.JobDriver_PlaySlotMachine+<>c__DisplayClass1_0:<MakeNewToils>b__1"] = 0x0D6426E34E862B9B, // Hospitality: Casino 1.7, DLL of 2026-10-29 (slot players without a recreation need)
 			["AncientMarketAI_Libraray.JobGier_EnterSubMap:TryGiveJob"] = 0x40F9C1A202E3AF3B,              // Ancient urban ruins, 1.6 DLL of 2025-12-11 (duty asked first)
 			["SatelliteMinimap.Feed:GatherCore"] = 0x8DE81F8EF7D9D5CA,                             // Satellite Minimap 1.1.2, DLL of 2026-10-09 (Mechanoids layer row, marker cap)
@@ -5518,8 +5520,8 @@ namespace Harmony3StrictCompat
 			["AlphaPrefabs.BlueprintUtils:get_ModActive"] = 0xC3CD31156D4B5E6D,                          // Alpha Prefabs 1.7, 2026-12-11 (Export button with Blueprints (Continued))
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:JobOnThing"] = 0x89D392C0934A73F0, // game 1.7, 2026-12-13 (old floor out before new terrain)
 			["RimWorld.WorkGiver_ConstructDeliverResourcesToBlueprints:HasJobOnThing"] = 0x9E8CDDEDCEEFD2D3, // game 1.7, 2026-12-13
-			["WorldMapLife.WMLLife:GravshipWay"] = 0x64B23E9C609CEBBB, // World Map in Motion, 2026-12-13 (no trail for a hidden ship)
-			["WorldMapLife.WMLLife:DrawFlight"] = 0x6F98DF783A2FC181, // World Map in Motion, 2026-12-13 (trail at ship height)
+			["WorldMapLife.WMLLife:GravshipWay"] = 0xDAED7877ACD2BD9B, // World Map in Motion, 2026-12-13 (no trail for a hidden ship)
+			["WorldMapLife.WMLLife:DrawFlight"] = 0x80DF0E002AD5D26C, // World Map in Motion, 2026-12-13 (trail at ship height)
 			["VOEAdditionalOutposts.Outpost_Ranch:get_ResultOptions"] = 0xD0A40317C29261B5, // VOE Additional Outposts 1.6, 2026-12-13 (steady egg count)
 			["RimWorld.Frame:CompleteConstruction"] = 0x7FB246B2394F879C,                                 // game 1.7, 2026-12-13
 			["ForgetfulMechResurrection.GameComponent_ForgetfulMechResurrection:RemoveMech"] = 0x1BC47D955C5954FC, // Forgetful Mech Resurrection 1.7, DLL of 2026-10-20 (dead mechanitor)

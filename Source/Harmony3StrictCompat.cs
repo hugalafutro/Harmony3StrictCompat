@@ -1124,6 +1124,7 @@ namespace Harmony3StrictCompat
 			HospitalityScoreLeavingMood.Init(harmony);
 			TrainingDummyWeaponSkin.Init(harmony);
 			FacelessHeadHediffNodes.Init(harmony);
+			WeatheringRestoreInCleaningArea.Init(harmony);
 		}
 
 		// ---- Altered Carbon + Too Many Mods: Cuirassier belt reload NRE ----
@@ -5529,6 +5530,13 @@ namespace Harmony3StrictCompat
 			["MoreIncidents.MOIncidentWorker_PodCrashTribal:TryExecuteWorker"] = 0x101E888C846FEE75,     // Mo'Events 1.7, DLL of 2026-11-16 (tribal aid faction pick)
 			["LivingBonds.JobGiver_FamilySkygaze:TryGiveJob"] = 0x2BD8F77FD7DB6CAB, // Living Bonds 1.7, DLL of 2026-12-06 (skygazing off schedule)
 			["RimWorld.GravshipUtility:GenerateGravship"] = 0x4B8C92FE1A227438,                           // game 1.7, 2026-12-13 (crew check at takeoff)
+			["Weathering.Host.WeatheringMod:Push"] = 0xED998F679E6CDEF0, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Host.SettingsWindow:Choice"] = 0x6A18E65D2F497F7A, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:Wanted"] = 0x5ACC35244F3678C7, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:WantedCell"] = 0xDF5AEF5D84687CD6, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:Step"] = 0xEB08A7EE94269F7B, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:StepCells"] = 0x28F27B1CD31AC324, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["CleaningAreaRelaunched.CleaningAreaRelaunched_Util:GetCleanArea"] = 0xD9B02D52DE61B82C, // Cleaning Area Relaunched 1.6, DLL of 2025-11-12 (cleaning area choice)
 		};
 
 		// "Namespace.Type:Method". Null and silent when the type (i.e. the mod) is absent. A missing method is an
@@ -14495,6 +14503,71 @@ namespace Harmony3StrictCompat
 				explosionSound: SoundDefOf.Explosion_FirefoamPopper, weapon: parent.def, postExplosionSpawnThingDef: ThingDefOf.Filth_FireFoam,
 				postExplosionSpawnChance: 1f, postExplosionSpawnThingCount: 1, applyDamageToExplosionCellsNeighbors: true);
 			fuel.ConsumeFuel(cost);
+		}
+	}
+	// Weathering + Cleaning Area Relaunched: Weathering's "Automatic restoration" setting offers Off / Home area /
+	// Restore zone. Colonists who clean carry the restore orders out, and with Cleaning Area Relaunched they clean a
+	// separate area, so a fourth choice "Cleaning area" (stored as autoRestore 3) restores inside that area.
+	// Weathering itself only knows modes 0-2: WeatheringMod.Push would turn 3 into Off, so a postfix maps it to Home
+	// mode (1) and sets useClean, and the four AutoRestore methods that fetch AreaManager.Home for Home mode get the
+	// cleaning area instead (transpiler, one get_Home call each). Without this fix a stored 3 reads as Off.
+	static class WeatheringRestoreInCleaningArea
+	{
+		static readonly string[] Keys = ["WX_AutoOff", "WX_AutoHome", "WX_AutoZone", "H3SC_WeatheringAutoClean"];
+		static System.Reflection.FieldInfo settings, autoRestore, mode;
+		static Func<Map, Area> cleanArea;
+		static bool useClean;
+
+		internal static void Init(Harmony harmony)
+		{
+			if (Harmony3StrictCompatMod.Target("Weathering.Host.WeatheringMod:Push") is not { } push) return;
+			if (Harmony3StrictCompatMod.Target("CleaningAreaRelaunched.CleaningAreaRelaunched_Util:GetCleanArea") is not { } get) return;
+			var choice = Harmony3StrictCompatMod.Target("Weathering.Host.SettingsWindow:Choice");
+			MethodInfo[] readers = [.. new[] { "Wanted", "WantedCell", "Step", "StepCells" }.Select(n => Harmony3StrictCompatMod.Target("Weathering.Upkeep.AutoRestore:" + n))];
+			settings = AccessTools.Field(push.DeclaringType, "settings");
+			autoRestore = AccessTools.Field("Weathering.Host.WeatheringSettings:autoRestore");
+			mode = AccessTools.Field("Weathering.Upkeep.AutoRestore:Mode");
+			if (choice == null || readers.Contains(null) || settings == null || autoRestore == null || mode == null)
+			{
+				Log.Error("[Harmony3StrictCompat] Weathering cleaning area choice: a Weathering member is gone, fix not applied");
+				return;
+			}
+			cleanArea = AccessTools.MethodDelegate<Func<Map, Area>>(get);
+			foreach (var reader in readers)
+				harmony.Patch(reader, transpiler: new HarmonyMethod(typeof(WeatheringRestoreInCleaningArea), nameof(HomeToClean)));
+			harmony.Patch(push, postfix: new HarmonyMethod(typeof(WeatheringRestoreInCleaningArea), nameof(Pushed)));
+			harmony.Patch(choice, prefix: new HarmonyMethod(typeof(WeatheringRestoreInCleaningArea), nameof(FourChoices)));
+		}
+
+		static void FourChoices(string key, ref string[] keys)
+		{
+			if (key == "WX_AutoRestore") keys = Keys;
+		}
+
+		static void Pushed(object __instance)
+		{
+			useClean = settings.GetValue(__instance) is { } s && (int)autoRestore.GetValue(s) == 3;
+			if (useClean) mode.SetValue(null, 1);
+		}
+
+		static Area CleanOrHome(AreaManager areas) => useClean ? cleanArea(areas.map) ?? areas.Home : areas.Home;
+
+		static IEnumerable<CodeInstruction> HomeToClean(IEnumerable<CodeInstruction> instructions)
+		{
+			var home = AccessTools.PropertyGetter(typeof(AreaManager), nameof(AreaManager.Home));
+			int replaced = 0;
+			foreach (var ins in instructions)
+			{
+				if (ins.Calls(home))
+				{
+					replaced++;
+					ins.opcode = System.Reflection.Emit.OpCodes.Call;
+					ins.operand = AccessTools.Method(typeof(WeatheringRestoreInCleaningArea), nameof(CleanOrHome));
+				}
+				yield return ins;
+			}
+			if (replaced != 1)
+				Log.Error($"[Harmony3StrictCompat] Weathering cleaning area choice: expected 1 AreaManager.Home read, found {replaced}");
 		}
 	}
 }

@@ -5105,9 +5105,9 @@ namespace Harmony3StrictCompat
 			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Prefix"] = 0xF016C9608CB03F43,       // VEF 1.7, 2026-12-12 (NaN __state sentinel; still mutates shared range)
 			["VEF.Weapons.VerbUtility+VerbProperties_AdjustedRange_Patch:Finalizer"] = 0x3E2CE933C3DFA2A5,
 			["TriumphantResearch.Window_ResearchComplete:.ctor"] = 0xC0C2E8626AE0A3CB,                            // Triumphant Research, DLL of 2026-12-06 03:58 (Debug build)
-			["GiddyUp.IsMountableUtility:IsMountable"] = 0x9158721D61502B63,                                   // Giddy-Up 2 Continued 1.7, 2026-11-18 (no forbidden / allowed-area test on the animal)
-			["GiddyUp.MountUtility:Dismount"] = 0x4D071C5677D8DCC2,                                                // Giddy-Up 2 Continued 1.7, 2026-11-09 (Dismount still parks lord animals)
-			["GiddyUp.Jobs.JobDriver_Mounted:RiderShouldDismount"] = 0xD640A3387DDD8D48,                          // Giddy-Up 2 Continued 2.2.5, 2026-11-25 (parking re-path to a building's centre cell)
+			["GiddyUp.IsMountableUtility:IsMountable"] = 0xB1310B3C05E94160,                                   // Giddy-Up 2 Continued 1.7, DLL of 2026-12-20 (no forbidden / allowed-area test on the animal)
+			["GiddyUp.MountUtility:Dismount"] = 0x1C495C1660E78AF9,                                                // Giddy-Up 2 Continued 1.7, DLL of 2026-12-20 (Dismount still parks lord animals)
+			["GiddyUp.Jobs.JobDriver_Mounted:RiderShouldDismount"] = 0x0B5C8A2E59A39C02,                          // Giddy-Up 2 Continued 2.2.5, DLL of 2026-12-20 (parking re-path to a building's centre cell)
 			["RimWorldWaves.Swimming:Limits"] = 0x54BD8D57414EBBB4,                                            // RimWorld: Waves 1.5.2, 2026-12-10 (drowning hediff instead of Anesthetic)
 			["PositiveConnectionsNmSpc.RoomRoleWorker_Den:CountDoors"] = 0x3CD5612235092B15,                                    // Positive Connections 1.7, 2026-11-15
 			["GojisMiscGenes.InteractionWorker_Interacted_Patch:Postfix"] = 0x0DC1938A4ABAED83,                       // Goji's Misc Genes 1.7, 2026-11-15
@@ -5268,7 +5268,7 @@ namespace Harmony3StrictCompat
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x92B678A273E87929,                           // Colony Manager Redux 0.26.0, DLL of 2026-12-17 07:34
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8B09360C156DCDBD,                           // Colony Manager Redux 0.27.0, DLL of 2026-12-20
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x04FCC7C113848BF8,                           // game 1.7.5014, 2026-11-21 (no group frame)
@@ -5479,9 +5479,9 @@ namespace Harmony3StrictCompat
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
 			["UIRethemed.Plants.PlantHere:Cells"] = 0x16BDE2378485328E,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-13 (no light warning for cave plants that live in light)
 			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x92B678A273E87929,
-			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0xE0E691AC8CDEBFD3,     // Colony Manager Redux 0.26.0, DLL of 2026-12-17
-			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x34B5B2EC3928D956,
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8B09360C156DCDBD,
+			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0xEDD23D6F9184B968,     // Colony Manager Redux 0.27.0, DLL of 2026-12-20
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x84B03C093EDC853B,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12

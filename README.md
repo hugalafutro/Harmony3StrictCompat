@@ -335,7 +335,7 @@ Build: `Tools/build.ps1` (compiles `Source/*.cs` against the game's DLLs into `1
 <!-- MODLIST:START -->
 ## Active mod list
 
-780 mods in load order, RimWorld 1.7.5041 rev1065. Generated from ModsConfig.xml by `Tools/modlist.py`.
+781 mods in load order, RimWorld 1.7.5041 rev1065. Generated from ModsConfig.xml by `Tools/modlist.py`.
 
 | # | Mod | Package ID |
 |---:|---|---|
@@ -1111,12 +1111,13 @@ Build: `Tools/build.ps1` (compiles `Source/*.cs` against the game's DLLs into `1
 | 770 | [[sbz] Retexture Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=2848805038) | `jgh.retexturepack` |
 | 771 | [Clean Textures](https://steamcommunity.com/sharedfiles/filedetails/?id=2865361569) | `ih.clean.textures` |
 | 772 | [Adjustments for Reel's Facial Animation Textures](https://steamcommunity.com/sharedfiles/filedetails/?id=3429452043) | `sd.fa.reelsadjustments` |
-| 773 | [Pacing Manager](https://steamcommunity.com/sharedfiles/filedetails/?id=3613142246) | `ferny.pacingmanager` |
-| 774 | [Float Menu Performance Optimizer](https://steamcommunity.com/sharedfiles/filedetails/?id=3784467506) | `vorsel.floatmenuperformanceoptimizer` |
-| 775 | [Save Your Storage and Tick Every Minute](https://steamcommunity.com/sharedfiles/filedetails/?id=3795549633) | `nanaloveyuki.saveyourstorageandtickeveryminute` |
-| 776 | [Architect Menu Optimizer](https://steamcommunity.com/sharedfiles/filedetails/?id=3697920753) | `mrk.architectmenuoptimizer` |
-| 777 | [Facial Animation Performance Patch](https://steamcommunity.com/sharedfiles/filedetails/?id=3790129900) | `astryl.facialanimationperformancepatch` |
-| 778 | [Dubs Performance Analyzer](https://steamcommunity.com/sharedfiles/filedetails/?id=2038874626) | `dubwise.dubsperformanceanalyzer.steam` |
-| 779 | [Consistent Text](https://steamcommunity.com/sharedfiles/filedetails/?id=3578462306) | `ferny.consistenttext` |
-| 780 | [Local Tweaks (sammael)](https://github.com/hugalafutro/LocalTweaks) | `sammael.localtweaks` |
+| 773 | [Upscaled - Vanilla Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3856260861) | `ntxt.upscaled.coreweapons` |
+| 774 | [Pacing Manager](https://steamcommunity.com/sharedfiles/filedetails/?id=3613142246) | `ferny.pacingmanager` |
+| 775 | [Float Menu Performance Optimizer](https://steamcommunity.com/sharedfiles/filedetails/?id=3784467506) | `vorsel.floatmenuperformanceoptimizer` |
+| 776 | [Save Your Storage and Tick Every Minute](https://steamcommunity.com/sharedfiles/filedetails/?id=3795549633) | `nanaloveyuki.saveyourstorageandtickeveryminute` |
+| 777 | [Architect Menu Optimizer](https://steamcommunity.com/sharedfiles/filedetails/?id=3697920753) | `mrk.architectmenuoptimizer` |
+| 778 | [Facial Animation Performance Patch](https://steamcommunity.com/sharedfiles/filedetails/?id=3790129900) | `astryl.facialanimationperformancepatch` |
+| 779 | [Dubs Performance Analyzer](https://steamcommunity.com/sharedfiles/filedetails/?id=2038874626) | `dubwise.dubsperformanceanalyzer.steam` |
+| 780 | [Consistent Text](https://steamcommunity.com/sharedfiles/filedetails/?id=3578462306) | `ferny.consistenttext` |
+| 781 | [Local Tweaks (sammael)](https://github.com/hugalafutro/LocalTweaks) | `sammael.localtweaks` |
 <!-- MODLIST:END -->

@@ -935,6 +935,8 @@ namespace Harmony3StrictCompat
 				}
 				else uirPlacedDraw = null;
 				uirResolveCall = uirResolve;
+				if (Target("UIRethemed.Notifications.MessageStack:get_Wanted") is { } uirOwnStack)
+					uirOwnMessageStack = (Func<bool>)uirOwnStack.CreateDelegate(typeof(Func<bool>));
 				UirMessagesSectionSetup(harmony);
 				harmony.Patch(AccessTools.Method(typeof(Messages), nameof(Messages.MessagesDoGUI)),
 					prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesInStack)));
@@ -991,20 +993,6 @@ namespace Harmony3StrictCompat
 					Log.Error("[Harmony3StrictCompat] UI Rethemed - Colonist Card: Card.headerSlots / headerEnd are gone, header button tooltips not moved");
 				else if (Target("TD_Enhancement_Pack.JumpToSelection:Postfix") is { } tdJump)
 					harmony.Patch(tdJump, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccTipInLastSlot)));
-			}
-			// Rows is fingerprinted only: the height worked out below mirrors its 174 px column / 28 px row grid.
-			if (Target("UIRethemed.ColonistCard.Card:LaidOutHeight") is { } uirccLaidOut && Target("UIRethemed.ColonistCard.Card:Several") is { } uirccSeveral
-				&& Target("UIRethemed.ColonistCard.SelectionCard:Rows") != null)
-			{
-				uirCardSettings ??= AccessTools.Field(AccessTools.TypeByName("UIRethemed.ColonistCard.UIRethemedColonistCardMod"), "Settings");
-				uirccDynamicHeight = AccessTools.Field(AccessTools.TypeByName("UIRethemed.ColonistCard.UIRethemedColonistCardSettings"), "dynamicHeight");
-				if (uirCardSettings == null || uirccDynamicHeight?.FieldType != typeof(bool))
-					Log.Error("[Harmony3StrictCompat] UI Rethemed - Colonist Card: Settings.dynamicHeight is gone, the card for several selected things keeps its full height");
-				else
-				{
-					harmony.Patch(uirccSeveral, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccSeveralMeasure)));
-					harmony.Patch(uirccLaidOut, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirccSeveralHeight)));
-				}
 			}
 			foreach (var inspectorPart in new[] { "OnGUI", "DrawRow", "DrawThingRow", "DrawHeader", "DrawDivider", "DrawMapInspector", "DrawWorldInspector" })
 				if (Target("Verse.CellInspectorDrawer:" + inspectorPart) is { } cellInspector)
@@ -1156,31 +1144,6 @@ namespace Harmony3StrictCompat
 		static void QwMothsVacRoofEnd(bool __state)
 		{
 			if (__state) vgeCountVacRoofed.SetValue(null, false);
-		}
-
-		// ---- UI Rethemed - Colonist Card: short card for several selected things (personal tweak) ----
-		static FieldInfo uirccDynamicHeight;
-		static float uirccRowsTop;
-		static int uirccRowsColumns;
-
-		// Several things selected: UI Rethemed keeps the card at its full 308 px and lists the things down one column.
-		// SelectionCard.Rows already starts a new column when the height runs out, so a card only as tall as the rows
-		// need spreads them over the width. Where the rows start and how many columns fit is taken from the last
-		// draw (as UIR's own dynamic height does), so the very first such card is full height for one frame.
-		static void UirccSeveralMeasure(Rect inRect, Rect panel, Rect slot)
-		{
-			uirccRowsTop = (slot.width > 0f ? slot.yMax : panel.y + 32f) + 4f - inRect.y;
-			uirccRowsColumns = Mathf.Max(1, Mathf.FloorToInt((inRect.width - 20f) / 174f));
-		}
-
-		static void UirccSeveralHeight(IInspectPane pane, ref float __result)
-		{
-			if (uirccRowsColumns == 0 || pane is not MainTabWindow_Inspect || Find.Selector.NumSelected < 2) return;
-			if (uirCardSettings.GetValue(null) is not { } settings || !(bool)uirccDynamicHeight.GetValue(settings)) return;
-			int rows = (Find.Selector.NumSelected + uirccRowsColumns - 1) / uirccRowsColumns;
-			// 12 = the margins under the rows; 1 spare so rounding at a card scale other than 1 never costs the last row.
-			// More rows than the full height holds: unchanged, UIR scrolls.
-			__result = Mathf.Min(__result, uirccRowsTop + rows * 28f - 4f + 12f + 1f);
 		}
 
 		// ---- Log archive (personal tooling) ----
@@ -2394,12 +2357,20 @@ namespace Harmony3StrictCompat
 				Log.Error($"[Harmony3StrictCompat] UI Rethemed - Notifications now defines HudSection {Enum.ToObject(sectionType, UirMessagesSectionValue)}: Messages roll-up off, redo it");
 				return;
 			}
+			uirNotifSettings = AccessTools.Field(AccessTools.TypeByName("UIRethemed.Notifications.UIRethemedNotificationsMod"), "Settings");
+			uirFoldedSections = uirNotifSettings == null ? null : AccessTools.Field(uirNotifSettings.FieldType, "foldedSections");
+			if (uirFoldedSections?.FieldType != typeof(HashSet<string>))
+			{
+				Log.Error("[Harmony3StrictCompat] UI Rethemed - Notifications: Settings.foldedSections is no longer a set of names: Messages roll-up off, redo it");
+				return;
+			}
 			uirMessagesSection = Enum.ToObject(sectionType, UirMessagesSectionValue);
 			uirHeadingShows = shows; uirHeadingFolded = folded; uirHeadingDraw = draw; uirHeadingWidth = widthFor;
 			uirColumnShared = (Func<float>)shared.CreateDelegate(typeof(Func<float>));
 			harmony.Patch(shared, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirSharedWithMessages)));
 			harmony.Patch(nameOf, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesSectionName)));
 			harmony.Patch(iconOf, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesSectionIcon)));
+			harmony.Patch(folded, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesSectionFolded)));
 			harmony.Patch(unseen, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesSectionUnseen)));
 			harmony.Patch(see, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirMessagesSectionSee)));
 			harmony.Patch(widestName, postfix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(UirWidestWithMessages)));
@@ -2423,6 +2394,17 @@ namespace Harmony3StrictCompat
 		{
 			if (Convert.ToInt32(section) != UirMessagesSectionValue) return true;
 			__result = 0;
+			return false;
+		}
+
+		// Since 2026-12-21 Folded looks the section's name up in an array of UIR's 3 names, so value 3 would throw. Toggle
+		// still stores a folded section by the enum's text, which for the unused value is "3". Only asked for while UIR's
+		// "section headings" setting is on (Shows).
+		static FieldInfo uirNotifSettings, uirFoldedSections;
+		static bool UirMessagesSectionFolded(object section, ref bool __result)
+		{
+			if (Convert.ToInt32(section) != UirMessagesSectionValue) return true;
+			__result = ((HashSet<string>)uirFoldedSections.GetValue(uirNotifSettings.GetValue(null))).Contains(uirMessagesSection.ToString());
 			return false;
 		}
 
@@ -2471,8 +2453,16 @@ namespace Harmony3StrictCompat
 			return uirMessageStyles = styles;
 		}
 
+		static Func<bool> uirOwnMessageStack;
+
 		static bool UirMessagesInStack()
 		{
+			// UIR's own "Messages with alerts" setting (2026-12-21, off by default) draws them in its column itself.
+			if (uirOwnMessageStack?.Invoke() == true)
+			{
+				uirMessagesWanted = 0f;
+				return true;
+			}
 			int position = (int)uirPositionCall.Invoke(null, null);
 			bool hanging = position == uirMiddleRight || position == uirTopRight;
 			if (Current.ProgramState != ProgramState.Playing || Find.LetterStack == null || Find.Alerts == null
@@ -5053,8 +5043,8 @@ namespace Harmony3StrictCompat
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,
 			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
 			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0xB6482A87A90DA315,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
-			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0x00132F0F81DC7AF4,                              // Event Image Popup, DLL of 2026-12-19 (only Dialog_NodeTree inside a letter or incident scope)
-			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0x1711E1938DBBA604,
+			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0x577D8B023DC1FF74,                              // Event Image Popup, DLL of 2026-12-21 (only Dialog_NodeTree inside a letter or incident scope)
+			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0xE3A0FCDD2897D124,
 			["RimWorld.CompShuttle:CompTick"] = 0xD2077644A5130B15,
 			["RimWorld.CompRechargeable:CompTick"] = 0xEC6B05C5CFC241B6,                                     // game 1.7.5014, 2026-11-24 (recharge bar inside a one-tile-tall machine)
 			["Verse.SubEffecter_ProgressBar:SubEffectTick"] = 0x5876435E247BE0A4,                            // game 1.7.5028, 2026-12-03 (new mote when the old one expired)
@@ -5144,7 +5134,7 @@ namespace Harmony3StrictCompat
 			["TD_Enhancement_Pack.Alert_Deterioration:get_DeterioratingThings"] = 0x8688253F003CA978,       // TD Enhancement Pack 1.7, 2026-11-12
 			["TD_Enhancement_Pack.Alert_Deterioration+<get_DeterioratingThings>d__1:MoveNext"] = 0x95405C5EC985CBB7,
 			["TD_Enhancement_Pack.SkillLearningIndicator:LabelLearning"] = 0x8181B612024A371A,             // TD Enhancement Pack 1.7, DLL of 2026-10-22
-			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x19FDB15C64B37683,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-15
+			["UIRethemed.ColonistCard.Glance:DrawSkill"] = 0x2E3653F3135D557A,                             // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-21
 			["VanillaQuestsExpandedAncients.Building_PneumaticTubeLaunchPort:Deliver"] = 0x824DD22872D97BE7, // VQE Ancients 1.6 build, DLL of 2026-10-06
 			["VanillaQuestsExpandedAncients.Window_GeneChoice:DoWindowContents"] = 0x1AD9A71ABB4E3F70,
 			["VanillaQuestsExpandedAncients.Building_ArchogenInjector:ApplyFacilityModifiers"] = 0x05F326E930957B81,
@@ -5213,8 +5203,8 @@ namespace Harmony3StrictCompat
 			["VanillaSocialInteractionsExpanded.Thought_CuredMyFriend:get_LabelCap"] = 0xF477C9F6906F455E,   // VSIE 1.7, 2026-11-06
 			["VanillaSocialInteractionsExpanded.VSIE_Utils:HaveNoticedTale"] = 0x006E2ED82BADE12D,
 			["VanillaSocialInteractionsExpanded.InteractionWorker_Teaching:Interacted"] = 0x44695C314070FC12,
-			["YayoAnimation.HarmonyPatches.PawnPatches.ParallelGetPreRenderResultsPatch:DataFor"] = 0x70EEFE43592C82C3, // Flourish Everyday 1.7, 2026-10-25
-			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x817B489F5395FF01,                // Flourish Everyday 1.7, 2026-10-25
+			["YayoAnimation.HarmonyPatches.PawnPatches.ParallelGetPreRenderResultsPatch:DataFor"] = 0xF732083532F01B68, // Flourish Everyday 1.7, 2026-10-25
+			["Flourish.Everyday.JobAnimationWorker_Anchored:Evaluate"] = 0x64CD80134CAC984B,                // Flourish Everyday 1.7, 2026-10-25
 			["VFETribals.FactionUIUtility_DoWindowContents_Patch:Postfix"] = 0x8824F2B542A8AC6E,             // VFE Tribals 1.6 build, 2026-10-14
 			["UIRethemed.Factions.FactionsTab:Themed"] = 0x2C28E9ECF64A340C,                               // UI Rethemed - Factions 1.7, DLL of 2026-11-23 10:30
 			["UIRethemed.Core.CoreWidgets:Button"] = 0x804BFB694C25E5B4,                             // UI Rethemed - Core 1.7, DLL of 2026-12-07
@@ -5268,7 +5258,7 @@ namespace Harmony3StrictCompat
 			["AdaptiveMealBill.AdaptiveRecipeSelection:RecoverRecipe"] = 0x62FA21FEB38C0B91,             // AdaptiveMealBill 1.7, DLL of 2026-11-08
 			["UIRethemed.InspectorTabs.CareSwitchDef:For"] = 0x89A4F052709A94C2,                        // UI Rethemed - Inspector Tabs 1.7, DLL of 2026-11-21 04:39
 			["AutoExtractGenes.Utils:GetAutoExtractGenesComponent"] = 0x41DC32D5B21682AC,                // AutoExtractGenes 1.7, DLL of 2026-11-08
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8B09360C156DCDBD,                           // Colony Manager Redux 0.27.0, DLL of 2026-12-20
+			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x58E2F801CEB2B8B6,                           // Colony Manager Redux 0.27.0, DLL of 2026-12-21
 			["VFEF.CompScaresAnimals:ScareAnimals"] = 0xA4407F9189E92650,                               // VFE Farming (1.6 DLL), 2026-11-13
 			["VanillaFurnitureExpandedFactory.Building_Conveyor:TryDumpItem"] = 0x5B9EDCBDDDB0391C,      // VFE Factory 1.7, DLL of 2026-12-04
 			["RimWorld.ColonistBarColonistDrawer:DrawGroupFrame"] = 0x04FCC7C113848BF8,                           // game 1.7.5014, 2026-11-21 (no group frame)
@@ -5285,32 +5275,33 @@ namespace Harmony3StrictCompat
 			["EPrimeReadouts.Core.CountAccumulator:AddSearch"] = 0xE69747BE857794A9,
 			["Flourish.AnimEventWorkers:HasMuzzle"] = 0x75531E1DC71219AB,                               // Flourish - Combat Animations 2.1.5
 			["SmartDeconstruct.SmartDeconstructMod:getDesignation"] = 0x53C1CCCAD3316AC2,               // Smart Deconstruct 1.7
-			["UIRethemed.Notifications.StatusRow:Draw"] = 0xB549FE1D13FD9FC6,                               // UI Rethemed - Notifications 1.7, 2026-11-17 12:21 (hover card and motion now in Core)
-			["UIRethemed.Notifications.StatusRow:WidthFor"] = 0x42F95E7EEE9FBF57,
-			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xC387093A90BF6276,
-			["UIRethemed.Notifications.Placement:ColumnX"] = 0x528ECB696ED32DC5,
-			["UIRethemed.Notifications.Placement:get_Position"] = 0x6ECF29967B065DAD,
+			["UIRethemed.Notifications.StatusRow:Draw"] = 0xD23186DDA6F33A96,                               // UI Rethemed - Notifications 1.7, 2026-11-17 12:21 (hover card and motion now in Core)
+			["UIRethemed.Notifications.StatusRow:WidthFor"] = 0xDE6D5754CC8B4BAB,
+			["UIRethemed.Notifications.NotificationStyles:Resolve"] = 0xD6AA24122F1E5C85,
+			["UIRethemed.Notifications.Placement:ColumnX"] = 0x578F97BA94633EA5,
+			["UIRethemed.Notifications.Placement:get_Position"] = 0xB8DE2897560307DB,
 			["UIRethemed.Core.ThemeMotion:Hover"] = 0xCCC3FB18C99CD8DE,
-			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0xACDFE60062D64E45,
+			["UIRethemed.Notifications.Patch_Messages_MessagesDoGUI:Transpiler"] = 0x7D93EBC05350A029,
 			["UIRethemed.Core.HoverCard:Region"] = 0x9571B3DB6ACA879E,
 			["UIRethemed.Core.HoverCard:DrawPlaced"] = 0xB4042FCFFBD54522,
 			["UIRethemed.Core.HoverCard:PlacedSize"] = 0x972631D9367C7836,
-			["UIRethemed.Notifications.Placement:BesideX"] = 0xA31E5B2DD1029F38,
-			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x2740117698D12DDF,
-			["UIRethemed.Notifications.SectionHeading:Folded"] = 0xC7065D0A7B1CD8EF,
-			["UIRethemed.Notifications.SectionHeading:Draw"] = 0xCA9F5C678C3AA859,
-			["UIRethemed.Notifications.SectionHeading:WidthFor"] = 0xA1BE6F33F29BE815,
-			["UIRethemed.Notifications.SectionHeading:NameOf"] = 0xBCAEC681B6AFC289,
-			["UIRethemed.Notifications.SectionHeading:IconOf"] = 0xF5B3C0AB9B44F4CD,
-			["UIRethemed.Notifications.HudColumn:get_Shared"] = 0x988034E20B11195F,
-			["UIRethemed.Notifications.SectionHeading:Unseen"] = 0xA710391DF5DC70F6,
-			["UIRethemed.Notifications.SectionHeading:See"] = 0xABAB28BB887E4745,
-			["UIRethemed.Notifications.SectionHeading:get_WidestName"] = 0x2CA55410024AF00B,
-			["UIRethemed.Notifications.Placement:TopStart"] = 0x1283484B910AD543,
-			["UIRethemed.Notifications.FoodReadout:Read"] = 0x88BE6BB779CEDD47,                          // UIR Notifications 1.7, 2026-11-17
-			["UIRethemed.Notifications.FoodReadout:Draw"] = 0xB37E72516A5FF8D3,
-			["UIRethemed.ColonistCard.InfoList:Defer"] = 0xA6C973D7AD3AEB55,                            // UIR Colonist Card 1.7, DLL of 2026-12-15
-			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0xE1BA4E23C5784315,                          // UIR Colonist Card 1.7, DLL of 2026-12-15
+			["UIRethemed.Notifications.MessageStack:get_Wanted"] = 0x55E478C2D3BF1481,                          // UIR Notifications 1.7, DLL of 2026-12-21 (its own "Messages with alerts" setting)
+			["UIRethemed.Notifications.Placement:BesideX"] = 0x443ADE195EDD4769,
+			["UIRethemed.Notifications.SectionHeading:Shows"] = 0x6A58371B239B2B44,
+			["UIRethemed.Notifications.SectionHeading:Folded"] = 0x89D3B5C99F204E80,
+			["UIRethemed.Notifications.SectionHeading:Draw"] = 0x4027E3CEFAFBFF4D,
+			["UIRethemed.Notifications.SectionHeading:WidthFor"] = 0xB92F10819AFDB111,
+			["UIRethemed.Notifications.SectionHeading:NameOf"] = 0xB5411DE27FE5D944,
+			["UIRethemed.Notifications.SectionHeading:IconOf"] = 0x10AE3A07CD0B3E14,
+			["UIRethemed.Notifications.HudColumn:get_Shared"] = 0xEF8A942AD65AAFBC,
+			["UIRethemed.Notifications.SectionHeading:Unseen"] = 0x1C9A96D69B62EC6B,
+			["UIRethemed.Notifications.SectionHeading:See"] = 0x62B96389DA241399,
+			["UIRethemed.Notifications.SectionHeading:get_WidestName"] = 0x9904994BD4085E1E,
+			["UIRethemed.Notifications.Placement:TopStart"] = 0xA3DAC4BB2E00BDE8,
+			["UIRethemed.Notifications.FoodReadout:Read"] = 0x5A30A43C7C543CC6,                          // UIR Notifications 1.7, 2026-11-17
+			["UIRethemed.Notifications.FoodReadout:Draw"] = 0x1475B28D8A0FC8FA,
+			["UIRethemed.ColonistCard.InfoList:Defer"] = 0xEDA1935960273655,                            // UIR Colonist Card 1.7, DLL of 2026-12-21
+			["UIRethemed.ColonistCard.InfoList:DrawRow"] = 0x6C101F6F790B0573,                          // UIR Colonist Card 1.7, DLL of 2026-12-21
 			["AutoCastSpecialistCommands.AutoCastToilInjector:Inject"] = 0x68EDEC90F35FF797,             // Auto-Cast Specialist Commands 1.7, 2026-10-12
 			["AutoCastSpecialistCommands.Patch_JobDriver_Mine_MakeNewToils:Postfix"] = 0x9FAC641C9EE82C39,
 			["AutoCastSpecialistCommands.Patch_Pawn_GetGizmos:GizmoOnGUIPrefix"] = 0xDA6444EC5E5D0564,
@@ -5322,16 +5313,13 @@ namespace Harmony3StrictCompat
 			["AlteredCarbon.JobGiver_Reload_TryGiveJob_Patch:Postfix"] = 0xAA1E07B7E7346A11,             // Altered Carbon 2 1.6 DLL, 2026-10-29
 			["AlteredCarbon.FloatMenuOptionProvider_ChargeCuirassierBelt:GetSingleOptionFor"] = 0x5D80BB0A8B440A5E,
 			["IdeologyPatch.LookChangeDesiredFix.LookChangeDesiredUtility:CanUseStyle"] = 0x59A806A930DD6F06, // 1trickPwnyta's Ideology Patch 1.6 DLL, 2026-11-21
-			["UIRethemed.ColonistCard.Card:get_ThemingHeader"] = 0xE0BB7E0F75774563,                     // UI Rethemed - Colonist Card 1.7, 2026-11-15 03:21
-			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0xAEE7C5E3526C174D,                        // the (bool order) overload, DLL of 2026-12-05
+			["UIRethemed.ColonistCard.Card:get_ThemingHeader"] = 0xFA348864702D556D,                     // UI Rethemed - Colonist Card 1.7, 2026-11-15 03:21
+			["UIRethemed.ColonistCard.Card:NextHeaderSlot"] = 0xF4AE521C28B05FF7,                        // the (bool order) overload, DLL of 2026-12-21
 			["TD_Enhancement_Pack.JumpToSelection:Postfix"] = 0x596F21452BB436ED,                         // TD Enhancement Pack - Continued 1.7, DLL of 2026-10-22 (eye button tooltip)
 			["DOORAJP.ColonyKit.InfoButtons:DrawInspect"] = 0x2A14F07E5859D192,                                   // Colony Tabs Framework 1.7, DLL of 2026-11-29 13:50 (Catalog "C" button)
 			["DOORAJP.ColonyKit.InfoButtons:DrawCard"] = 0xF2DB3CE36660219B,
 			["UIRethemed.InfoCard.InfoCardWindow:TitleTools"] = 0xA3EE8CB5304D5C02,                                // UI Rethemed - Info Card 1.7, DLL on disk 2026-12-12 13:51
 			["UIRethemed.InfoCard.InfoCardWindow:Themed"] = 0x74C82F9678B65B24,
-			["UIRethemed.ColonistCard.Card:LaidOutHeight"] = 0x9D095923820A1081,                       // UI Rethemed - Colonist Card 1.7, DLL of 2026-12-15 (short card for several selected things)
-			["UIRethemed.ColonistCard.Card:Several"] = 0x9C8BE4E73BBE888F,
-			["UIRethemed.ColonistCard.SelectionCard:Rows"] = 0xB142FC818CE1CDC9,
 			["UIRethemed.Architect.DetailsPanel:Header"] = 0xEB22DB607D0A5181,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-11 (names on two lines)
 			["UIRethemed.Architect.DesignatorGrid:FitName"] = 0x96B6CEDE3EA97814,
 			["UIRethemed.Architect.ArchitectTab:Opened"] = 0x0EE6F0944B02FFF8,                         // UI Rethemed - Architect 1.7, DLL of 2026-12-02 (groups folded on first open)
@@ -5356,11 +5344,11 @@ namespace Harmony3StrictCompat
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0xE1A1A084CD2D6753,       // VGE 1.7, DLL of 2026-12-04
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["GUIPerformancePatch.GppTls:Transpile"] = 0xB2EFAEA5E503ACC6,                           // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppTls:Transpile/MoveNext"] = 0x9A3E632BE87947BF,
-			["GUIPerformancePatch.GppAtcLock17:PostRead"] = 0xA3E7183A006DD87B,                       // WOWGAG 1.7, DLL of 2026-12-19 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["GUIPerformancePatch.GppFightTarget:Pre"] = 0x627BC85D9FE4ACF8,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-19 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["GUIPerformancePatch.GppFightTarget:Post"] = 0x9D2970269D468BB6,
+			["WPP.WppTls:Transpile"] = 0xA0048938547E2360,                           // WOWGAG 1.7, DLL of 2026-12-21, GUIPerformancePatch.Gpp* until then (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["WPP.WppTls:Transpile/MoveNext"] = 0x9C838EE4D2B5CE15,
+			["WPP.WppAtcLock17:PostRead"] = 0xF99ED2475D2F9AC1,                       // WOWGAG 1.7, DLL of 2026-12-21 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["WPP.WppFightTarget:Pre"] = 0x77AED6A245E36EF9,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-21 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["WPP.WppFightTarget:Post"] = 0xC07813978FFB04B3,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0x9EC6B3E2194EF8E0,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x8A6974A2FE1FA56D,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x95B2A54D9310BEC4,
@@ -5372,7 +5360,6 @@ namespace Harmony3StrictCompat
 			["Verse.AI.HaulAIUtility:FindFixedIngredientCount"] = 0xDB64D87BE61112CD,                // game 1.7.5014, 2026-11-22 (ingredient search with nothing on the map)
 			["RimWorld.WorkGiver_Scanner:PotentialWorkThingsGlobal"] = 0x085B7607B50E566B,           // game 1.7.5014, 2026-11-22 (bill work givers search their own benches)
 			["RimWorld.WorkGiver_DoBill:JobOnThing"] = 0xBFD5F32AA2E1FB24,
-			["RimWorld.GravshipPlacementUtility:CopyAreasIntoMap"] = 0x80877D1B750C208F,              // game 1.7, 2026-12-15
 			["Verse.Area:Set"] = 0x15635A116213054F,                                                 // game 1.7, 2026-12-15
 			["Verse.AreaManager:AreaManagerUpdate"] = 0x07EA9CFA0E60B1F5,                            // game 1.7, 2026-12-15
 			["HaulersDream.StorageCommitments:MeasureGroupUncached"] = 0x6A776AD2EB083DFF,                   // Hauler's Dream 1.6 build, DLL of 2026-08-10 (room scan counts en-route claims)
@@ -5452,7 +5439,7 @@ namespace Harmony3StrictCompat
 			["GestaltEngine.Pawn_MechanitorTracker_TotalBandwidth:Postfix"] = 0x0EC9EB0D9944A015,
 			["GestaltEngine.Pawn_MechanitorTracker_TotalAvailableControlGroups:Postfix"] = 0xFCF962DDDF01E3FC,
 			["RimWorld.WealthWatcher:ForceRecount"] = 0x3A763AD62ABD4019,                                             // game 1.7.5028, 2026-12-16 (recount must not abort map init)
-			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x07FF1120A8737E5D,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-08 (long status in the small font)
+			["UIRethemed.LoadingScreen.LoadingWindow:TitleBar"] = 0x50E07F49A71C55D1,                             // UI Rethemed - Loading Screen 1.7, DLL of 2026-12-21 (long status in the small font)
 			["UIRethemed.InspectorTabs.GearTab:AddCompared"] = 0xC7B37E8A08A1E516,                              // UI Rethemed 1.7, DLL on disk 2026-12-12 (compare gear with the same wielder)
 			["RimWorld.StatWorker_MeleeAverageDPS:GetCurrentWeaponUser"] = 0xFB6979A2FA58E18C,
 			["SatelliteMinimap.Feed:AvgOf"] = 0xCD8F08D1138B12E9,                                 // Satellite Minimap 1.1.2, DLL of 2026-10-09 (texture colour cache limit)
@@ -5477,11 +5464,10 @@ namespace Harmony3StrictCompat
 			["Inventory.PawnColumnWorker_LoadoutState:GetMinHeaderHeight"] = 0x376A289BCBB28AC0,
 			["Inventory.LoadoutCopyPaste:Draw"] = 0x544E4045EC6710B2,
 			["SmartMedicine.Dialog_StockUp:WindowUpdate"] = 0x1A7C0CEE121963B3,                          // Smart Medicine - Continued 1.7, 2026-12-07 (Stock Up column)
-			["UIRethemed.Plants.PlantHere:Cells"] = 0x16BDE2378485328E,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-13 (no light warning for cave plants that live in light)
-			["UIRethemed.Assign.AssignColumns:Layout"] = 0x50321AC9C01FEC73,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-07 15:21 (wider apparel policy column)
-			["ColonyManagerRedux.Manager:FinalizeInit"] = 0x8B09360C156DCDBD,
-			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0xEDD23D6F9184B968,     // Colony Manager Redux 0.27.0, DLL of 2026-12-20
-			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x84B03C093EDC853B,
+			["UIRethemed.Plants.PlantHere:Cells"] = 0xB35748B714DFBC2F,                                   // () overload, UI Rethemed - Plants 1.7, DLL of 2026-12-21 (no light warning for cave plants that live in light)
+			["UIRethemed.Assign.AssignColumns:Layout"] = 0x5BD2D767CB9197AF,                              // UI Rethemed - Assign 1.7, DLL of 2026-12-21 (wider apparel policy column)
+			["ColonyManagerRedux.Managers.ManagerTab_Power:AddAutoCreatedJob"] = 0x65F07A4B728721DA,     // Colony Manager Redux 0.27.0, DLL of 2026-12-21
+			["ColonyManagerRedux.RimWorld_GravshipUtility_PreLaunchConfirmation:AddColonyManagerReduxLaunchConfirmationText"] = 0x74246E4A4656C42C,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:IsValidTeleportCell"] = 0x798200773CE78D0E,
 			["BetterDistressCall.Varieties.SpecialLabyrinthMapComponent:TeleportPawnsClosing"] = 0x2B8279C276E942CD,   // Better Distress Call 1.6 folder
 			["VREHussars.Gene_Dutiful:RegisterMentalState"] = 0xD50D074490A1055B,                    // VRE Hussars 1.6 folder, DLL of 2025-11-12
@@ -5502,7 +5488,7 @@ namespace Harmony3StrictCompat
 			["Verse.Game:LoadGame"] = 0x0457922B35FEA2A7,                                                // game 1.7, 2026-12-10 (same fix)
 			["Verse.Game:InitNewGame"] = 0x33F5BEF679ACCE81,                                             // game 1.7, 2026-12-10 (same fix)
 			["ComfortBunny.Bunny:Pose"] = 0x0B84A5A6E5158527,
-			["YayoAnimation.HarmonyPatches.PawnPatches.HandsPatch:DrawLayer"] = 0xC3AD118EE27C6C7B,
+			["YayoAnimation.HarmonyPatches.PawnPatches.HandsPatch:DrawLayer"] = 0x2BB4FAD60C670D83,
 			["RimWorld.Dialog_BeginPsychicRitual:.ctor"] = 0x0FDC7F992E590A84,                           // game 1.7.5028, 2026-12-04 (last invoker, chanters and defenders put back)
 			["RimWorld.Dialog_BeginPsychicRitual:Start"] = 0x01B1076F3F84EC21,                           // game 1.7.5028, 2026-12-04
 			["RimWorld.CompScanner:get_CanUseNow"] =0xAD7F8ABF23828203,                                 // game 1.7, 2026-12-01 (scanner "Nothing" option)
@@ -5530,12 +5516,12 @@ namespace Harmony3StrictCompat
 			["MoreIncidents.MOIncidentWorker_PodCrashTribal:TryExecuteWorker"] = 0x101E888C846FEE75,     // Mo'Events 1.7, DLL of 2026-11-16 (tribal aid faction pick)
 			["LivingBonds.JobGiver_FamilySkygaze:TryGiveJob"] = 0x2BD8F77FD7DB6CAB, // Living Bonds 1.7, DLL of 2026-12-06 (skygazing off schedule)
 			["RimWorld.GravshipUtility:GenerateGravship"] = 0x4B8C92FE1A227438,                           // game 1.7, 2026-12-13 (crew check at takeoff)
-			["Weathering.Host.WeatheringMod:Push"] = 0xED998F679E6CDEF0, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
-			["Weathering.Host.SettingsWindow:Choice"] = 0x6A18E65D2F497F7A, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
-			["Weathering.Upkeep.AutoRestore:Wanted"] = 0x5ACC35244F3678C7, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
-			["Weathering.Upkeep.AutoRestore:WantedCell"] = 0xDF5AEF5D84687CD6, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
-			["Weathering.Upkeep.AutoRestore:Step"] = 0xEB08A7EE94269F7B, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
-			["Weathering.Upkeep.AutoRestore:StepCells"] = 0x28F27B1CD31AC324, // Weathering 1.7, DLL of 2026-12-19 (cleaning area choice)
+			["Weathering.Host.WeatheringMod:Push"] = 0x5CD9EE81A91FCC83, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
+			["Weathering.Host.SettingsWindow:Choice"] = 0x39B44ECD252AFFDF, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:Wanted"] = 0x4F312BA9AC7B43EC, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:WantedCell"] = 0xAC7D6F2869BED510, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:Step"] = 0x3BCABA0DE1C7230B, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
+			["Weathering.Upkeep.AutoRestore:StepCells"] = 0x79CAF0C009B690CE, // Weathering 1.7, DLL of 2026-12-21 (cleaning area choice)
 			["CleaningAreaRelaunched.CleaningAreaRelaunched_Util:GetCleanArea"] = 0xD9B02D52DE61B82C, // Cleaning Area Relaunched 1.6, DLL of 2025-11-12 (cleaning area choice)
 		};
 
@@ -6573,6 +6559,8 @@ namespace Harmony3StrictCompat
 	// after launch (seen 2026-12-10: pawns ran into the forest to fight fires on two old landing spots). With auto
 	// home on, also clear Home within 4 cells of the hull, except cells that a building or zone staying on the map
 	// would mark itself. The ship's things are still spawned here (GenerateGravship despawns them after the ctor).
+	// Runs after every other postfix on CopyAreas: Prisoner Realism (since 2026-12-20) copies its Prison Commons and
+	// Prison Work from the old map there, and would find them empty after this clear.
 	static class GravshipTakesItsAreas
 	{
 		const int HomeBorder = 4; // AutoHomeAreaMaker.BorderWidth
@@ -6580,68 +6568,13 @@ namespace Harmony3StrictCompat
 		internal static void Init(Harmony harmony)
 		{
 			if (Harmony3StrictCompatMod.Target("RimWorld.Planet.Gravship:CopyAreas") is { } copy)
-				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)));
-			if (moveableLabel != null && Harmony3StrictCompatMod.Target("RimWorld.GravshipPlacementUtility:CopyAreasIntoMap") is { } land)
-				harmony.Patch(land, prefix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(RestoreCarried)));
-		}
-
-		// Prisoner Realism's Prison Commons and Prison Work are areas of their own class. CopyAreas only knows Home,
-		// allowed areas, snow clear and pollution clear, so what was painted on the ship's prison stayed on the old map
-		// (and the clear below removed it): the ship arrived with an unpainted prison (2026-12-14). Carry them: the
-		// hull's cells ride in the ship's allowed-area list under a marker label, which the ship saves with the rest
-		// if the game is saved mid-flight, and are painted into the same area class on the map the ship lands on.
-		// Without this mod at landing, vanilla makes an allowed area named after the marker from such an entry.
-		const string CarryMarker = "H3SC-carry:";
-		static readonly string[] carriedAreaTypes = { "PrisonerRealism.Area_PrisonCommons", "PrisonerRealism.Area_PrisonWork" };
-		static readonly FieldInfo moveableLabel = AccessTools.Field(typeof(MoveableArea), "label");
-
-		static void CarryModAreas(Gravship ship, Map map, IntVec3 origin, HashSet<IntVec3> hull)
-		{
-			if (moveableLabel == null)
-				return;
-			foreach (var area in map.areaManager.AllAreas)
-			{
-				string type = area.GetType().FullName;
-				if (!carriedAreaTypes.Contains(type))
-					continue;
-				MoveableArea_Allowed carried = null;
-				foreach (var cell in hull)
-					if (area[cell])
-						(carried ??= new MoveableArea_Allowed(ship, area)).Add(cell - origin);
-				if (carried == null)
-					continue;
-				moveableLabel.SetValue(carried, CarryMarker + type);
-				ship.areas.allowedAreas.Add(carried);
-			}
-		}
-
-		static void RestoreCarried(Gravship __0, Map __1, IntVec3 __2)
-		{
-			var list = __0.areas.allowedAreas;
-			for (int i = list.Count - 1; i >= 0; i--)
-			{
-				if (moveableLabel.GetValue(list[i]) is not string label || !label.StartsWith(CarryMarker))
-					continue;
-				var carried = list[i];
-				list.RemoveAt(i);
-				var type = AccessTools.TypeByName(label.Substring(CarryMarker.Length));
-				if (type == null)
-					continue; // its mod was removed mid-flight
-				var areas = __1.areaManager.AllAreas;
-				var area = areas.FirstOrDefault(a => a.GetType() == type);
-				if (area == null)
-					areas.Add(area = (Area)Activator.CreateInstance(type, __1.areaManager)); // as PrisonAreaTools.GetArea does
-				foreach (var relative in carried.RelativeCells)
-					if ((__2 + relative).InBounds(__1))
-						area[__2 + relative] = true;
-			}
+				harmony.Patch(copy, postfix: new HarmonyMethod(typeof(GravshipTakesItsAreas), nameof(ClearOldMap)) { priority = Priority.Last });
 		}
 
 		static readonly FieldInfo shipThings = AccessTools.Field(typeof(Gravship), "things");
 
-		static void ClearOldMap(Gravship __instance, Map __0, IntVec3 __1, HashSet<IntVec3> __2)
+		static void ClearOldMap(Gravship __instance, Map __0, HashSet<IntVec3> __2)
 		{
-			CarryModAreas(__instance, __0, __1, __2);
 			foreach (var area in __0.areaManager.AllAreas)
 				foreach (var cell in __2)
 					area[cell] = false;
@@ -8923,7 +8856,7 @@ namespace Harmony3StrictCompat
 	}
 
 	// ---- WOWGAG's Performance Patch: "fight target reuse" looks up the validator's method on every call ---------
-	// Its prefix and postfix on AttackTargetFinder.BestAttackTarget (GppFightTarget.Pre / Post) remember each
+	// Its prefix and postfix on AttackTargetFinder.BestAttackTarget (WppFightTarget.Pre / Post) remember each
 	// searcher's last target and, to know whether a later call asks the same question, compare the validator
 	// delegate's Method. A turret hands over a new delegate on every search, so the runtime resolves the method
 	// from the code address again each time (Delegate.FindMethodHandle). Sampling profiles 2026-11-22: 2.5 s and
@@ -8944,8 +8877,8 @@ namespace Harmony3StrictCompat
 
 		internal static void Init(Harmony harmony)
 		{
-			var pre = Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppFightTarget:Pre");
-			var post = Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppFightTarget:Post");
+			var pre = Harmony3StrictCompatMod.Target("WPP.WppFightTarget:Pre");
+			var post = Harmony3StrictCompatMod.Target("WPP.WppFightTarget:Post");
 			if (pre == null || post == null) return;
 			if (AccessTools.Field(typeof(Delegate), "_methodPtr")?.FieldType != typeof(IntPtr)
 				|| AccessTools.Field(typeof(Delegate), "_methodPtrAux")?.FieldType != typeof(IntPtr)
@@ -8969,7 +8902,7 @@ namespace Harmony3StrictCompat
 			var calls = codes.Where(c => c.Calls(getMethod)).ToList();
 			if (calls.Count != 1)
 			{
-				Log.Error($"[Harmony3StrictCompat] GppFightTarget.{original.Name} reads Delegate.Method {calls.Count} times instead of once, validator lookup left as it is");
+				Log.Error($"[Harmony3StrictCompat] WppFightTarget.{original.Name} reads Delegate.Method {calls.Count} times instead of once, validator lookup left as it is");
 				return codes;
 			}
 			calls[0].opcode = OpCodes.Call;
@@ -9511,9 +9444,9 @@ namespace Harmony3StrictCompat
 				harmony.Patch(allAlive, prefix: new HarmonyMethod(me, nameof(AliveListReuse)), postfix: new HarmonyMethod(me, nameof(AliveListKeep)));
 			}
 			Harmony3StrictCompatMod.Target("VanillaPsycastsExpanded.Technomancer.HaywireManager:ChangeTargets", optional: true);   // fingerprint only
-			if (Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppTls:Transpile", optional: true) is { } tlsTranspile)   // fingerprint only; the body is the iterator
-				Harmony3StrictCompatMod.Fingerprint("GUIPerformancePatch.GppTls:Transpile/MoveNext", AccessTools.EnumeratorMoveNext(tlsTranspile));
-			Harmony3StrictCompatMod.Target("GUIPerformancePatch.GppAtcLock17:PostRead", optional: true);   // fingerprint only
+			if (Harmony3StrictCompatMod.Target("WPP.WppTls:Transpile", optional: true) is { } tlsTranspile)   // fingerprint only; the body is the iterator
+				Harmony3StrictCompatMod.Fingerprint("WPP.WppTls:Transpile/MoveNext", AccessTools.EnumeratorMoveNext(tlsTranspile));
+			Harmony3StrictCompatMod.Target("WPP.WppAtcLock17:PostRead", optional: true);   // fingerprint only
 			potentialTargets = Harmony3StrictCompatMod.Target("Verse.AI.AttackTargetsCache:GetPotentialTargetsFor");
 			if (potentialTargets != null && Harmony3StrictCompatMod.Target("RimWorld.AutoUndrafter:AnyHostilePreventingAutoUndraft") is { } anyHostile)
 			{
@@ -9635,11 +9568,11 @@ namespace Harmony3StrictCompat
 		//    a pawn goes to the game's code.
 		//  - a void prefix, postfix or finalizer that takes nothing but __state / __originalMethod cannot see or
 		//    change the cache, the searcher or the list (WOWGAG's Performance Patch times the call this way).
-		//  - WOWGAG's GppTls.Transpile (fingerprinted) only sends static field reads and writes to a per-thread
+		//  - WOWGAG's WppTls.Transpile (fingerprinted) only sends static field reads and writes to a per-thread
 		//    slot while one of its worker threads runs the method; on the main thread the method is unchanged.
 		//    (Its per-call slots for mods' own static fields, new 2026-12-16, can also serve the main thread inside a
 		//    work item, but this vanilla method reads no such field.)
-		//  - WOWGAG's GppAtcLock17.PostRead (fingerprinted) drops null entries from the returned list and returns at
+		//  - WOWGAG's WppAtcLock17.PostRead (fingerprinted) drops null entries from the returned list and returns at
 		//    once unless a WOWGAG pool worker runs the method; the auto-undraft check runs on the main thread. Its
 		//    PreRead / FinRead lock pair takes only __state and passes the rule above.
 		// Returns the first patch that is none of these, or null.
@@ -9648,7 +9581,7 @@ namespace Harmony3StrictCompat
 		static string UnknownTargetListPatch(Patches info)
 		{
 			foreach (var transpiler in info.Transpilers)
-				if (transpiler.PatchMethod.DeclaringType?.FullName != "GUIPerformancePatch.GppTls" || transpiler.PatchMethod.Name != "Transpile")
+				if (transpiler.PatchMethod.DeclaringType?.FullName != "WPP.WppTls" || transpiler.PatchMethod.Name != "Transpile")
 					return transpiler.owner + " transpiler " + transpiler.PatchMethod.DeclaringType?.Name + "." + transpiler.PatchMethod.Name;
 			foreach (var patch in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
 			{
@@ -9662,7 +9595,7 @@ namespace Harmony3StrictCompat
 				}
 				if (method.ReturnType == typeof(void) && method.GetParameters().All(p => p.Name == "__state" || p.Name == "__originalMethod"))
 					continue;
-				if (method.DeclaringType?.FullName == "GUIPerformancePatch.GppAtcLock17" && method.Name == "PostRead" && info.Postfixes.Contains(patch))
+				if (method.DeclaringType?.FullName == "WPP.WppAtcLock17" && method.Name == "PostRead" && info.Postfixes.Contains(patch))
 					continue;
 				return patch.owner + " " + method.DeclaringType?.Name + "." + method.Name;
 			}

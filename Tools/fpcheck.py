@@ -154,6 +154,13 @@ def lookup(found, key):
     return found[tname].get(method, [])
 
 
+def lost(prev, mod_of):
+    """True when a type's last known DLL [path, mod] belongs to an active mod but the type is gone with it: the mod
+    renamed the DLL or namespace (WOWGAG 2026-12-21, GUIPerformancePatch -> WPP). A DLL that is still on disk but not
+    loaded sits in an IfModActive folder whose other mod is off, which is normal."""
+    return prev is not None and prev[1] in mod_of.values() and (prev[0] in mod_of or not os.path.exists(prev[0]))
+
+
 def gabs_newer():
     """Line to print when a newer GABS release exists, else None. No gabs.exe, offline, GitHub rate limit or an odd
     version string all give None: this must never fail or hold up a launch beyond the two timeouts."""
@@ -193,7 +200,7 @@ def main():
     except (OSError, ValueError):
         cache = {}
     if cache.get("types") != sorted(wanted_types) or cache.get("v") != 2:  # new type list or cache format: rescan all
-        cache = {"v": 2, "types": sorted(wanted_types), "dlls": {}}
+        cache = {"v": 2, "types": sorted(wanted_types), "dlls": {}, "owners": cache.get("owners", {})}
     stale = [d for d in dlls if cache["dlls"].get(d, {}).get("stamp") != stamp[d]]
     if stale:
         with Pool() as pool:
@@ -202,7 +209,7 @@ def main():
             if scanned is not None:
                 cache["dlls"][d] = {"stamp": stamp[d], "types": scanned}
     cache["dlls"] = {d: cache["dlls"][d] for d in dlls if d in cache["dlls"]}  # drop inactive mods
-    json.dump(cache, open(CACHE, "w", encoding="utf-8"))
+    owners = cache.setdefault("owners", {})  # type -> [dll, mod] it was last seen in
     found, owner, ns_owner, owner_mod = {}, {}, {}, {}
     for d, entry in sorted(cache["dlls"].items(), key=lambda kv: rank.get(kv[0], -1)):
         for ns in entry["types"].get("", {}).get("", []):
@@ -214,9 +221,11 @@ def main():
             # mod (1.6 and 1.7 folders) all count, as before
             if owner_mod.setdefault(t, mod_of[d]) != mod_of[d]: continue
             owner[t] = mod_of[d]
+            owners[t] = [d, mod_of[d]]
             for m, hs in ms.items():
                 found.setdefault(t, {}).setdefault(m, []).extend(hs)
 
+    json.dump(cache, open(CACHE, "w", encoding="utf-8"))
     bad, by_mod = 0, {}
     for key, expected in want.items():
         hashes = lookup(found, key)
@@ -225,6 +234,9 @@ def main():
             # mod active (its namespace loads) but the type is gone: the fix silently never attaches
             bad += 1
             by_mod.setdefault(ns_owner[namespace(key.split(":", 1)[0])], []).append(f"GONE     {key}: type no longer exists")
+        elif hashes is None and lost(prev := owners.get(key.split(":", 1)[0]), mod_of):
+            bad += 1
+            by_mod.setdefault(prev[1], []).append(f"GONE     {key}: type and its whole namespace no longer exist (renamed?)")
         elif hashes is None:
             if verbose: lines.append(f"absent   {key}")
         elif not hashes:

@@ -5380,8 +5380,8 @@ namespace Harmony3StrictCompat
 			["ReverseCommands.Selector_HandleMapClicks_Patch:Prefix"] = 0xD8637A5B788FF128,
 			["ReverseCommands.MainTabsRoot_HandleLowPriorityShortcuts_Patch:Prefix"] = 0xF7F99A35F9C1FC10,
 			["HaulersDream.Patch_SuppressVanillaLoadFloatMenu:Prefix"] = 0xD66495A013AFBB56,         // Hauler's Dream 1.6 DLL, 2026-12-09 (hauling check only for the two load work givers)
-			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x43A9B1E7BE38B7C6, // Fortified Features Framework 1.7, DLL of 2026-12-18 (silo scan with no silo on the map)
-			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0x7BF6FCF5C4CAA420,
+			["Fortified.WorkGiver_AssembleBallisticSilo:PotentialWorkThingsGlobal"] = 0x35BBB0D4C6BF9C02, // Fortified Features Framework 1.7, DLL of 2026-12-22 (silo scan with no silo on the map)
+			["Fortified.WorkGiver_AssembleBallisticSilo+<PotentialWorkThingsGlobal>d__2:MoveNext"] = 0xCCE9914B698E8309,
 			["Verse.GenTypes:IsSealedWithCache"] = 0xB3BE0550EBE36B58,                           // game 1.7.5014, 2026-11-20 (tick hot paths)
 			["Verse.ReachabilityCache:ClearForHostile"] = 0x4ACC2844F7AC7465,
 			["Verse.ReachabilityCache:AddCachedResult"] = 0xFD9B9D4C7460B43B,                     // game 1.7, 2026-11-24 (door walk skipped when no cached pawn is hostile)
@@ -5475,7 +5475,7 @@ namespace Harmony3StrictCompat
 			["Hospitality.LordToil_VisitPoint:GetVisitScore"] = 0xD76F4A6FE4281972,                  // Hospitality 1.7, DLL of 2026-11-20 21:09 (visit score)
 			["Hospitality.Utilities.GuestUtility:CheckForRogueGuests"] = 0x8D8469B39E41A7D7,           // Hospitality 1.7, DLL of 2026-11-20 21:09
 			["VEF.Abilities.Ability:AICanUseOn"] = 0x0BA076CC4F903E82,                               // VEF 1.7 DLL of 2026-12-12
-			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xBB8F564AD15DDFFD,             // Fortified Features Framework 1.7, DLL of 2026-12-18
+			["Fortified.MechModificationWindowUtility:CanOpenFor"] = 0xFAE4097D4E668052,             // Fortified Features Framework 1.7, DLL of 2026-12-22
 			["RimWorld.Skyfaller:SpawnThings"] = 0x73312D1A1EF370B1,                                // game 1.7, 2026-12-01 (shuttle lost on landing)
 			["Verse.ThingOwner:DoTick"] = 0x66204AEE509F1FB5,                                          // game 1.7.5026, 2026-12-01 (boxed buildings stop ticking)
 			["MutatorWorldIcons.WorldDrawLayer_MutatorWorldIcons:InitializeTileMaterialCache"] = 0xFE23051DC419C309, // MutatorWorldIcons DLL of 2025-12-22 (tile debug log)

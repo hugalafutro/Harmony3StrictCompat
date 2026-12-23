@@ -211,7 +211,6 @@
 - TD Enhancement Pack: the "Empty Workbench" alert skips benches the player does not own (quest sites, settlements).
 - TD Enhancement Pack + Reinforced Mechanoid 2 (Continued) (personal tweak): the "Empty Workbench" alert skips the gestalt engine.
 - Altered Carbon 2: the childbirth ritual no longer picks a sleeve casket as the bed for the mother.
-- 1trickPwnyta's Ideology Patch: big raids no longer freeze the game while raiders are generated (its "Look change desired" check now runs without rebuilding lists of every hairstyle).
 - VFE Factory: an end-of-line splitter no longer stops the line when the cell it faces holds a building (lamp); it picks a side output first.
 - VFE Factory + Kanban Stockpile: a conveyor fills the hopper or storage it ends at only up to that storage's Kanban max stack size.
 - VFE Factory + EPrime's Readouts: the readout also counts what rides on conveyors.

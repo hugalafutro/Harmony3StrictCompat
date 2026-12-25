@@ -840,8 +840,6 @@ namespace Harmony3StrictCompat
 			// second group exists (e.g. a caravan leaves). Only the drawing is skipped; frame clicks stay.
 			if (Target("RimWorld.ColonistBarColonistDrawer:DrawGroupFrame") is { } groupFrame)
 				harmony.Patch(groupFrame, prefix: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(SkipOriginal)));
-			if (Target("Impact.ArmorDeflection:Prefix") is { } impactArmor)
-				harmony.Patch(impactArmor, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(ImpactBreachNaturalArmor)));
 			if (Target("ColonyManagerRedux.Manager:FinalizeInit") is { } cmrInit)
 				harmony.Patch(cmrInit, transpiler: new HarmonyMethod(typeof(Harmony3StrictCompatMod), nameof(CmrStartResearchOnce)));
 			mfProps = AccessTools.TypeByName("MuzzleFlash.MuzzleFlashProps");
@@ -1688,47 +1686,6 @@ namespace Harmony3StrictCompat
 			}
 			if (replaced != 1)
 				Log.Error($"[Harmony3StrictCompat] VFE Farming scarecrow: expected one AllPawns call, replaced {replaced}");
-		}
-
-		// ---- IMPACT - Combat Overhaul: natural armor of animals, insects and entities can never be breached -------
-		// Impact's armor is deterministic: penetration / armor <= 0.5 always deflects. Its way out is the focal breach
-		// (each deflect wears the armor on that body part down), but for natural armor the breach is only read and
-		// only added when the target is a mechanoid (one `isMechanoid` local). A megaspider, an insect centipede or a
-		// nociosphere therefore deflects a weak attacker forever (seen: a hunting animal on a downed insect). Every use
-		// of that local that gates the breach now reads true; the two metal-armor effect flags keep the real value.
-		static IEnumerable<CodeInstruction> ImpactBreachNaturalArmor(IEnumerable<CodeInstruction> instructions)
-		{
-			var codes = instructions.ToList();
-			var isMech = AccessTools.PropertyGetter(typeof(RaceProperties), nameof(RaceProperties.IsMechanoid));
-			int at = codes.FindIndex(c => c.Calls(isMech));
-			if (at < 0 || at + 1 >= codes.Count || !codes[at + 1].IsStloc() || codes.FindIndex(at + 1, c => c.Calls(isMech)) >= 0)
-			{
-				Log.Error("[Harmony3StrictCompat] Impact ArmorDeflection.Prefix: isMechanoid local not found: its mod updated, redo the natural-armor breach fix");
-				return codes;
-			}
-			var local = codes[at + 1].operand;
-			if (local == null) { Log.Error("[Harmony3StrictCompat] Impact ArmorDeflection.Prefix: isMechanoid local has no operand, natural-armor breach fix skipped"); return codes; }
-			bool Loads(CodeInstruction c) => c.IsLdloc() && Equals(c.operand, local);
-			int gates = 0, kept = 0, flags = 0;
-			for (int i = at + 2; i < codes.Count; i++)
-			{
-				if (Loads(codes[i]))
-				{
-					if (i + 1 < codes.Count && codes[i + 1].opcode == OpCodes.Stind_I1) { kept++; continue; }   // deflectedByMetalArmor = isMechanoid
-					codes[i].opcode = OpCodes.Ldc_I4_1;
-					codes[i].operand = null;
-					gates++;
-				}
-				else if (flags == 0 && codes[i].opcode == OpCodes.Ldc_I4_1 && i > 0 && codes[i - 1].IsLdarg() && i + 1 < codes.Count && codes[i + 1].opcode == OpCodes.Stind_I1)
-				{
-					codes[i].opcode = OpCodes.Ldloc_S;   // diminishedByMetalArmor = isMechanoid (was true inside the mech-only branch)
-					codes[i].operand = local;
-					flags++;
-				}
-			}
-			if (gates != 3 || kept != 1 || flags != 1)
-				Log.Error($"[Harmony3StrictCompat] Impact ArmorDeflection.Prefix: expected 3 breach gates, 1 kept flag and 1 diminished flag, got {gates}/{kept}/{flags}: its mod updated, check the natural-armor breach fix");
-			return codes;
 		}
 
 		static IEnumerable<CodeInstruction> CmrStartResearchOnce(IEnumerable<CodeInstruction> instructions)
@@ -5028,7 +4985,6 @@ namespace Harmony3StrictCompat
 			["DressForTheWeather.PawnsArriveUtilities:DressPawnAppropriately"] = 0xF6A3084C72CDCFB6,   // Dress for the Weather 1.7, DLL of 2026-10-27
 			["DressForTheWeather.PawnsArriveUtilities:InitializeApparelPairs"] = 0x642A784DF0292B51,
 			["DressForTheWeather.IncidentWorker_NeutralGroup_SpawnPawns:Postfix"] = 0xB1048B0DC4E3B6FC,
-			["Impact.ArmorDeflection:Prefix"] = 0x31A4B4B031D77B6E,                                         // IMPACT - Combat Overhaul 1.7, DLL of 2026-10-29
 			["RimWorld.IncidentWorker_Raid:TryGenerateRaidInfo"] = 0xB6482A87A90DA315,                          // game 1.7.5013, 2026-11-18 (pawns are spawned by the time it returns)
 			["EventImagePopup.Patch_WindowStackAdd:Prefix"] = 0x1282A6AFF10441C1,                              // Event Image Popup, DLL of 2026-12-24 (only Dialog_NodeTree inside a letter or incident scope)
 			["EventImagePopup.ImageResolver:ResolveForIncident"] = 0x12AAA42941B4A2F5,
@@ -5326,15 +5282,15 @@ namespace Harmony3StrictCompat
 			["LegendaryBoss.EnemyHealthBarManager:ShouldShowBarFor"] = 0xCBBBA2A2D6FF7437,              // Legendary Boss 1.7 DLL of 2026-10-22 (no enemy health bar on captives)
 			["VREArchon.PawnsArrivalModeWorker_ArchonRaidArrival:Arrive"] = 0x25485622B881EDD8,         // VRE Archon, DLL of 2026-03-21 (both spawn loops index the full list)
 			["QuietWonders.QWLife:FindAsleepRooms"] = 0xB7FFE3BCD8488C00,                                      // Quiet Wonders, DLL of 2026-12-13 (room checks for awake pawns)
-			["QuietWonders.QWEffects:Moths"] = 0xA22F8A8ED90E951B,                                             // Quiet Wonders, DLL of 2026-12-13 16:56 (no moths under vac barrier roofs)
+			["QuietWonders.QWEffects:Moths"] = 0xE0B8F2D3A82A54D5,                                             // Quiet Wonders, DLL of 2026-12-25 (no moths under vac barrier roofs)
 			["VanillaGravshipExpanded.RoofGrid_Roofed_Patch:IsRoofedReplacement"] = 0x368017F6767957E3,       // VGE 1.7, DLL of 2026-12-23
 			["VanillaLootBeams.MapComponent_VLB:MapComponentUpdate"] = 0xB6057CCBACF5C359,                // Vanilla Loot Beams, DLL of 2026-06-21 (current map only)
 			["VanillaFurnitureExpandedFactory.StoreUtility_IsGoodStoreCell_Patch:Postfix"] = 0x8483DC8A9F2F59D3, // VFE Factory 1.7, 2026-11-24 (no-insert hopper in the haul list)
-			["WPP.WppTls:Transpile"] = 0xCD9C92296154F5B0,                           // WOWGAG 1.7, DLL of 2026-12-23, GUIPerformancePatch.Gpp* until then (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
-			["WPP.WppTls:Transpile/MoveNext"] = 0xEAB76915A9886123,
-			["WPP.WppAtcLock17:PostRead"] = 0x4369BB031CFC256E,                       // WOWGAG 1.7, DLL of 2026-12-23 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
-			["WPP.WppFightTarget:Pre"] = 0xE42C57B6EA9F7FD5,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-23 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
-			["WPP.WppFightTarget:Post"] = 0x9FB96A567FAEEE02,
+			["WPP.WppTls:Transpile"] = 0xD9619F179E181AA4,                           // WOWGAG 1.7, DLL of 2026-12-24, GUIPerformancePatch.Gpp* until then (auto-undraft shortcut allows this transpiler on GetPotentialTargetsFor)
+			["WPP.WppTls:Transpile/MoveNext"] = 0x2F6FD81A3AEB2EEC,
+			["WPP.WppAtcLock17:PostRead"] = 0x727BA27AD50DCEC2,                       // WOWGAG 1.7, DLL of 2026-12-24 (auto-undraft shortcut allows this postfix on GetPotentialTargetsFor)
+			["WPP.WppFightTarget:Pre"] = 0x4CE0AABE363B9EA4,                         // WOWGAG's Performance Patch 1.7, DLL of 2026-12-24 (still one validator.Method read each; new early outs skip unarmed pawns, turrets still read it)
+			["WPP.WppFightTarget:Post"] = 0x55244388F5C945BA,
 			["JobEffects.ToolAnimator:SetDrawAltitudes"] = 0x9EC6B3E2194EF8E0,                        // Show Me Your Tools - Forked, DLL of 2026-10-29 (tool height follows the pawn's own draw height)
 			["JobEffects.ToolAnimator:DrawHolster"] = 0x8A6974A2FE1FA56D,
 			["JobEffects.ArmRenderer:DrawArms"] = 0x95B2A54D9310BEC4,
@@ -5434,10 +5390,10 @@ namespace Harmony3StrictCompat
 			["SatelliteMinimap.MinimapSettings:ExposeData"] = 0x75F6660846866D5A,
 			["RimWorld.Planet.SettleUtility:AddNewHome"] = 0x7310A23BD6F3D63E,                       // game 1.7.5014, 2026-11-22 ("live in a new settlement" want goes to the settlers)
 			["WantsAndQuirks.SettleUtility_AddNewHome_Patch:Postfix"] = 0x74906C525BD832E1,          // Character Development, DLL of 2026-11-27
-			["Impact.WeaponEqualizer:Run"] = 0xFC3B14BF7DB2BCE2,                                   // IMPACT - Combat Overhaul 1.0.1, 2026-11-23 (damage floor scaled by rate of fire)
-			["Impact.WeaponEqualizer:Equalize"] = 0xEF0B66E9178B4A5A,
-			["Impact.WeaponEqualizer:GetClamps"] = 0x55A423DD45A86ED9,
-			["Impact.WeaponEqualizer:ShouldEqualize"] = 0xB7CD4110FA07356C,
+			["Impact.WeaponEqualizer:Run"] = 0xD534BABAB5834049,                                   // IMPACT - Combat Overhaul 1.7, DLL of 2026-12-24 (damage floor scaled by rate of fire; floor still ignores burst and cycle time)
+			["Impact.WeaponEqualizer:Equalize"] = 0x15316EF56344E830,
+			["Impact.WeaponEqualizer:GetClamps"] = 0xE6E77D391D5F88B1,
+			["Impact.WeaponEqualizer:ShouldEqualize"] = 0xB1955BB0C1BED426,
 			["RimWorld.PawnApparelGenerator:GenerateStartingApparelFor"] = 0x9C8F04172C53B448,       // game 1.7, 2026-11-30 (no gear for babies)
 			["RimWorld.PawnInventoryGenerator:GenerateInventoryFor"] = 0xE43232C62D3E8092,
 			["RimWorld.PawnWeaponGenerator:TryGenerateWeaponFor"] = 0xC34FAD94282362A8,

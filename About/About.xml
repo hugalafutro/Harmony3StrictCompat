@@ -161,6 +161,7 @@
 - Vanilla Pawns Retextured + Genetic Biotech for Facial Animation: no red "Eyes_Red"/"Eyes_Gray" patch errors at startup (Genetic Biotech removes the eye nodes VPR replaces).
 - TD Enhancement Pack + Colony Manager Redux: no "static constructor of PatchFluffy" error at startup (patches aimed at an inherited method go to the declaring type, as in Harmony 2).
 - Rimsenal Factions (Continued): no red "GD_BSLauncher"/"GD_INGrenadeLauncher" patch errors at startup (Rimsenal replaced both launchers with the multi-rifle).
+- Too Many Mods + Rimsenal Xenotype Packs: no red "RimsenalXenotype.xml" patch errors at startup (Askbarn and Harana rebuilt two genes), and the rest of those patch sequences runs again.
 - Vanilla friendly raids: reinforcements arrive dressed for extreme cold (warmest non-armor apparel their faction can make).
 - Ritual Size Attenuation + VFE Empire: art exhibit, grand ball and parade no longer crash in the outcome (an art exhibit stuck forever, guests starving).
 - VEF (MVCF): multi-verb weapons use the weapon's own accuracy/cooldown when the verb sets none; duplicate stat rows hidden; Range row fixed.

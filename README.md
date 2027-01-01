@@ -622,7 +622,7 @@ Build: `Tools/build.ps1` (compiles `Source/*.cs` against the game's DLLs into `1
 | 283 | [Romina Ready - Progression Storytellers](https://steamcommunity.com/sharedfiles/filedetails/?id=3736785369) | `ferny.rominaready` |
 | 284 | [Royalty Room Info (Satisfied Title and Upgrade Requirements)](https://steamcommunity.com/sharedfiles/filedetails/?id=3600393808) | `jaeger972.royaltyroominfo` |
 | 285 | [Run and Hide (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=2022480344) | `mlie.runandhide` |
-| 286 | [Satellite Minimap](https://steamcommunity.com/sharedfiles/filedetails/?id=3793766543) | `astryl.satelliteminimap` |
+| 286 | [Simple Minimap](https://steamcommunity.com/sharedfiles/filedetails/?id=3793766543) | `astryl.satelliteminimap` |
 | 287 | [Save File Compression](https://steamcommunity.com/sharedfiles/filedetails/?id=3562729067) | `amch.savefilecompression` |
 | 288 | [Save Storyteller Settings](https://steamcommunity.com/sharedfiles/filedetails/?id=3744418945) | `vc.savestorytellersettings` |
 | 289 | [Scrollable Inspect Panes](https://steamcommunity.com/sharedfiles/filedetails/?id=2889151469) | `kathanon.scrollableinspectpanes` |
@@ -949,7 +949,7 @@ Build: `Tools/build.ps1` (compiles `Source/*.cs` against the game's DLLs into `1
 | 610 | [Realistic Darkness (Light)](https://steamcommunity.com/sharedfiles/filedetails/?id=1555355332) | `wemd.realisticdarknesslight` |
 | 611 | [Comfort Bunny](https://steamcommunity.com/sharedfiles/filedetails/?id=3836181293) | `choco.comfortbunny` |
 | 612 | [Weathering](https://steamcommunity.com/sharedfiles/filedetails/?id=3850358035) | `jongsh.weathering` |
-| 613 | [Stroller Walks](https://steamcommunity.com/sharedfiles/filedetails/?id=3850667464) | `choco.strollerwalks` |
+| 613 | [Little Strollers](https://steamcommunity.com/sharedfiles/filedetails/?id=3850667464) | `choco.strollerwalks` |
 | 614 | [Van's Ogrok Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3852093405) | `vanxenotype.ogrok` |
 | 615 | [World Map in Motion](https://steamcommunity.com/sharedfiles/filedetails/?id=3852466589) | `choco.worldmapinmotion` |
 | 616 | [Excavation Beam](https://steamcommunity.com/sharedfiles/filedetails/?id=3852776043) | `rabiosus.excavationbeam` |
